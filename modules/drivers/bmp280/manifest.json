@@ -12,11 +12,6 @@
 		"bmp280"
 	],
 	"platforms": {
-		"gecko": {
-			"modules": {
-				"*": "$(MODULES)/drivers/bmp280/gecko/*"
-			}
-		},
 		"...": {
 			"error": "bmp280 unsupported"
 		}

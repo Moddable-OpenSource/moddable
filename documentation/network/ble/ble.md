@@ -1779,16 +1779,19 @@ To build BLE apps using the legacy Bluedroid implementation, set the `ESP32_BLUE
 
 <a id="geckoplatform"></a>
 ## BLE Apps on Blue Gecko Platform
-Building and deploying BLE apps on Blue Gecko follow the same workflow outlined in our [Gecko developer documentation](https://github.com/Moddable-OpenSource/moddable/blob/public/documentation/devices/gecko/GeckoBuild.md). For BLE apps, we recommend starting from the `soc-ibeacon` Simplicity Studio example project.
 
-The [make.blue.mk](../../../build/devices/gecko/targets/blue/make.blue.mk) makefile includes variables that define the Gecko target platform, kit and part. The makefile is configured by default to build apps for the Blue Gecko [EFR32BG13P632F512GM48](https://www.silabs.com/products/wireless/bluetooth/blue-gecko-bluetooth-low-energy-socs/device.efr32bg13p632f512gm48) Bluetooth low energy chip mounted on the [BRD4104A](https://www.silabs.com/documents/login/reference-manuals/brd4104a-rm.pdf) 2.4 GHz 10 dBm Radio Board. To configure the build for a different Blue Gecko target, change the makefile `GECKO_BOARD`, `GECKO_PART`, `HWKIT` and `HWINC` variables accordingly.
+> The Studio archive workflow below is retired. `gecko/blue` is a pin skeleton (`BRD4104A`, `EFR32BG13P632F512GM48`) and `mcconfig -p gecko/blue` does not build an image. The command-line target is Mighty Gecko, and this pass does not include BLE. See [Using the Moddable SDK with Gecko](../../devices/gecko/GeckoBuild.md).
 
-To build the [scanner](../../../examples/network/ble/scanner) BLE app `xs_gecko.a` archive for Blue Gecko:
+Building and deploying BLE apps on Blue Gecko used to follow the Simplicity Studio workflow. For BLE apps, that started from the `soc-ibeacon` Simplicity Studio example project.
+
+The retired Blue Gecko makefile targeted the [EFR32BG13P632F512GM48](https://www.silabs.com/products/wireless/bluetooth/blue-gecko-bluetooth-low-energy-socs/device.efr32bg13p632f512gm48) on the [BRD4104A](https://www.silabs.com/documents/login/reference-manuals/brd4104a-rm.pdf) radio board. Those names are still recorded on the `gecko/blue` skeleton.
+
+The retired build of the [scanner](../../../examples/network/ble/scanner) BLE app produced an `xs_gecko.a` archive for Blue Gecko:
 
 	cd $MODDABLE/examples/network/ble/scanner
 	mcconfig -d -m -p gecko/blue
 
-After building the BLE archive, the archive is linked to the native app hosted in Simplicity Studio. The `main()` native code function for a basic BLE client/server app can be reduced to the following:
+That archive was linked to the native app hosted in Simplicity Studio. The `main()` native code function for a basic BLE client/server app was reduced to the following:
 
 	void main(void)
 	{

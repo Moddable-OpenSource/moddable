@@ -35,26 +35,5 @@
 	"preload": [
 		"Resource",
 		"main"
-	],
-	"platforms": {
-		"gecko": {
-			"modules": {
-				"*": [
-					"$(BUILD)/devices/gecko/sleep/*"
-				]
-			},
-			"preload": [
-				"pins",
-				"spi",
-				"sleep"
-			]
-		},
-		"gecko/giant": {
-			"defines": {
-				"sleep": {
-					"retention": { "memory": true }
-				}
-			}
-		}
-	}
+	]
 }

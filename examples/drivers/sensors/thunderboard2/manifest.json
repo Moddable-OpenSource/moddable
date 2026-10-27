@@ -1,0 +1,15 @@
+{
+	"build": {
+		"NAME": "thunderboard2-sensors"
+	},
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(MODDABLE)/modules/io",
+		"$(MODDABLE)/modules/drivers/sensors/si7020",
+		"$(MODDABLE)/modules/drivers/sensors/bmp280",
+		"$(MODDABLE)/modules/drivers/sensors/ccs811"
+	],
+	"modules": {
+		"*": "./main"
+	}
+}

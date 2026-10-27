@@ -15,6 +15,20 @@
 import Humidity from "embedded:sensor/Humidity-Temperature/SI7020";
 import Timer from "timer";
 
+// Some boards keep the sensor unpowered until this pin is high. Hold the
+// object so the pin stays driven.
+let sensorPower;
+
+if (undefined !== device.pin?.sensorEnable) {
+	const Digital = device.io.Digital;
+	sensorPower = new Digital({
+		pin: device.pin.sensorEnable,
+		mode: Digital.Output,
+		initialValue: 1
+	});
+	Timer.delay(80);
+}
+
 const humidity = new Humidity({ sensor: device.i2c.default });
 
 Timer.repeat(() => {

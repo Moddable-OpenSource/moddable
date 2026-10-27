@@ -150,23 +150,16 @@ The Moddable SDK supports [many devices](./documentation/devices/nrf52.md#platfo
 > <sup>[10]</sup> *See also: [Moddable Four Developer Guide](./documentation/devices/moddable-four.md), Moddable [product page](https://www.moddable.com/product)*<BR>
 
 
-### Gecko by Silicon Labs
+### Mighty Gecko by Silicon Labs
 
-To use the Moddable SDK with Gecko devices, you need to:
+The command-line targets are the EFR32MG12 Mighty Gecko starter kit (`mcconfig -m -p gecko/mighty`, radio board BRD4162A on WSTK mainboard BRD4001A) and Thunderboard Sense 2 (`mcconfig -m -p gecko/thunderboard2`, BRD4166A). Giant Gecko, Blue Gecko, and the original Thunderboard remain as pin skeletons and do not build an image.
+
+To use the Moddable SDK with Mighty Gecko, you need to:
 
 1. Install the [Moddable SDK](./documentation/Moddable%20SDK%20-%20Getting%20Started.md)
-2. Install [Gecko tools](./documentation/devices/gecko/GeckoBuild.md)
+2. Install [Simplicity Studio 5, Gecko SDK 4.4.x, and the GNU Arm toolchain](./documentation/devices/gecko/GeckoBuild.md)
 
-The following developer resources are also available:
-
-- [Silicon Labs Gecko support in Moddable SDK](https://blog.moddable.com/blog/gecko/) blog post
-- [Bluetooth Low Energy Support Now Available in Moddable SDK](https://blog.moddable.com/blog/ble/) blog post
-
-The Moddable SDK supports four Gecko boards, shown below.
-
-| | | | |
-| :---: | :---: | :---: | :---: |
-| <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://www.silabs.com/content/dam/siliconlabs/images/products/microcontrollers/32-bit_mcus/giant_gecko/giant-gecko-starter-kit.jpg" width=125></a><BR>Giant Gecko | <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://blog.moddable.com/blog/uploads/2018/05/gecko-1-300x179.jpg" width=125></a><BR>Mighty Gecko | <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://siliconlabs-h.assetsadobe.com/is/image//content/dam/siliconlabs/images/products/Bluetooth/thunderboard/thunderbord-sense-down-2.jpg?" width=125></a><BR>Thunderboard Sense 2 | <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://siliconlabs-h.assetsadobe.com/is/image//content/dam/siliconlabs/images/products/Bluetooth/bluetooth_low_energy/bluegiga_bluetooth_low_energy_modules/blue-gecko-soc-kit.jpg?" width=125></a><BR>Blue Gecko
+<a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://blog.moddable.com/blog/uploads/2018/05/gecko-1-300x179.jpg" width=175></a><BR>Mighty Gecko
 
 ### QCA4020 by Qualcomm
 
