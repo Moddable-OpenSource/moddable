@@ -70,6 +70,8 @@ void xs_system_restart(xsMachine *the)
 	pico_reset();
 #elif nrf52
 	nrf52_reset();
+#elif gecko
+	NVIC_SystemReset();
 #else
 	#error "embedded:system restart unsupported"
 #endif

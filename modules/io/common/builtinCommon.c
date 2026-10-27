@@ -80,6 +80,17 @@
 #elif __ZEPHYR__
 	static uint8_t builtinInitialized = 0;
 	static uint32_t gDigitalAvailable[kPinBanks];
+#elif gecko
+	static uint32_t gDigitalAvailable[kPinBanks] = {
+#if mxDebug || mxInstrument
+		// USART0 VCOM: PA0 TX, PA1 RX, PA5 enable. Bank 0 is PA+PB.
+		~(1u << 0) & ~(1u << 1) & ~(1u << 5),
+#else
+		0xFFFFFFFF,
+#endif
+		0xFFFFFFFF,
+		0xFFFFFFFF
+	};
 #endif
 
 uint8_t builtinArePinsFree(uint32_t bank, uint32_t pins)

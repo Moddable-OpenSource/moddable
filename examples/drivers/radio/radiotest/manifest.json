@@ -15,7 +15,6 @@
 		"gecko/mighty": {
 			"modules": {
 				"*": [
-					"$(MODULES)/pins/digital/monitor/gecko/*",
 					"$(MODULES)/drivers/radio/*"
 				]
 			}

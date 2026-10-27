@@ -12,7 +12,7 @@ Guides for working with specific microcontrollers supported by the Moddable SDK 
 
 - [ESP32](./devices/esp32.md) by Espressif
 - [ESP8266](./devices/esp8266.md) by Espressif
-- [Gecko](./devices/gecko/GeckoBuild.md) by Silicon Labs
+- [Mighty Gecko](./devices/gecko/GeckoBuild.md) by Silicon Labs
 - [QCA4020](./devices/qca4020/README.md) by Qualcomm
 - [Pico](./devices/pico.md) by Raspberry Pi
 - [nRF52](./devices/nrf52.md) by Nordic Semiconductor

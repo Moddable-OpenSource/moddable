@@ -459,7 +459,7 @@ The table below links to some of the documents in the `devices` folder to help y
 | :---: | :--- |
 | ESP32 or ESP32-based products<BR>including Moddable Two, NodeMCU ESP32,<BR>and M5Stack development boards | [Using the Moddable SDK with ESP32](./devices/esp32.md)
 | ESP8266 or ESP8266-based products<BR>including Moddable One, Moddable Three,<BR> and NodeMCU ESP8266 | [Using the Moddable SDK with ESP8266](./devices/esp8266.md)
-| Giant Gecko, Mighty Gecko,<BR>Thunderboard Sense 2, or Blue Gecko | [Using the Moddable SDK with Gecko](https://github.com/Moddable-OpenSource/moddable/blob/public/documentation/devices/gecko/GeckoBuild.md)
+| Mighty Gecko and Thunderboard Sense 2 (EFR32MG12) | [Using the Moddable SDK with Gecko](./devices/gecko/GeckoBuild.md)
 | QCA4020 | [Using the Moddable SDK with QCA4020](./devices/qca4020/README.md)
 | Raspberry Pi Pico | [Using the Moddable SDK with Pico](./devices/pico.md) |
 | Nordic nRF52 | [Using the Moddable SDK with nRF52](./devices/nrf52.md) |

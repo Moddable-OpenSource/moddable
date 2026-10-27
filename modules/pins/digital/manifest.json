@@ -15,11 +15,6 @@
 				"*": "$(MODULES)/pins/digital/esp32/*"
 			}
 		},
-		"gecko": {
-			"modules": {
-				"*": "$(MODULES)/pins/digital/gecko/*"
-			}
-		},
 		"pico": {
 			"modules": {
 				"*": "$(MODULES)/pins/digital/pico/*"
