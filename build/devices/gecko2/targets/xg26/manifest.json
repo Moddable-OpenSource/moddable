@@ -1,0 +1,29 @@
+{
+	"build": {
+		"GECKO2_READY": "1",
+		"GECKO2_BOARD": "BRD2608A",
+		"GECKO2_PART": "EFR32MG26B510F3200IM68",
+		"GECKO2_HEAP_SIZE": "0x7B800",
+		"GECKO2_STACK_SIZE": "0x2000"
+	},
+	"include": [
+		"$(MODULES)/drivers/peripherals/button",
+		"$(MODULES)/drivers/peripherals/led/digital",
+		"$(MODULES)/drivers/sensors/icm40627"
+	],
+	"platforms": {
+		"gecko2/xg26": {
+			"creation": {
+				"static": 407552
+			},
+			"defines": {
+				"debugger": {
+					"interface": { "USART": 0 },
+					"baud": 115200,
+					"tx": { "pin": 5, "port": "gpioPortA" },
+					"rx": { "pin": 6, "port": "gpioPortA" }
+				}
+			}
+		}
+	}
+}

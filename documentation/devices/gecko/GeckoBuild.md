@@ -1,8 +1,8 @@
 # Using the Moddable SDK with Gecko
 Copyright 2016-2026 Moddable Tech, Inc.<BR>
-Revised: October 14, 2026
+Revised: October 27, 2026
 
-This document describes how to build and flash Moddable applications for Silicon Labs EFR32 boards from the command line.
+This document describes how to build and flash Moddable applications for Silicon Labs EFR32 boards from the command line. Series 2 parts, including the xG26 Dev Kit, are built with the gecko2 platform. See [Using the Moddable SDK with Gecko2](../gecko2/gecko2.md).
 
 Three targets build an image:
 

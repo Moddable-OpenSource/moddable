@@ -154,6 +154,37 @@
 				]
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"pins/audioout": "$(MODDABLE)/modules/io/audioout/gecko2/pins-audioout"
+			},
+			"config": {
+				"digital": [7, 8, 9, 20, 21, 24],
+				"i2c": {
+					"hz": 100000,
+					"address": 64,
+					"unusedAddress": 99
+				},
+				"pwm": {
+					"from": false,
+					"pins": [4, 16],
+					"ports": [],
+					"invalidPorts": [],
+					"resolutions": [8, 10, 12],
+					"hzs": [10240, 1000, 200]
+				},
+				"spi": {
+					"select": 23,
+					"ports": [],
+					"invalidPorts": [],
+					"hzs": [1000, 10000, 20000]
+				},
+				"invalidPins": [
+					-10,
+					500
+				]
+			}
+		},
 		"esp32/moddable_six": {
 			"include": [
 				"./manifest_net.json",

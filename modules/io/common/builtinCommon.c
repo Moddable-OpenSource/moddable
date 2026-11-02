@@ -91,6 +91,16 @@
 		0xFFFFFFFF,
 		0xFFFFFFFF
 	};
+#elif gecko2
+	static uint32_t gDigitalAvailable[kPinBanks] = {
+#if mxDebug || mxInstrument
+		// USART0 VCOM: PA5 TX, PA6 RX. No enable pin. Bank 0 is PA+PB.
+		~(1u << 5) & ~(1u << 6),
+#else
+		0xFFFFFFFF,
+#endif
+		0xFFFFFFFF
+	};
 #endif
 
 uint8_t builtinArePinsFree(uint32_t bank, uint32_t pins)

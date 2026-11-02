@@ -9,6 +9,9 @@
 		"mac": {
 			"include": "./mac"
 		},
+		"gecko2": {
+			"include": "./gecko2"
+		},
 		"zephyr": {
 			"include": "./zephyr"
 		}

@@ -1,7 +1,7 @@
 # Moddable SDK – Getting Started
 ### A guide to installing the Moddable SDK and building its tools
 Copyright 2016-2026 Moddable Tech, Inc.<BR>
-Revised: January 12, 2026
+Revised: October 27, 2026
 
 This document provides instructions to install the Moddable SDK and build its tools on the computer you use for development.
 
@@ -460,6 +460,7 @@ The table below links to some of the documents in the `devices` folder to help y
 | ESP32 or ESP32-based products<BR>including Moddable Two, NodeMCU ESP32,<BR>and M5Stack development boards | [Using the Moddable SDK with ESP32](./devices/esp32.md)
 | ESP8266 or ESP8266-based products<BR>including Moddable One, Moddable Three,<BR> and NodeMCU ESP8266 | [Using the Moddable SDK with ESP8266](./devices/esp8266.md)
 | Mighty Gecko and Thunderboard Sense 2 (EFR32MG12) | [Using the Moddable SDK with Gecko](./devices/gecko/GeckoBuild.md)
+| xG26 Dev Kit (EFR32MG26, BRD2608A) | [Using the Moddable SDK with Gecko2](./devices/gecko2/gecko2.md)
 | QCA4020 | [Using the Moddable SDK with QCA4020](./devices/qca4020/README.md)
 | Raspberry Pi Pico | [Using the Moddable SDK with Pico](./devices/pico.md) |
 | Nordic nRF52 | [Using the Moddable SDK with nRF52](./devices/nrf52.md) |

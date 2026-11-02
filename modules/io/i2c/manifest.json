@@ -57,6 +57,14 @@
 				"config/i2c": "./config"
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"embedded:io/i2c": "$(IO)/i2c/_i2c",
+				"embedded:io/smbus": "$(IO)/i2c/smbus",
+				"*": "$(MODULES)/io/i2c/$(PLATFORM)/*",
+				"config/i2c": "./config"
+			}
+		},
 		"zephyr": {
 			"modules": {
 				"embedded:io/i2c": "$(IO)/i2c/_i2c",

@@ -1,0 +1,21 @@
+{
+	"platforms": {
+		"gecko2": {
+			"defines": {
+				"ble": {
+					"client": true
+				}
+			},
+			"modules": {
+				"embedded:io/bluetoothle/central": "./bleclient",
+				"*": [
+					"$(MODULES)/io/common/builtinCommon"
+				]
+			},
+			"preload": "embedded:io/bluetoothle/central",
+			"build": {
+				"GECKO2_BLE": "1"
+			}
+		}
+	}
+}
