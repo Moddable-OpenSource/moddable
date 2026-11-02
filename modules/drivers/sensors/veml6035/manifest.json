@@ -1,0 +1,8 @@
+{
+	"modules": {
+		"embedded:sensor/AmbientLight/VEML6035": "$(MODDABLE)/modules/drivers/sensors/veml6035/veml6035"
+	},
+	"preload": [
+		"embedded:sensor/AmbientLight/VEML6035"
+	]
+}

@@ -1,0 +1,8 @@
+{
+	"modules": {
+		"embedded:sensor/Barometer-Temperature/BMP384": "$(MODDABLE)/modules/drivers/sensors/bmp384/bmp384"
+	},
+	"preload": [
+		"embedded:sensor/Barometer-Temperature/BMP384"
+	]
+}

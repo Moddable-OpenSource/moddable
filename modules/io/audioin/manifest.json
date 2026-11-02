@@ -34,6 +34,11 @@
 				{ "idf": "esp_adc" }
 			]
 		},
+		"gecko2": {
+			"modules": {
+				"embedded:io/audio/in": "./gecko2/audioin"
+			}
+		},
 		"...": {
 			"error": "Audio In unsupported"
 		}

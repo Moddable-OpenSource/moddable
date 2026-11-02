@@ -53,6 +53,21 @@
 				"config/files"
 			]
 		},
+		"gecko2": {
+			"modules": {
+				"embedded:x-files-implementation": "./files-littlefs",
+				"*": [
+					"./lfs_util",
+					"./lfs"
+				],
+				"embedded:storage/files": "./files",
+				"config/files": "../config"
+			},
+			"preload": [
+				"embedded:x-files-implementation",
+				"config/files"
+			]
+		},
 		"pico": {
 			"modules": {
 				"embedded:x-files-implementation": "./files-littlefs",

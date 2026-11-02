@@ -47,6 +47,11 @@
 				]
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"embedded:io/audio/out": "./gecko2/audioout"
+			}
+		},
 		"...": {
 			"include": [
 				"$(MODDABLE)/modules/pins/i2s"

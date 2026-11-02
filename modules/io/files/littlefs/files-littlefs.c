@@ -62,7 +62,7 @@
 	#if !ESP32
 		#define MOD_LFS_COPYTORAM 1
 	#endif
-#elif nrf52 || PICO_BUILD
+#elif nrf52 || PICO_BUILD || gecko2
 #else
 	#define MOD_LFS_RAMDISK 1
 
@@ -80,7 +80,7 @@ typedef struct {
 
 #if ESP32
 	const esp_partition_t	*partition;
-#elif nrf52 || PICO_BUILD
+#elif nrf52 || PICO_BUILD || gecko2
 	uint32_t				offset;
 #endif
 } xsLittleFSRecord, *xsLittleFS;
@@ -776,7 +776,7 @@ static int lfs_sync(const struct lfs_config *cfg)
 	return 0;
 }
 
-#elif nrf52 || PICO_BUILD
+#elif nrf52 || PICO_BUILD || gecko2
 
 static int lfs_read(const struct lfs_config *cfg, lfs_block_t block, lfs_off_t off, void *buffer, lfs_size_t size)
 {
@@ -872,14 +872,21 @@ void startLittlefs(xsMachine *the)
 #endif
 		xsUnknownError("can't find partition");
 	}
-#elif nrf52 || PICO_BUILD
+#elif nrf52 || PICO_BUILD || gecko2
 	uint32_t storageOffset, storageSize;
+#if gecko2
+	extern uint8_t _STORAGE_start;
+	extern uint8_t _MODPREF_start;
+	storageOffset = (uint32_t)((uintptr_t)&_STORAGE_start - kFlashStart);
+	storageSize = (uint32_t)((uintptr_t)&_MODPREF_start - (uintptr_t)&_STORAGE_start);
+#else
 	if (!modGetPartition(kPartitionStorage, &storageOffset, &storageSize)){
 #if defined(INC_FREERTOS_H) && defined(LFS_THREADSAFE)
 		xSemaphoreGive(gLFSMutex);
 #endif
 		xsUnknownError("no storage");
 	}
+#endif
 #endif
 
 	xsLittleFS lfs = (xsLittleFS)c_calloc(sizeof(xsLittleFSRecord), 1);
@@ -917,7 +924,7 @@ void startLittlefs(xsMachine *the)
 #elif defined(__ets__)
     lfs->config.block_size = kFlashSectorSize;
     lfs->config.block_count = SPIFFS_PHYS_SIZE / kFlashSectorSize;
-#elif nrf52 || PICO_BUILD
+#elif nrf52 || PICO_BUILD || gecko2
 	lfs->offset = storageOffset;
     lfs->config.block_size = kFlashSectorSize;
     lfs->config.block_count = storageSize / kFlashSectorSize;

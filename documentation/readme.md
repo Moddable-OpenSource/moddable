@@ -1,6 +1,6 @@
 # Moddable SDK – Documentation Overview
 Copyright 2019-2026 Moddable Tech, Inc.<BR>
-Revised: October 12, 2026
+Revised: October 31, 2026
 
 This directory contains documentation for the Moddable SDK.
 
@@ -13,6 +13,7 @@ Guides for working with specific microcontrollers supported by the Moddable SDK 
 - [ESP32](./devices/esp32.md) by Espressif
 - [ESP8266](./devices/esp8266.md) by Espressif
 - [Mighty Gecko](./devices/gecko/GeckoBuild.md) by Silicon Labs
+- [Gecko2 (xG26)](./devices/gecko2/gecko2.md) by Silicon Labs
 - [QCA4020](./devices/qca4020/README.md) by Qualcomm
 - [Pico](./devices/pico.md) by Raspberry Pi
 - [nRF52](./devices/nrf52.md) by Nordic Semiconductor

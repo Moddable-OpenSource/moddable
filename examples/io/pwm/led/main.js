@@ -18,10 +18,6 @@ const led1 = new device.io.PWM({
    pin: device.pin.led
 });
 
-const led2 = new device.io.PWM({
-   pin: 5
-});
-
 const range = (2 ** led1.resolution) - 1;
 
 let value = 0;
@@ -35,5 +31,4 @@ Timer.repeat(() => {
       value += step;
    }
    led1.write(value);
-   led2.write(range - value);
 }, 5);

@@ -68,6 +68,9 @@
 		"gecko": {
 			"include": "$(BUILD)/devices/gecko"
 		},
+		"gecko2": {
+			"include": "$(BUILD)/devices/gecko2"
+		},
 		"qca4020": {
 			"include": "$(BUILD)/devices/qca4020"
 		},
