@@ -41,18 +41,18 @@
 		},
 		"gecko": {
 			"modules": {
-				"embedded:io/pwm": "$(MODULES)/io/pwm/$(PLATFORM)/*",
+				"embedded:io/pwm": "$(EMBEDDED)/io/pwm/$(PLATFORM)/*",
 				"*": [
-					"$(MODULES)/io/common/builtinCommon"
+					"$(EMBEDDED)/common/builtinCommon"
 				],
 				"config/pwm": "./config"
 			}
 		},
 		"gecko2": {
 			"modules": {
-				"embedded:io/pwm": "$(MODULES)/io/pwm/$(PLATFORM)/*",
+				"embedded:io/pwm": "$(EMBEDDED)/io/pwm/$(PLATFORM)/*",
 				"*": [
-					"$(MODULES)/io/common/builtinCommon"
+					"$(EMBEDDED)/common/builtinCommon"
 				],
 				"config/pwm": "./config"
 			}

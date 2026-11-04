@@ -1,9 +1,9 @@
 {
 	"include": [
+		"$(IO)/analog",
 		"$(IO)/digital",
 		"$(IO)/i2c",
-		"$(IO)/spi",
-		"$(IO)/analog",
-		"$(IO)/pwm"
+		"$(IO)/pwm",
+		"$(IO)/spi"
 	]
 }

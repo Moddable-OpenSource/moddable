@@ -256,6 +256,9 @@ C_INCLUDES_LIB := $(C_INCLUDES)
 
 # GECKO2_BLE is set by the ECMA-419 peripheral or central manifest.
 # helloworld does not include those, so it stays a digital-only image.
+# mcconfig runs make with no goal. A rule above `all` would otherwise become the goal.
+.DEFAULT_GOAL := all
+
 ifeq ($(GECKO2_BLE),1)
 BLE_CFG_DIR = $(TMP_DIR)/blecfg
 BLE_CFG = \
@@ -263,9 +266,6 @@ BLE_CFG = \
 	$(BLE_CFG_DIR)/sl_bluetooth_connection_config.h \
 	$(BLE_CFG_DIR)/sl_bt_dynamic_gattdb_config.h \
 	$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h
-
-# mcconfig runs make with no goal. The first rule would otherwise be this directory.
-.DEFAULT_GOAL := all
 
 $(BLE_CFG_DIR):
 	mkdir -p $(BLE_CFG_DIR)
@@ -392,19 +392,24 @@ $(LIB_DIR)/%.c.o: $(GECKO2_BASE)/%.c | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/xsBigInt.c.o: $(XS_DIR)/sources/xsBigInt.c | $(LIB_DIR)
+# Date calls c_gettimeofday and c_localtime. Those are macros in xsHost.h.
+XS_HEADERS = \
+	$(XS_DIR)/platforms/gecko2/xsPlatform.h \
+	$(XS_DIR)/platforms/gecko2/xsHost.h
+
+$(LIB_DIR)/xsBigInt.c.o: $(XS_DIR)/sources/xsBigInt.c $(XS_HEADERS) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) -Wno-incompatible-pointer-types $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/xs%.c.o: $(XS_DIR)/sources/xs%.c | $(LIB_DIR)
+$(LIB_DIR)/xs%.c.o: $(XS_DIR)/sources/xs%.c $(XS_HEADERS) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/xsHost.c.o: $(XS_DIR)/platforms/gecko2/xsHost.c | $(LIB_DIR)
+$(LIB_DIR)/xsHost.c.o: $(XS_DIR)/platforms/gecko2/xsHost.c $(XS_HEADERS) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/xsPlatform.c.o: $(XS_DIR)/platforms/gecko2/xsPlatform.c | $(LIB_DIR)
+$(LIB_DIR)/xsPlatform.c.o: $(XS_DIR)/platforms/gecko2/xsPlatform.c $(XS_HEADERS) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 

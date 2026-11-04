@@ -2,7 +2,7 @@
 	"platforms": {
 		"gecko2": {
 			"modules": {
-				"*": "$(MODDABLE)/modules/io/common/builtinCommon",
+				"*": "$(EMBEDDED)/common/builtinCommon",
 				"embedded:storage/flash": "./flash-gecko2",
 				"config/flash": "../config"
 			},
