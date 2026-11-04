@@ -8,7 +8,7 @@
 			},
 			"modules": {
 				"*": [
-					"$(MODDABLE)/modules/io/common/builtinCommon"
+					"$(EMBEDDED)/common/builtinCommon"
 				],
 				"embedded:io/bluetoothle/peripheral": "./bleserver"
 			},

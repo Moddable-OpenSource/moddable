@@ -1,17 +1,13 @@
 {
-	"include": [
-		"$(MODULES)/io",
-		"$(MODULES)/io/system"
-	],
 	"modules": {
 		"*": [
 			"$(MODULES)/base/time/*",
 			"$(MODULES)/base/time/esp/*",
 			"$(MODULES)/base/timer/*",
 			"$(MODULES)/base/timer/mc/*",
-			"$(IO)/common/builtinCommon"
+			"$(EMBEDDED)/common/builtinCommon"
 		],
-		"lockdown/device": "$(IO)/system/lockdowndevice"
+		"lockdown/device": "$(EMBEDDED)/system/lockdowndevice"
 	},
 	"creation": {
 		"chunk": {

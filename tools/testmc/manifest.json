@@ -172,7 +172,7 @@
 		},
 		"gecko2": {
 			"modules": {
-				"pins/audioout": "$(MODDABLE)/modules/io/audioout/gecko2/pins-audioout"
+				"pins/audioout": "$(EMBEDDED)/io/audio/out/gecko2/pins-audioout"
 			},
 			"config": {
 				"digital": [7, 8, 9, 20, 21, 24],

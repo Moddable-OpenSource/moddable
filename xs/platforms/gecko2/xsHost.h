@@ -288,20 +288,16 @@ extern void *my_malloc(size_t size);
 
 /* DATE */
 
-#include <sys/time.h>
-#include <time.h>
+#define c_tm modTm
+#define c_timeval modTimeVal
+#define c_time_t modTime_t
+#define c_timezone modTimeZone
 
-typedef time_t c_time_t;
-typedef struct timeval c_timeval;
-typedef struct tm c_tm;
-
-#define c_timezone timezone
-#define c_gettimeofday gettimeofday
-#define c_gmtime gmtime
-#define c_localtime localtime
-#define c_mktime mktime
+#define c_gettimeofday modGetTimeOfDay
+#define c_gmtime modGmTime
+#define c_localtime modLocalTime
+#define c_mktime modMkTime
 #define c_strftime strftime
-#define c_time time
 
 /* ERROR */
 	

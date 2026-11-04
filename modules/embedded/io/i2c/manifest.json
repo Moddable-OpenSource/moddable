@@ -54,7 +54,7 @@
 			"modules": {
 				"embedded:io/i2c": "$(IO)/i2c/_i2c",
 				"embedded:io/smbus": "$(IO)/i2c/smbus",
-				"*": "$(MODULES)/io/i2c/$(PLATFORM)/*",
+				"*": "$(EMBEDDED)/io/i2c/$(PLATFORM)/*",
 				"config/i2c": "./config"
 			}
 		},
@@ -62,7 +62,7 @@
 			"modules": {
 				"embedded:io/i2c": "$(IO)/i2c/_i2c",
 				"embedded:io/smbus": "$(IO)/i2c/smbus",
-				"*": "$(MODULES)/io/i2c/$(PLATFORM)/*",
+				"*": "$(EMBEDDED)/io/i2c/$(PLATFORM)/*",
 				"config/i2c": "./config"
 			}
 		},

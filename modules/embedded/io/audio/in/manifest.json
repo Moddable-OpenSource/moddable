@@ -24,6 +24,11 @@
 				"embedded:io/audio/in": "./win/audioin"
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"embedded:io/audio/in": "./gecko2/audioin"
+			}
+		},
 		"esp32": {
 			"modules": {
 				"*": "$(EMBEDDED)/common/builtinCommon",

@@ -7,6 +7,11 @@
 		"GECKO2_STACK_SIZE": "0x2000"
 	},
 	"include": [
+		"$(IO)/digital",
+		"$(IO)/i2c",
+		"$(IO)/spi",
+		"$(IO)/pwm",
+		"$(IO)/analog",
 		"$(MODULES)/drivers/peripherals/button",
 		"$(MODULES)/drivers/peripherals/led/digital",
 		"$(MODULES)/drivers/sensors/icm40627"
