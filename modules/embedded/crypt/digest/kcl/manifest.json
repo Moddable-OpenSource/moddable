@@ -1,0 +1,10 @@
+{
+	"modules": {
+		"*": [
+			"$(MODULES)/crypt/digest/kcl/fips180",
+			"$(MODULES)/crypt/digest/kcl/rfc1321",
+			"./digest",
+			"./digest-kcl"
+		]
+	}
+}
