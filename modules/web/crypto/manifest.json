@@ -1,0 +1,21 @@
+{
+	"include": [
+		"$(EMBEDDED)/crypt/digest",
+		"$(EMBEDDED)/crypt/cipher",
+		"$(EMBEDDED)/crypt/random",
+		"$(EMBEDDED)/crypt/key",
+		"$(EMBEDDED)/crypt/signature",
+		"$(EMBEDDED)/crypt/keyagreement",
+		"$(EMBEDDED)/crypt/mac",
+		"$(EMBEDDED)/crypt/keyderivation",
+		"$(MODDABLE)/modules/web/domexception",
+		"$(MODULES)/data/text/encoder",
+		"$(MODULES)/data/text/decoder"
+	],
+	"modules": {
+		"webcrypto": "./webcrypto"
+	},
+	"preload": [
+		"webcrypto"
+	]
+}

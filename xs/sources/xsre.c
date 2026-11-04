@@ -20,7 +20,7 @@
 
 #include "xsAll.h"
 
-//#define mxTrace 1
+// #define mxTrace 1
 
 // COMMON
 
@@ -513,14 +513,16 @@ struct sxStateData {
 	txInteger step;
 	txInteger offset;
 	txUnsigned flags;
-	txCaptureData captures[1];
+	txCaptureData* captures;
+	txQuantifierData* quantifiers;
+	txByte data[1];
 };
 
 static txInteger fxFindCharacter(txString input, txInteger offset, txInteger direction, txInteger flags);
 static txInteger fxGetCharacter(txString input, txInteger offset, txInteger flags);
 static txBoolean fxMatchCharacter(txInteger* characters, txInteger character);
 static txStateData* fxPopStates(txMachine* the, txStateData* fromState, txStateData* toState);
-static txStateData* fxPushState(txMachine* the, txStateData* firstState, txInteger step, txInteger offset, txUnsigned flags, txCaptureData* captures, txInteger captureCount);
+static txStateData* fxPushState(txMachine* the, txStateData* firstState, txInteger step, txInteger offset, txUnsigned flags, txCaptureData* captures, txInteger captureCount, txQuantifierData* quantifiers, txInteger quantifierCount);
 
 #ifdef mxTrace
 	static txString gxStepNames[cxModifiersStep + 1] = {
@@ -837,6 +839,8 @@ void* fxCharSetExpression(txPatternParser* parser)
 	txInteger rightKind = 0;
 	txString string;
 	fxPatternParserCheckStack(parser);
+	if (parser->character == ']')
+		return fxCharSetEmpty(parser);		
 	if (parser->character == '^') {
 		fxPatternParserNext(parser);
 		not = 1;
@@ -969,6 +973,7 @@ void* fxCharSetOperand(txPatternParser* parser, txInteger* kind)
 	}
 	else {
 		result = fxCharSetSingle(parser, parser->character);
+		result = fxCharSetCanonicalizeSingle(parser, result);
 		fxPatternParserNext(parser);
 		*kind = 0;
 	}
@@ -2713,9 +2718,9 @@ txStateData* fxPopStates(txMachine* the, txStateData* fromState, txStateData* to
 	return toState;
 }
 
-txStateData* fxPushState(txMachine* the, txStateData* firstState, txInteger step, txInteger offset, txUnsigned flags, txCaptureData* captures, txInteger captureCount)
+txStateData* fxPushState(txMachine* the, txStateData* firstState, txInteger step, txInteger offset, txUnsigned flags, txCaptureData* captures, txInteger captureCount, txQuantifierData* quantifiers, txInteger quantifierCount)
 {
-	txInteger size = sizeof(txStateData) + ((captureCount - 1) * sizeof(txCaptureData));
+	txInteger size = sizeof(txStateData) - 1 + (captureCount * sizeof(txCaptureData)) + (quantifierCount * sizeof(txQuantifierData));
 	txStateData* state = C_NULL;
 	if (the && ((firstState == C_NULL) || (firstState->the != C_NULL))) {
 		txByte* current = (txByte*)firstState;
@@ -2738,7 +2743,10 @@ txStateData* fxPushState(txMachine* the, txStateData* firstState, txInteger step
 	state->step = step;
 	state->offset = offset;
 	state->flags = flags;
+	state->captures = (txCaptureData*)(state->data);
+	state->quantifiers = (txQuantifierData*)(state->data + (captureCount * sizeof(txCaptureData)));
 	c_memcpy(state->captures, captures, captureCount * sizeof(txCaptureData));
+	c_memcpy(state->quantifiers, quantifiers, quantifierCount * sizeof(txQuantifierData));
 	return state;
 }
 
@@ -2791,6 +2799,7 @@ txBoolean fxMatchRegExp(void* the, txInteger* code, txInteger* data, txString su
 	txInteger captureCount = code[1];
 	txInteger nameCount = code[2];
 	txInteger assertionCount = code[3];
+	txInteger quantifierCount = code[4];
 	txCaptureData* captures = (txCaptureData*)data;
 	txInteger* names = (txInteger*)(captures + captureCount);
 	txAssertionData* assertions = (txAssertionData*)(names + nameCount);
@@ -2886,7 +2895,7 @@ txBoolean fxMatchRegExp(void* the, txInteger* code, txInteger* data, txString su
 						assertion->offset = offset;
 						assertion->firstState = firstState;
 						sequel = *pointer;
-						firstState = fxPushState(the, firstState, sequel, offset, flags, captures, captureCount);
+						firstState = fxPushState(the, firstState, sequel, offset, flags, captures, captureCount, quantifiers, quantifierCount);
 						if (!firstState)
 							return 0;
 						mxBreak;
@@ -3039,14 +3048,12 @@ txBoolean fxMatchRegExp(void* the, txInteger* code, txInteger* data, txString su
 					mxCase(cxDisjunctionStep):
 						step = *pointer++;
 						sequel = *pointer;
-						firstState = fxPushState(the, firstState, sequel, offset, flags, captures, captureCount);
+						firstState = fxPushState(the, firstState, sequel, offset, flags, captures, captureCount, quantifiers, quantifierCount);
 						if (!firstState)
 							return 0;
 						mxBreak;
 					mxCase(cxEmptyStep):
 						step = *pointer;
-// 						if ((offset != stop) && firstState)
-// 							goto mxPopState;
 						mxBreak;
 					mxCase(cxLineBeginStep):
 						step = *pointer;
@@ -3094,7 +3101,7 @@ txBoolean fxMatchRegExp(void* the, txInteger* code, txInteger* data, txString su
 							mxBreak;
 						}
 						if (quantifier->min == 0) {
-							firstState = fxPushState(the, firstState, sequel, offset, flags, captures, captureCount);
+							firstState = fxPushState(the, firstState, sequel, offset, flags, captures, captureCount, quantifiers, quantifierCount);
 							if (!firstState)
 								return 0;
 						}
@@ -3123,7 +3130,7 @@ txBoolean fxMatchRegExp(void* the, txInteger* code, txInteger* data, txString su
 							mxBreak;
 						}
 						if (quantifier->min == 0) {
-							firstState = fxPushState(the, firstState, step, offset, flags, captures, captureCount);
+							firstState = fxPushState(the, firstState, step, offset, flags, captures, captureCount, quantifiers, quantifierCount);
 							if (!firstState)
 								return 0;
 							step = sequel;
@@ -3149,10 +3156,7 @@ txBoolean fxMatchRegExp(void* the, txInteger* code, txInteger* data, txString su
 						from = *pointer++;
 						to = *pointer;
 						if ((quantifier->min == 0) && (quantifier->offset == offset)) {
-							if (from <= to)
-								c_memset(captures + from, -1, (1 + to - from) * sizeof(txCaptureData));
-							step = sequel;
-							mxBreak;
+							goto mxPopState;
 						}
 						quantifier->min = (quantifier->min == 0) ? 0 : quantifier->min - 1;
 						quantifier->max = (quantifier->max == 0x7FFFFFFF) ? 0x7FFFFFFF : (quantifier->max == 0) ? 0 : quantifier->max - 1;
@@ -3193,6 +3197,7 @@ txBoolean fxMatchRegExp(void* the, txInteger* code, txInteger* data, txString su
 						offset = firstState->offset;
 						flags = firstState->flags;
 						c_memcpy(captures, firstState->captures, captureCount * sizeof(txCaptureData));
+						c_memcpy(quantifiers, firstState->quantifiers, quantifierCount * sizeof(txQuantifierData));
 						if (firstState->the) {
 							firstState = firstState->nextState;
 						}

@@ -1,6 +1,6 @@
 # Manifest
 Copyright 2017-2026 Moddable Tech, Inc.<BR>
-Revised: October 1, 2026
+Revised: October 27, 2026
 
 A manifest is a JSON file that describes the modules and resources necessary to build a Moddable app. This document explains the properties of the JSON object and how manifests are processed by the Moddable SDK build tools.
 
@@ -68,13 +68,29 @@ The `build` object defines the environment variables used to build paths in othe
 }
 ```
 
-Environment variables may be conditionally imported from the shell by appending ` ?=` to the name. This uses the value from shell environment if available, and otherwise uses the default provided.  The following example is equivalent to `IDF_PATH ?= ~/esp32/esp-idf-v6.0` in a makefile.
+Environment variables may be conditionally imported from the shell by appending ` ?=` to the name. This uses the value from shell environment if available, and otherwise uses the default provided.  The following example is equivalent to `IDF_PATH ?= ~/esp32/esp-idf-v6.0` in a makefile. As in a makefile, a variable already defined by a manifest read earlier keeps its value. An application's own manifest is read first.
 
 ```json
 "build": {
 	"IDF_PATH ?=": "$(HOME)/esp32/esp-idf-v6.0"
 }
 ```
+
+#### Crypto backend
+
+The ECMA-419 cryptography classes (`embedded:crypt/digest`, `embedded:crypt/cipher`, and the rest) have more than one implementation. `psa` uses PSA Crypto from mbedTLS, on ESP32 and Zephyr. `kcl` is the Moddable SDK's portable implementation, for any microcontroller. `mac` uses CryptoKit and the Security framework on macOS. Each platform has a default: `psa` on ESP32, `mac` on macOS, and `kcl` elsewhere, including Zephyr. The `CRYPT_BACKEND` variable selects another, either in an application's `build` object or from the shell.
+
+```json
+"build": {
+	"CRYPT_BACKEND": "psa"
+}
+```
+
+```text
+CRYPT_BACKEND=kcl mcconfig -d -m -p esp32/moddable_six
+```
+
+A device or target manifest that changes its platform's default uses ` ?=`, so that an application's choice still applies.
 
 When you build an application, the default output directory name is taken from the directory name containing the manifest. You can specify a different output directory name by specifying a `NAME` environment variable in the `build` object.
 
@@ -364,6 +380,9 @@ Using this approach, the memory allocator on the microcontroller allocates the f
 
 > **Note**: The microcontroller runtime could be enhanced to allocate the chunk heap across multiple memory blocks; to-date this has not been necessary. The chunk heap is allocated before the stack and slot heap, allowing it to allocate the largest possible contiguous free block.
 
+#### `nativeStack`
+The size in bytes of the native (C) stack of the task or thread that runs the virtual machine. Native code, including cryptography libraries, runs on this stack, separate from the JavaScript `stack`. When omitted or `0`, the platform default is used: 10 KB on ESP32 (15 KB in test builds) and 8 KB on Zephyr, where it sets `CONFIG_MAIN_STACK_SIZE`.
+
 #### `keys`
 the VM allocates space for `keys.initial` runtime keys when the VM is initialized. For embedded projects, this number should be small as most keys are allocated when building, not at runtime. To prevent more keys than this being allocated at runtime, set `keys.incremental` to `0`. To allow additional keys to be allocated, provide a non-zero value for `keys.incremental`.
 
@@ -383,7 +402,7 @@ The `defines` object is explained more fully in the [defines document](../tools/
 <a id="config"></a>
 ### `config`
 
-The `config` object contains values that are accessible to the application's scripts.
+The `config` object contains values that are accessible to the application's scripts. A string value may use `$(NAME)` to include a variable from the `build` object or the environment, for example `"idfVersion": "$(EXPECTED_ESP_IDF)"`.
 
 It is commonly used in the manifests of target platforms to specify the screen driver, touch driver, and default rotation. These properties are used by [Commodetto](../commodetto/commodetto.md) and [Piu](../piu/piu.md) setup modules.
 

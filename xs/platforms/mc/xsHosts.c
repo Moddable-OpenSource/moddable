@@ -48,8 +48,9 @@
 #endif
 
 #if pebble
-	#include "kernel/pbl_malloc.h"
-	#include "kernel/kernel_heap.h"
+	#include "applib/app_malloc.h"
+	#include <pbl/kernel/heap.h>
+	#include <pbl/kernel/malloc.h>
 #endif
 
 extern void *xsPreparationAndCreation(xsCreation **creation);
@@ -65,9 +66,9 @@ extern void *xsPreparationAndCreation(xsCreation **creation);
 #if pebble
 	static uint32_t kernelRemaining;
 	#define machine_alloc(size, kind) \
-		(((size <= (txSize)kernelRemaining) && (kind <= 0)) ? (kernelRemaining -= size, kernel_malloc(size)) : app_malloc(size))
+		(((size <= (txSize)kernelRemaining) && (kind <= 0)) ? (kernelRemaining -= size, pbl_malloc(size)) : app_malloc(size))
 	#define machine_free(ptr) \
-		(heap_contains_address(kernel_heap_get(), ptr) ? kernel_free(ptr) : app_free(ptr))
+		(pbl_heap_contains(pbl_malloc_heap(), ptr) ? pbl_free(ptr) : app_free(ptr))
 #else
 	#define machine_alloc(size, kind) c_malloc(size)
 	#define machine_free(ptr) c_free(ptr)
@@ -384,6 +385,7 @@ void fxLoadModule(txMachine* the, txSlot* module, txID moduleID)
 	}
 	
 #if defined(mxDebug) && MODDEF_XS_TEST
+	extern void fxDebugImport(txMachine* the, txSlot* module, txString path);
 	if (!c_strncmp(path, "xsbug://", 8))
 		fxDebugImport(the, module, path);
 #endif
@@ -521,7 +523,7 @@ txMachine *modCloneMachine(xsCreation *creationIn, const char *name)
 #if pebble
 	kernelRemaining = 32 * 1024;
 	unsigned int used, free, max_free;
-	heap_calc_totals(kernel_heap_get(), &used, &free, &max_free);
+	pbl_heap_stats(pbl_malloc_heap(), &used, &free, &max_free);
 	if (max_free < kernelRemaining)
 		kernelRemaining = max_free;
 #endif
