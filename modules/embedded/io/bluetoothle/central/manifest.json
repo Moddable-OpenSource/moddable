@@ -9,6 +9,9 @@
 		"zephyr": {
 			"include": "./zephyr"
 		},
+		"gecko2": {
+			"include": "./gecko2"
+		},
 		"...": {
 			"error": "ECMA-419 BLE client not yet supported"
 		}

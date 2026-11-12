@@ -35,6 +35,7 @@
 #include <string.h>
 #include "em_cmu.h"
 #include "em_emu.h"
+#include "em_gpio.h"
 #include "sl_bluetooth.h"
 #include "sli_bt_api.h"
 #include "sli_bgapi.h"
@@ -47,6 +48,7 @@
 
 /* The mask must exist before an IRQ uses RADIOAES. */
 extern void sli_aes_seed_mask(void);
+extern uint32_t sli_radioaes_mask;
 extern uint32_t gecko_milliseconds(void);
 extern void modLog_transmit(const char *msg);
 
@@ -57,8 +59,12 @@ extern void modLog_transmit(const char *msg);
 #define kLfxoReadyMs 1500u
 /* Radio is 4, link layer is 5. The sleep timer stays below both. */
 #define kSleeptimerIrqPriority 7
-/* BRD2608A +10 dBm, SDID 225. Same peak current as the 10 dBm DCDC config. */
+/* SDID 215 is the MG24 B220, +20 dBm. SDID 225 is the xG26 kit, +10 dBm. */
+#if defined(_SILICON_LABS_GECKO_INTERNAL_SDID) && (_SILICON_LABS_GECKO_INTERNAL_SDID == 215)
+#define kDcdcPfmPeakCurrent 9u
+#else
 #define kDcdcPfmPeakCurrent 12u
+#endif
 
 /* BRD2608A 32.768 kHz crystal. SYSRTC is the sleeptimer on this part.
  * CMU_LFXOInit clears FORCEEN and waits until the oscillator is off.
@@ -115,6 +121,15 @@ static void gecko2_start_dcdc(void)
 
 	EMU_DCDCInit(&init);
 	EMU_DCDCSetPFMXModePeakCurrent(kDcdcPfmPeakCurrent);
+
+#if defined(_SILICON_LABS_GECKO_INTERNAL_SDID) && (_SILICON_LABS_GECKO_INTERNAL_SDID == 215)
+	/* XIAO MG24 FM8625H. PB5 powers the switch. PB4 low selects the
+	 * ceramic antenna (RF1); high selects the U.FL (RF2). Seeed's
+	 * default, and the Zephyr board hog, are low.
+	 */
+	GPIO_PinModeSet(gpioPortB, 5, gpioModePushPull, 1);
+	GPIO_PinModeSet(gpioPortB, 4, gpioModePushPull, 0);
+#endif
 }
 
 static uint8_t gReady;
@@ -242,12 +257,24 @@ sl_status_t gecko2_bt_ensure(void)
 	sl_rail_util_pa_init();
 	sl_rail_util_power_manager_init();
 
-	/* Seed RADIOAES before PSA. The seed enables the radio clock, then waits
-	 * until the engine is idle. PSA and the stack both use that clock.
+	/* Turn the radio clock on before PSA. sli_radioaes_acquire also seeds
+	 * the AES mask, and that seed calls psa_generate_random. PSA is not
+	 * initialized yet, so a zero mask asserts in sli_radioaes_management.c.
+	 * A non-zero placeholder skips that call. The real mask is seeded
+	 * once PSA can draw from the Secure Engine.
 	 */
-	sli_aes_seed_mask();
+#if defined(_CMU_CLKEN0_RADIOAES_MASK)
+	CMU->CLKEN0 |= CMU_CLKEN0_RADIOAES;
+#endif
+#if defined(_CMU_RADIOCLKCTRL_EN_MASK)
+	CMU->RADIOCLKCTRL |= CMU_RADIOCLKCTRL_EN;
+#endif
+	if (0 == sli_radioaes_mask)
+		sli_radioaes_mask = 0x13579BDFu;
+
 	if (PSA_SUCCESS != psa_crypto_init())
 		return SL_STATUS_FAIL;
+	sli_aes_seed_mask();
 
 	/* Same two stages as sl_bt_stack_init. */
 	sli_bt_stack_permanent_allocation();

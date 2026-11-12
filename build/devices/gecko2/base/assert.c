@@ -18,9 +18,12 @@
  *
  */
 
+#include <stdint.h>
 #include "em_device.h"
 #include "em_cmu.h"
 #include "em_usart.h"
+
+extern void *gThe;
 
 /*
 	Debug and instrument builds define DEBUG_EFM_USER. The SDK's own
@@ -74,11 +77,35 @@ static void consoleUnsigned(unsigned value)
 		USART_Tx(USART0, (uint8_t)digits[--n]);
 }
 
+static int faultChannel(void)
+{
+	return gThe
+		&& (CMU->CLKEN0 & CMU_CLKEN0_USART0)
+		&& (USART0->STATUS & USART_STATUS_TXENS);
+}
+
+static void faultBegin(void)
+{
+	if (!faultChannel())
+		return;
+	consolePuts("\r\n<?xs.");
+	consoleHex((uint32_t)(uintptr_t)gThe);
+	consolePuts("?>\r\n<xsbug><log>");
+}
+
+static void faultEnd(void)
+{
+	if (!faultChannel())
+		return;
+	consolePuts("&#10;</log></xsbug>\r\n");
+}
+
 void HardFault_Handler(void)
 {
+	faultBegin();
 	consolePuts("fault: CFSR ");
 	consoleHex(SCB->CFSR);
-	consolePuts("\n");
+	faultEnd();
 	for (;;)
 		;
 }
@@ -92,11 +119,12 @@ void assertEFM(const char *file, int line)
 		if (('/' == *scan) || ('\\' == *scan))
 			name = scan + 1;
 	}
+	faultBegin();
 	consolePuts("assert: ");
 	consolePuts(name);
 	consolePuts(":");
 	consoleUnsigned(line < 0 ? 0 : (unsigned)line);
-	consolePuts("\n");
+	faultEnd();
 	for (;;)
 		;
 }

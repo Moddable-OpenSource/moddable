@@ -60,6 +60,7 @@ void fxCreateMachinePlatform(txMachine* the)
 #ifdef mxDebug
 	the->connection = (txSocket)mxNoSocket;
 	the->debugOnReceive = true;
+	the->debugConnectionVerified = 0;
 #endif
 }
 
@@ -192,8 +193,10 @@ void fxConnect(txMachine* the)
 			static const char *piReset = "<?xs-00000000?>\r\n";
 			const char *cp = piReset;
 
+			/* serial2xsbug is already reading when it raises DTR, which
+			   resets the chip. One hello is the disconnect marker. Sending
+			   it again later closes the session that just opened. */
 			modDelayMilliseconds(250);
-
 			while (true) {
 				char c = c_read8(cp++);
 				if (!c) break;
@@ -214,6 +217,7 @@ void fxDisconnect(txMachine* the)
 {
 	if (the->connection) {
 		fx_putpi(the, '-', true);
+		the->debugConnectionVerified = 0;
 	}
 	the->connection = (txSocket)NULL;
 }
@@ -228,10 +232,32 @@ txBoolean fxIsReadable(txMachine* the)
 	if ((txSocket)kSerialConnection == the->connection) {
 		fxReceiveLoop();
 		return NULL != the->debugFragments;
-//		return (txBoolean)ESP_isReadable();
 	}
 
 	return 0;
+}
+
+static void doRemoteCommand(txMachine *the, uint8_t *cmd, uint32_t cmdLen)
+{
+	uint8_t cmdID;
+
+	(void)the;
+	if (!cmdLen)
+		return;
+
+	cmdID = *cmd++;
+	cmdLen -= 1;
+	if (cmdLen >= 2) {
+		cmd += 2;
+		cmdLen -= 2;
+	}
+
+	/* serial2xsbug sends this immediately after login, before <go/>. */
+	if ((9 == cmdID) && (cmdLen >= 12)) {
+		modSetTime(c_read32be(cmd));
+		modSetTimeZone((int32_t)c_read32be(cmd + 4));
+		modSetDaylightSavingsOffset((int32_t)c_read32be(cmd + 8));
+	}
 }
 
 void fxReceive(txMachine* the)
@@ -239,22 +265,44 @@ void fxReceive(txMachine* the)
 	the->debugOffset = 0;
 
 	if ((txSocket)kSerialConnection == the->connection) {
-		while (true) {
-			fxReceiveLoop();
-			if (the->debugFragments) {
-				DebugFragment f;
+		/* Same 2 second give-up as the ESP8266, without the close marker.
+		   fxDisconnect sends <?xs-addr?>, which is what xsdb reports as
+		   "disconnected". A cold boot, or a <go/> that has not been
+		   parsed yet, should run the app and leave the session up.
+		   Once a command has been accepted, later reads wait. */
+		uint32_t start = the->debugConnectionVerified ? 0 : modMilliseconds();
 
-				mxDebugMutexTake();
-				f = the->debugFragments;
-				the->debugFragments = f->next;
-				mxDebugMutexGive();
+		while (!the->debugOffset) {
+			DebugFragment f;
 
-				c_memcpy(the->debugBuffer, f->bytes, f->count);
-				the->debugOffset = f->count;
-				c_free(f);
+			if (!the->debugConnectionVerified && ((int)(modMilliseconds() - start) >= 2000)) {
+				/* XS_LF_STATE is 2. fxDebugCommand returns only when both
+				   this and debugExit are set. Leave the connection open. */
+				the->debugConnectionVerified = 1;
+				the->debugState = 2;
+				the->debugExit = 1;
 				break;
 			}
+
+			fxReceiveLoop();
+			if (!the->debugFragments)
+				continue;
+
+			mxDebugMutexTake();
+			f = the->debugFragments;
+			the->debugFragments = f->next;
+			mxDebugMutexGive();
+
+			if (f->binary)
+				doRemoteCommand(the, f->bytes, f->count);
+			else {
+				c_memcpy(the->debugBuffer, f->bytes, f->count);
+				the->debugOffset = f->count;
+			}
+			c_free(f);
 		}
+		if (the->debugOffset)
+			the->debugConnectionVerified = 1;
 	}
 
 	the->debugBuffer[the->debugOffset] = 0;
@@ -287,9 +335,11 @@ void fxReceiveLoop(void)
 	static const char *tagEnd = ">\r\n";
 	static txMachine* current = NULL;
 	static uint8_t state = 0;
+	static uint16_t binary = 0;
 	static uint32_t value = 0;
-	static uint8_t buffered[28];
+	static uint8_t buffered[28];		/* must be smaller than debugBuffer */
 	static uint8_t bufferedBytes = 0;
+	static DebugFragment fragment = NULL;
 
 	mxDebugMutexTake();
 
@@ -302,9 +352,14 @@ void fxReceiveLoop(void)
 			if (0 == state) {
 				current = NULL;
 				value = 0;
+				binary = 0;
 			}
 			if (c == c_read8(piBegin + state))
 				state++;
+			else if ((6 == state) && ('#' == c)) {
+				binary = 1;
+				state++;
+			}
 			else
 				state = 0;
 		}
@@ -333,8 +388,12 @@ void fxReceiveLoop(void)
 		else if (state == 16) {
 			if (c == '>') {
 				current = (txMachine*)value;
-				state++;
-				bufferedBytes = 0;
+				if (binary)
+					state = 20;
+				else {
+					state++;
+					bufferedBytes = 0;
+				}
 			}
 			else
 				state = 0;
@@ -355,27 +414,64 @@ void fxReceiveLoop(void)
 				state = 17;
 
 			if (enqueue) {
-				DebugFragment fragment = c_malloc(sizeof(DebugFragmentRecord) + bufferedBytes);
+				if (NULL == current) {
+					bufferedBytes = 0;
+					state = 0;
+					continue;
+				}
+				fragment = c_malloc(sizeof(DebugFragmentRecord) + bufferedBytes);
 				if (NULL == fragment) {
 					modLog("no fragment memory");
 					break;
 				}
 				fragment->next = NULL;
 				fragment->count = bufferedBytes;
+				fragment->binary = 0;
 				c_memcpy(fragment->bytes, buffered, bufferedBytes);
-				if (NULL == current->debugFragments)
-					current->debugFragments = fragment;
-				else {
-					DebugFragment walker = current->debugFragments;
-					while (walker->next)
-						walker = walker->next;
-					walker->next = fragment;
+enqueue:
+				if (NULL == current) {
+					c_free(fragment);
+					fragment = NULL;
 				}
-				if (!current->debugNotifyOutstanding) {
-					current->debugNotifyOutstanding = true;
-					modMessagePostToMachine(current, NULL, 0, doDebugCommand, current);
+				else {
+					if (NULL == current->debugFragments)
+						current->debugFragments = fragment;
+					else {
+						DebugFragment walker = current->debugFragments;
+						while (walker->next)
+							walker = walker->next;
+						walker->next = fragment;
+					}
+					if (!current->debugNotifyOutstanding) {
+						current->debugNotifyOutstanding = true;
+						modMessagePostToMachine(current, NULL, 0, doDebugCommand, current);
+					}
 				}
 				bufferedBytes = 0;
+			}
+		}
+		else if (20 == state) {
+			binary = (uint16_t)c << 8;
+			state = 21;
+		}
+		else if (21 == state) {
+			binary += (uint16_t)c;
+			state = 22;
+			fragment = c_malloc(sizeof(DebugFragmentRecord) + binary);
+			if (NULL == fragment) {
+				state = 0;
+				continue;
+			}
+			fragment->next = NULL;
+			fragment->count = binary;
+			fragment->binary = 1;
+			binary = 0;
+		}
+		else if (22 == state) {
+			fragment->bytes[binary++] = c;
+			if (fragment->count == binary) {
+				state = 0;
+				goto enqueue;
 			}
 		}
 	}

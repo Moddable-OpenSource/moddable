@@ -92,7 +92,8 @@ extern void fx_putc(void *refcon, char c);
 
 struct DebugFragmentRecord {
 	struct DebugFragmentRecord *next;
-	uint8_t count;
+	uint16_t count;
+	uint8_t binary;		/* <?xs#...?> from serial2xsbug: set-time, not an xsbug tag */
 	uint8_t bytes[1];
 };
 typedef struct DebugFragmentRecord DebugFragmentRecord;
@@ -116,6 +117,7 @@ typedef struct DebugFragmentRecord *DebugFragment;
 	txBoolean pendingSendBytes; \
 	txBoolean inPrintf; \
 	txBoolean debugNotifyOutstanding; \
+	uint8_t debugConnectionVerified; \
 	DebugFragment debugFragments; \
 	uint8_t *heap; \
 	uint8_t *heap_ptr; \

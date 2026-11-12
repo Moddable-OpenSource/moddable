@@ -75,6 +75,7 @@ typedef struct {
 	uint8_t pending;
 	uint8_t closed;
 	uint8_t inCallback;
+	uint8_t inflight;
 	int error;
 } BLEScannerRecord, *BLEScanner;
 
@@ -154,6 +155,7 @@ static GATTClient gClient = C_NULL;
 static uint8_t gBooted = 0;
 
 static void startScan(BLEScanner scan, int fromEvent);
+static void queueScanReadable(BLEScanner scan);
 static void applySecurity(GATTClient gc);
 static void openConnection(GATTClient gc, int fromEvent);
 static void finish(GATTClient gc, int result, int fromEvent);
@@ -425,8 +427,40 @@ static void deliverScan(BLEScanner scan)
 		xsCallFunction1(xsReference(scan->onReadable), scan->obj, xsResult);
 	xsEndHost(scan->the);
 	scan->inCallback = 0;
-	if (scan->closed)
+}
+
+/* sl_bt_on_event runs inside the stack. A debugger trace from that call
+   blocks the link layer. Deliver the readable callback on the run loop. */
+static void deliverScanReadable(void *machine, void *refcon, uint8_t *message, uint16_t messageLength)
+{
+	BLEScanner scan = refcon;
+
+	(void)machine;
+	(void)message;
+	(void)messageLength;
+	if (!scan)
+		return;
+	scan->inflight = 0;
+	if (scan->closed) {
 		c_free(scan);
+		return;
+	}
+	deliverScan(scan);
+	if (scan->closed) {
+		c_free(scan);
+		return;
+	}
+	if (scan->packets)
+		queueScanReadable(scan);
+}
+
+static void queueScanReadable(BLEScanner scan)
+{
+	if (!scan->onReadable || scan->closed || scan->inflight)
+		return;
+	scan->inflight = 1;
+	if (modMessagePostToMachine(scan->the, NULL, 0, deliverScanReadable, scan))
+		scan->inflight = 0;
 }
 
 static void callScanError(BLEScanner scan, int error)
@@ -498,7 +532,7 @@ static void onAdvertisement(BLEScanner scan, sl_bt_evt_scanner_legacy_advertisem
 	*walker = packet;
 	notify = !scan->inCallback;
 	if (notify)
-		deliverScan(scan);
+		queueScanReadable(scan);
 }
 
 static void applySecurity(GATTClient gc)
@@ -918,7 +952,7 @@ void xs_gapclient_destructor(void *data)
 	if (scan->filters)
 		c_free(scan->filters);
 	scan->filters = C_NULL;
-	if (!scan->inCallback)
+	if (!scan->inCallback && !scan->inflight)
 		c_free(scan);
 }
 
