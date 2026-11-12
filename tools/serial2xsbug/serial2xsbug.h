@@ -155,6 +155,7 @@ struct txSerialToolStruct {
 	char* host;
 	int port;
 	int dtr;
+	int rts;
 	int programming;
 	int restartOnConnect;
 	int showPath;

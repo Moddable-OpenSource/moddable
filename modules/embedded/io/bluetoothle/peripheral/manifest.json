@@ -9,6 +9,9 @@
 		"mac": {
 			"include": "./mac"
 		},
+		"gecko2": {
+			"include": "./gecko2"
+		},
 		"...": {
 			"error": "ECMA-419 BLE server not yet supported"
 		}

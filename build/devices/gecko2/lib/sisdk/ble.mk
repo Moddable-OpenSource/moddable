@@ -157,7 +157,7 @@ BLE_LIBS = \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/crypto/release/libble_host_crypto.a \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/privacy/local_privacy/release/libble_host_local_privacy.a \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/privacy/rpa_resolution/release/libble_host_rpa_resolution.a \
-	$(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/build/gcc/xg26/release/liblinklayer.a \
+	$(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/build/gcc/$(GECKO2_RADIO)/release/liblinklayer.a \
 	$(SIMPLICITY_SDK_DIR)/bgapi_protocol/build/gcc/cortex-m33/bgapi_trace/release/libbgapi_trace_stub.a \
 	$(SIMPLICITY_SDK_DIR)/bgapi_protocol/build/gcc/cortex-m33/protocol/command/release/libbgapi_command.a \
 	$(SIMPLICITY_SDK_DIR)/bgapi_protocol/build/gcc/cortex-m33/protocol/core/release/libbgapi_core.a \
@@ -165,8 +165,8 @@ BLE_LIBS = \
 	$(SIMPLICITY_SDK_DIR)/bgapi_protocol/build/gcc/cortex-m33/protocol/event/release/libbgapi_event.a \
 	$(SIMPLICITY_SDK_DIR)/bgapi_protocol/build/gcc/cortex-m33/protocol/release/libbgapi_protocol.a \
 	$(SIMPLICITY_SDK_DIR)/bgapi_protocol/build/gcc/cortex-m33/rtos_adaptation/release/libbgapi_protocol_rtos_adaptation_stub.a \
-	$(SIMPLICITY_SDK_DIR)/rail_library/autogen/librail_release/librail_efr32xg26_gcc_release.a \
-	$(SIMPLICITY_SDK_DIR)/bluetooth_common/lib/build/gcc/cortex-m33/bgcommon/release/libbgcommon.a \
+	$(SIMPLICITY_SDK_DIR)/rail_library/autogen/librail_release/librail_efr32$(GECKO2_RADIO)_gcc_release.a \
+	$(SIMPLICITY_SDK_DIR)/bluetooth_common/lib/build/gcc/cortex-m33/bgcommon/release/libbgcommon.a
 
 BLE_INCLUDES = \
 	-I$(TMP_DIR)/blecfg \
@@ -194,7 +194,7 @@ BLE_INCLUDES = \
 	-I$(SIMPLICITY_SDK_DIR)/cmsis/Core/Include/a-profile \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/emlib/inc \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/driver/gpio/inc \
-	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26 \
+	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO) \
 	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_power_manager_init \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/common/errno_error_codes/inc \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/inc \
@@ -218,9 +218,9 @@ BLE_INCLUDES = \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/udelay/inc \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/power_manager/src/sleep_loop \
 	-I$(SIMPLICITY_SDK_DIR)/mbedtls/include \
-	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_tables/efr32xg26 \
-	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_tables/efr32xg26/config/10dbm \
-	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_sequencer/config/efr32xg26/pa_10dbm \
+	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_tables/efr32$(GECKO2_RADIO) \
+	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_tables/efr32$(GECKO2_RADIO)/config/$(GECKO2_PA) \
+	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_sequencer/config/efr32$(GECKO2_RADIO)/pa_$(GECKO2_PA) \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_protocol_crypto/src \
 	-I$(SIMPLICITY_SDK_DIR)/mbedtls \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sli_psec_common/inc \
@@ -235,9 +235,9 @@ BLE_INCLUDES = \
 	-I$(SIMPLICITY_SDK_DIR)/bluetooth_common/config \
 	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_power_manager_init/config \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/config/legacy \
-	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_init/config/s2/sdid225 \
+	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_init/config/s2/sdid$(GECKO2_SDID) \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/config/template \
-	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_conversions/efr32xg26/config \
+	-I$(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_conversions/efr32$(GECKO2_RADIO)/config
 
 BLE_DEFINES = \
 	-DSL_CODE_COMPONENT_SLEEPTIMER=sleeptimer \
@@ -265,7 +265,7 @@ BLE_DEFINES = \
 	-DSL_CODE_COMPONENT_HAL_SYSRTC=hal_sysrtc \
 	-DSL_CODE_COMPONENT_PSEC_OSAL=psec_osal \
 	-DSL_CODE_COMPONENT_DEVICE_PERIPHERAL=device_peripheral \
-	-DSLI_RADIOAES_REQUIRES_MASKING \
+	-DSLI_RADIOAES_REQUIRES_MASKING
 
 # libc malloc must use the memory manager. _sbrk in clock.c owns the same
 # __HeapBase region, and both allocators on that RAM corrupt the free list.
@@ -373,39 +373,39 @@ $(LIB_DIR)/ble_024.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_bui
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_025.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_ble_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_025.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ble_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_026.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_ieee802154_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_026.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ieee802154_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_027.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_rfsense_ook_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_027.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_rfsense_ook_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_028.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_ble_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_028.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ble_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_029.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_ieee802154_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_029.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ieee802154_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_030.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_rfsense_ook_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_030.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_rfsense_ook_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_031.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_ble_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_031.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ble_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_032.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_ieee802154_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_032.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ieee802154_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_033.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32xg26/sl_rail_rfsense_ook_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_033.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_rfsense_ook_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
@@ -617,7 +617,7 @@ $(LIB_DIR)/ble_085.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_c
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_086.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/clocks/sl_device_clock_efr32xg26.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_086.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/clocks/sl_device_clock_efr32$(GECKO2_RADIO).c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
@@ -637,7 +637,7 @@ $(LIB_DIR)/ble_090.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/devic
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_091.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/devices/sl_device_peripheral_hal_efr32xg26.c $(BLE_CFG) | $(LIB_DIR)
+$(LIB_DIR)/ble_091.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/devices/sl_device_peripheral_hal_efr32$(GECKO2_RADIO).c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 

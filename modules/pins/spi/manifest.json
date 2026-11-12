@@ -28,6 +28,11 @@
 				"*": "$(MODULES)/pins/spi/nrf52/*"
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"*": "$(MODULES)/pins/spi/gecko2/*"
+			}
+		},
 		"...": {
 			"error": "pins/spi module unsupported"
 		}

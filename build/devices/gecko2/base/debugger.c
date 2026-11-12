@@ -38,9 +38,7 @@
 
 #define DEBUGGER_PORT	USART0
 #define DEBUGGER_RX_IRQ	USART0_RX_IRQn
-#define DEBUGGER_TX_IRQ	USART0_TX_IRQn
 #define RX_BUFFERSIZE	2048
-#define TX_BUFFERSIZE	256
 
 static volatile struct {
 	uint8_t		data[RX_BUFFERSIZE];
@@ -49,50 +47,42 @@ static volatile struct {
 	uint16_t	pendingBytes;
 } gRx;
 
-static volatile struct {
-	uint8_t		data[TX_BUFFERSIZE];
-	uint16_t	readIdx;
-	uint16_t	writeIdx;
-	uint16_t	pendingBytes;
-} gTx;
+static void rxPush(uint8_t byte)
+{
+	if (gRx.pendingBytes < RX_BUFFERSIZE) {
+		gRx.data[gRx.writeIdx] = byte;
+		gRx.writeIdx = (gRx.writeIdx + 1) % RX_BUFFERSIZE;
+		gRx.pendingBytes++;
+	}
+}
+
+/* The FIFO is two bytes deep. A stuck RXDATAV must not spin in the IRQ. */
+static void rxDrain(void)
+{
+	int n;
+
+	for (n = 0; n < 8; n++) {
+		if (0 == (DEBUGGER_PORT->STATUS & USART_STATUS_RXDATAV))
+			break;
+		rxPush((uint8_t)DEBUGGER_PORT->RXDATA);
+	}
+	USART_IntClear(DEBUGGER_PORT, USART_IF_RXDATAV | USART_IF_FERR | USART_IF_PERR | USART_IF_RXOF);
+}
 
 void USART0_RX_IRQHandler(void)
 {
-	if (DEBUGGER_PORT->STATUS & USART_STATUS_RXDATAV) {
-		uint8_t byte = (uint8_t)USART_Rx(DEBUGGER_PORT);
-		if (gRx.pendingBytes < RX_BUFFERSIZE) {
-			gRx.data[gRx.writeIdx] = byte;
-			gRx.writeIdx = (gRx.writeIdx + 1) % RX_BUFFERSIZE;
-			gRx.pendingBytes++;
-		}
-		USART_IntClear(DEBUGGER_PORT, USART_IF_RXDATAV);
-	}
+	rxDrain();
+	/* Pico posts fxReceiveLoop from its CDC RX callback. ESP8266 calls
+	   esp_schedule from the UART ISR. Wake gecko_pause the same way. */
+	gecko_schedule();
 }
 
-void USART0_TX_IRQHandler(void)
+/* Polled TX. Series 2 TXBL does not pend again after it is cleared while the
+   shift register is empty, so an interrupt transmitter sends the login and
+   then stalls. The instrument console uses this same USART_Tx. */
+static void consoleTx(int c)
 {
-	if (DEBUGGER_PORT->STATUS & USART_STATUS_TXBL) {
-		if (gTx.pendingBytes) {
-			USART_Tx(DEBUGGER_PORT, gTx.data[gTx.readIdx]);
-			gTx.readIdx = (gTx.readIdx + 1) % TX_BUFFERSIZE;
-			gTx.pendingBytes--;
-		}
-		if (!gTx.pendingBytes)
-			USART_IntDisable(DEBUGGER_PORT, USART_IF_TXBL);
-	}
-	USART_IntClear(DEBUGGER_PORT, USART_IF_TXBL);
-}
-
-static void txByte(int c)
-{
-	while (gTx.pendingBytes >= TX_BUFFERSIZE)
-		;
-	NVIC_DisableIRQ(DEBUGGER_TX_IRQ);
-	gTx.data[gTx.writeIdx] = (uint8_t)c;
-	gTx.writeIdx = (gTx.writeIdx + 1) % TX_BUFFERSIZE;
-	gTx.pendingBytes++;
-	NVIC_EnableIRQ(DEBUGGER_TX_IRQ);
-	USART_IntEnable(DEBUGGER_PORT, USART_IF_TXBL);
+	USART_Tx(DEBUGGER_PORT, (uint8_t)c);
 }
 
 void modLog_transmit(const char *msg)
@@ -102,8 +92,6 @@ void modLog_transmit(const char *msg)
 	if (gThe) {
 		while (0 != (c = c_read8(msg++)))
 			fx_putc(gThe, c);
-		fx_putc(gThe, 13);
-		fx_putc(gThe, 10);
 		fx_putc(gThe, 0);
 	}
 	else {
@@ -117,16 +105,21 @@ void modLog_transmit(const char *msg)
 
 void ESP_putc(int c)
 {
-	txByte(c);
+	consoleTx(c);
 }
 
 int ESP_getc(void)
 {
 	uint8_t byte;
 
-	if (gRx.pendingBytes < 1)
-		return -1;
+	/* ESP8266 uart_rx_available drains the hardware FIFO on every read.
+	   Bytes that never raised the IRQ are still sitting there. */
 	NVIC_DisableIRQ(DEBUGGER_RX_IRQ);
+	rxDrain();
+	if (gRx.pendingBytes < 1) {
+		NVIC_EnableIRQ(DEBUGGER_RX_IRQ);
+		return -1;
+	}
 	byte = gRx.data[gRx.readIdx];
 	gRx.readIdx = (gRx.readIdx + 1) % RX_BUFFERSIZE;
 	gRx.pendingBytes--;
@@ -219,7 +212,7 @@ void setupDebugger(void)
 
 	CMU_ClockEnable(cmuClock_USART0, true);
 	GPIO_PinModeSet(MODDEF_DEBUGGER_TX_PORT, MODDEF_DEBUGGER_TX_PIN, gpioModePushPull, 1);
-	GPIO_PinModeSet(MODDEF_DEBUGGER_RX_PORT, MODDEF_DEBUGGER_RX_PIN, gpioModeInput, 0);
+	GPIO_PinModeSet(MODDEF_DEBUGGER_RX_PORT, MODDEF_DEBUGGER_RX_PIN, gpioModeInputPull, 1);
 
 	init.enable = usartDisable;
 	init.baudrate = MODDEF_DEBUGGER_BAUD;
@@ -229,9 +222,9 @@ void setupDebugger(void)
 	USART_IntClear(DEBUGGER_PORT, _USART_IF_MASK);
 	USART_IntEnable(DEBUGGER_PORT, USART_IF_RXDATAV);
 	NVIC_ClearPendingIRQ(DEBUGGER_RX_IRQ);
-	NVIC_ClearPendingIRQ(DEBUGGER_TX_IRQ);
 	NVIC_EnableIRQ(DEBUGGER_RX_IRQ);
-	NVIC_EnableIRQ(DEBUGGER_TX_IRQ);
+	/* Radio is 4 and the link layer is 5. Priority 0 preempts both. */
+	NVIC_SetPriority(DEBUGGER_RX_IRQ, 6);
 	USART_Enable(DEBUGGER_PORT, usartEnable);
 
 	geckoClaimUsart(0);

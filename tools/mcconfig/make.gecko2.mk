@@ -46,15 +46,29 @@ $(error Simplicity SDK $(SIMPLICITY_SDK_VERSION) required, found "$(SIMPLICITY_S
 endif
 
 GECKO2_PART ?= EFR32MG26B510F3200IM68
-GECKO2_DEVICE_DIR = $(SIMPLICITY_SDK_DIR)/platform_core/platform/Device/SiliconLabs/EFR32MG26
-GECKO2_HEADER = $(GECKO2_DEVICE_DIR)/Include/efr32mg26b510f3200im68.h
-GECKO2_CONTROLLER = $(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/build/gcc/xg26/release/liblinklayer.a
+GECKO2_FAMILY := $(if $(findstring MG24,$(GECKO2_PART)),MG24,MG26)
+GECKO2_FAMILY_LC := $(shell printf '%s' '$(GECKO2_FAMILY)' | tr A-Z a-z)
+GECKO2_PART_LC := $(shell printf '%s' '$(GECKO2_PART)' | tr A-Z a-z)
+GECKO2_DEVICE_DIR = $(SIMPLICITY_SDK_DIR)/platform_core/platform/Device/SiliconLabs/EFR32$(GECKO2_FAMILY)
+GECKO2_HEADER = $(GECKO2_DEVICE_DIR)/Include/$(GECKO2_PART_LC).h
 
 ifeq ($(wildcard $(GECKO2_HEADER)),)
-$(error MG26 device header not found: $(GECKO2_HEADER))
+$(error $(GECKO2_PART) device header not found: $(GECKO2_HEADER))
 endif
+ifeq ($(GECKO2_FAMILY),MG24)
+GECKO2_RADIO := xg24
+GECKO2_SDID := 215
+GECKO2_PA := 20dbm
+else
+GECKO2_RADIO := xg26
+GECKO2_SDID := 225
+GECKO2_PA := 10dbm
+endif
+ifeq ($(GECKO2_BLE),1)
+GECKO2_CONTROLLER = $(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/build/gcc/$(GECKO2_RADIO)/release/liblinklayer.a
 ifeq ($(wildcard $(GECKO2_CONTROLLER)),)
-$(error xG26 Bluetooth controller archive not found: $(GECKO2_CONTROLLER))
+$(error $(GECKO2_RADIO) Bluetooth controller archive not found: $(GECKO2_CONTROLLER))
+endif
 endif
 
 ifndef GECKO2_GCC
@@ -93,8 +107,19 @@ GECKO_COMMANDER := /Applications/Simplicity Studio.app/Contents/Eclipse/develope
 endif
 COMMANDER ?= $(GECKO_COMMANDER)
 
-# Board-controller VCOM is cu.usbmodem plus the zero-padded J-Link serial.
-GECKO_SERIAL ?= $(firstword $(wildcard /dev/cu.usbmodem000* /dev/cu.usbmodem* /dev/cu.JLink*))
+# J-Link VCOM is cu.usbmodem plus the zero-padded serial. The XIAO MG24
+# Sense is a Seeed CMSIS-DAP; its console is cu.usbmodem plus that serial.
+ifeq ($(GECKO2_DEBUGGER),cmsis-dap)
+GECKO2_DAP_SERIAL := $(shell python3 -c 'import subprocess; t=subprocess.check_output(["ioreg","-p","IOUSB","-l","-w","0"], text=True, errors="replace");\
+chunks=t.split("+-o ");\
+[print(line.split(chr(34))[3]) or exit() for c in chunks if "XIAO MG24" in c for line in c.splitlines() if "USB Serial Number" in line]')
+ifndef GECKO_SERIAL
+GECKO_SERIAL := $(firstword $(wildcard /dev/cu.usbmodem$(GECKO2_DAP_SERIAL)*))
+endif
+endif
+ifndef GECKO_SERIAL
+GECKO_SERIAL := $(firstword $(wildcard /dev/cu.usbmodem000* /dev/cu.usbmodem* /dev/cu.JLink*))
+endif
 
 # 494 KB. Leaves about 1 KB above the heap on the largest debug BLE image
 # (scan-client). creation.static is 398 KB, so 96 KB of this heap stays free.
@@ -103,9 +128,9 @@ GECKO2_STACK_SIZE ?= 0x2000
 
 GECKO2_BASE = $(BUILD_DIR)/devices/gecko2/base
 GECKO2_LIB = $(BUILD_DIR)/devices/gecko2/lib
-GECKO2_STARTUP = $(GECKO2_DEVICE_DIR)/Source/startup_efr32mg26.c
-GECKO2_SYSTEM = $(GECKO2_DEVICE_DIR)/Source/system_efr32mg26.c
-GECKO2_LD = $(GECKO2_BASE)/efr32mg26b510.ld
+GECKO2_STARTUP = $(GECKO2_DEVICE_DIR)/Source/startup_efr32$(GECKO2_FAMILY_LC).c
+GECKO2_SYSTEM = $(GECKO2_DEVICE_DIR)/Source/system_efr32$(GECKO2_FAMILY_LC).c
+GECKO2_LD ?= $(GECKO2_BASE)/efr32mg26b510.ld
 GECKO2_EMLIB = $(SIMPLICITY_SDK_DIR)/platform_core/platform/emlib/src
 GECKO2_CORE = $(SIMPLICITY_SDK_DIR)/platform_core/platform/common/src/sl_core_cortexm.c
 
@@ -216,8 +241,8 @@ XS_OBJ = \
 	$(LIB_DIR)/xsre.c.o
 
 SDK_OBJ = \
-	$(LIB_DIR)/startup_efr32mg26.c.o \
-	$(LIB_DIR)/system_efr32mg26.c.o \
+	$(LIB_DIR)/startup_gecko2.c.o \
+	$(LIB_DIR)/system_gecko2.c.o \
 	$(LIB_DIR)/em_cmu.c.o \
 	$(LIB_DIR)/em_emu.c.o \
 	$(LIB_DIR)/em_gpio.c.o \
@@ -295,6 +320,14 @@ else
 BLE_LINK =
 endif
 
+# The XIAO SAMD11 forwards the console only while DTR is asserted.
+# serial2xsbug leaves DTR clear unless -dtr is passed.
+ifeq ($(GECKO2_DEBUGGER),cmsis-dap)
+GECKO2_SERIAL_FLAGS = -dtr -rts
+else
+GECKO2_SERIAL_FLAGS =
+endif
+
 KILL_SERIAL2XSBUG = $(shell pkill -f serial2xsbug >/dev/null 2>&1 || true)
 
 CONNECT_XSBUG =
@@ -303,9 +336,9 @@ ifeq ($(DEBUG),1)
 ifeq ($(GECKO_SERIAL),)
 CONNECT_XSBUG = @echo "\# No board serial port. Set GECKO_SERIAL to the VCOM device (cu.usbmodem or cu.JLink)."
 else ifeq ("$(XSBUG_LAUNCH)","log")
-CONNECT_XSBUG = @echo "\# Connect xsdb @ $(GECKO_SERIAL)" ; export XSBUG_LOG_PORT=$(XSBUG_LOG_PORT) ; export XSBUG_PORT=$(XSBUG_PORT) ; export XSBUG_HOST=$(XSBUG_HOST) ; export XSBUG_PROJECT=$(MAIN_DIR) ; cd $(MODDABLE)/tools/xsbug-log && node xsbug-log $(SERIAL2XSBUG) $(GECKO_SERIAL) 115200 8N1
+CONNECT_XSBUG = @echo "\# Connect xsdb @ $(GECKO_SERIAL)" ; export XSBUG_LOG_PORT=$(XSBUG_LOG_PORT) ; export XSBUG_PORT=$(XSBUG_PORT) ; export XSBUG_HOST=$(XSBUG_HOST) ; export XSBUG_PROJECT=$(MAIN_DIR) ; cd $(MODDABLE)/tools/xsbug-log && node xsbug-log $(SERIAL2XSBUG) $(GECKO_SERIAL) 115200 8N1 $(GECKO2_SERIAL_FLAGS)
 else ifneq ("$(XSBUG_LAUNCH)","none")
-CONNECT_XSBUG = @echo "\# Connect xsbug @ $(GECKO_SERIAL)" ; export XSBUG_PORT=$(XSBUG_PORT) ; export XSBUG_HOST=$(XSBUG_HOST) ; $(SERIAL2XSBUG) $(GECKO_SERIAL) 115200 8N1
+CONNECT_XSBUG = @echo "\# Connect xsbug @ $(GECKO_SERIAL)" ; export XSBUG_PORT=$(XSBUG_PORT) ; export XSBUG_HOST=$(XSBUG_HOST) ; $(SERIAL2XSBUG) $(GECKO_SERIAL) 115200 8N1 $(GECKO2_SERIAL_FLAGS)
 ifeq ("$(XSBUG_LAUNCH)","app")
 ifeq ($(HOST_OS),Darwin)
 START_XSBUG = open -a $(MODDABLE_TOOLS_DIR)/xsbug.app -g
@@ -347,7 +380,13 @@ xsbug:
 	$(START_XSBUG)
 	$(CONNECT_XSBUG)
 
+ifeq ($(GECKO2_DEBUGGER),cmsis-dap)
+OPENOCD ?= openocd
+DO_FLASH = @command -v "$(OPENOCD)" >/dev/null 2>&1 || (echo "openocd not found. The XIAO MG24 Sense flashes through its CMSIS-DAP." && exit 1) ; \
+	"$(OPENOCD)" -f interface/cmsis-dap.cfg $(if $(GECKO2_DAP_SERIAL),-c "adapter serial $(GECKO2_DAP_SERIAL)",) -c "transport select swd" -f target/silabs/xg24.cfg -c "program \"$(BIN_DIR)/xs_gecko2.hex\" verify reset exit"
+else
 DO_FLASH = @test -x "$(COMMANDER)" || (echo "commander not found at $(COMMANDER)" && exit 1) ; "$(COMMANDER)" flash "$(BIN_DIR)/xs_gecko2.hex" --device $(GECKO2_PART)
+endif
 
 clean:
 	@echo "\# Clean project"
@@ -372,11 +411,11 @@ $(LIB_DIR):
 $(TMP_DIR):
 	mkdir -p $(TMP_DIR)
 
-$(LIB_DIR)/startup_efr32mg26.c.o: $(GECKO2_STARTUP) | $(LIB_DIR)
+$(LIB_DIR)/startup_gecko2.c.o: $(GECKO2_STARTUP) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) -DSL_LEGACY_LINKER $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/system_efr32mg26.c.o: $(GECKO2_SYSTEM) | $(LIB_DIR)
+$(LIB_DIR)/system_gecko2.c.o: $(GECKO2_SYSTEM) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 

@@ -30,6 +30,11 @@
 				"*": "$(MODULES)/pins/digital/nrf52/*"
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"*": "$(MODULES)/pins/digital/gecko2/*"
+			}
+		},
 		"...": {
 			"error": "pins/digital module unsupported"
 		}
