@@ -1,6 +1,6 @@
 # Using the Moddable SDK with Gecko2
 Copyright 2026 Moddable Tech, Inc.<BR>
-Revised: October 31, 2026
+Revised: November 12, 2026
 
 This document is a guide to building apps for Silicon Labs Series 2 EFR32 parts using the Moddable SDK. Series 1 boards stay on the [gecko](../gecko/GeckoBuild.md) platform.
 
@@ -71,6 +71,18 @@ EFR32MG26B510F3200IM68 has the following features:
 ### XIAO MG24 Sense
 
 EFR32MG24B220F1536IM48 has 1536 KB of flash and 256 KB of RAM. The C heap is 192 KB and `creation.static` is 128 KB. The console is USART0 on PA8 and PA9, through the onboard SAMD11 CMSIS-DAP. Commander talks only to a J-Link, so this target flashes with OpenOCD. The user LED is PA7, active low. The edge I2C is SDA PC4 and SCL PC5. The LSM6DS3TR-C is at address `0x6A` on that bus. The microphone enable is PC8 and its analog output is PC9. The 4 MB SPI flash is not in this image.
+
+`gecko2/xiao_mg24_gc9a01` is the same part and the same CMSIS-DAP console, with a GC9A01 on the XIAO SPI header. A Bluetooth image on either target powers the FM8625H switch from PB5 and uses the ceramic antenna. Set `defines.ble.antenna.external` to select the U.FL. Leave it out, or set it false, for the ceramic antenna. It merges with the `ble.server` or `ble.client` property the BLE manifest already contributes:
+
+```json
+"defines": {
+	"ble": {
+		"antenna": {
+			"external": true
+		}
+	}
+}
+```
 
 | Name | Platform identifier | Key features | Links |
 | :---: | :--- | :--- | :--- |

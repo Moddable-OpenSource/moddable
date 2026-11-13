@@ -316,6 +316,14 @@ LINK_OBJ += $(BLE_OBJ)
 # sl_gpio.c owns GPIO_EVEN/ODD_IRQHandler. The SDK gpiointerrupt registers
 # through sl_gpio. The local gpiointerrupt.c is the digital-only image.
 LINK_OBJ := $(filter-out $(LIB_DIR)/gpiointerrupt.c.o,$(LINK_OBJ))
+
+# sl_bluetooth.c is shared by every BLE app of this target. The antenna
+# choice comes from defines.ble, so this object is built per application.
+LINK_OBJ += $(TMP_DIR)/antenna.c.o
+
+$(TMP_DIR)/antenna.c.o: $(GECKO2_BASE)/antenna.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
+	@echo "\# cc" $(<F)
+	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 else
 BLE_LINK =
 endif
