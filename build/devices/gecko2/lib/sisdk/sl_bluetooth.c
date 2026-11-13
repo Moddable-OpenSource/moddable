@@ -35,7 +35,6 @@
 #include <string.h>
 #include "em_cmu.h"
 #include "em_emu.h"
-#include "em_gpio.h"
 #include "sl_bluetooth.h"
 #include "sli_bt_api.h"
 #include "sli_bgapi.h"
@@ -48,6 +47,9 @@
 
 /* The mask must exist before an IRQ uses RADIOAES. */
 extern void sli_aes_seed_mask(void);
+
+/* Per application. defines.ble.antenna.external selects the XIAO MG24 U.FL. */
+void gecko2_select_antenna(void);
 extern uint32_t sli_radioaes_mask;
 extern uint32_t gecko_milliseconds(void);
 extern void modLog_transmit(const char *msg);
@@ -121,15 +123,7 @@ static void gecko2_start_dcdc(void)
 
 	EMU_DCDCInit(&init);
 	EMU_DCDCSetPFMXModePeakCurrent(kDcdcPfmPeakCurrent);
-
-#if defined(_SILICON_LABS_GECKO_INTERNAL_SDID) && (_SILICON_LABS_GECKO_INTERNAL_SDID == 215)
-	/* XIAO MG24 FM8625H. PB5 powers the switch. PB4 low selects the
-	 * ceramic antenna (RF1); high selects the U.FL (RF2). Seeed's
-	 * default, and the Zephyr board hog, are low.
-	 */
-	GPIO_PinModeSet(gpioPortB, 5, gpioModePushPull, 1);
-	GPIO_PinModeSet(gpioPortB, 4, gpioModePushPull, 0);
-#endif
+	gecko2_select_antenna();
 }
 
 static uint8_t gReady;
