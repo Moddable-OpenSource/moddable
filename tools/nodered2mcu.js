@@ -392,7 +392,7 @@ export default class extends TOOL {
 					configuration.push("\t}");
 					configuration = configuration.join("\n");
 					
-					parts.push(`\tnode.onStart(${configuration});`) ;
+					parts.push(`\tstart(node, ${configuration});`) ;
 					parts.push(``)
 				}
 				catch (e) {
@@ -414,6 +414,18 @@ export default class extends TOOL {
 			else
 				parts.push(`import "${name}"`);
 		}); 
+		parts.push(``);
+
+		// node that throws in onStart reports error, doesn't start, and ignores messages
+		parts.push(`function start(node, config) {`);
+		parts.push(`\ttry {`);
+		parts.push(`\t\tnode.onStart(config);`);
+		parts.push(`\t}`);
+		parts.push(`\tcatch (e) {`);
+		parts.push(`\t\tnode.error(e);`);
+		parts.push(`\t\tObject.defineProperty(node, "onMessage", {value: function () {}});`);
+		parts.push(`\t}`);
+		parts.push(`}`);
 		parts.push(``);
 
 		parts.push(`function build(flows, createFlow, createNode) {`);
