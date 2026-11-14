@@ -1389,7 +1389,8 @@ export default class extends TOOL {
 			case "rpi-gpio out": {
 				if ("pwm" === config.out) {
 					config.type = "mcu_pwm_out";
-					
+					config.scale = 0.01;		// rpi-gpio PWM payload is 0 to 100; mcu_pwm_out is 0 to 1
+
 					if (config.freq && !isNaN(parseFloat(config.freq)))
 						config.hz = parseFloat(config.freq);
 				}
@@ -1543,10 +1544,9 @@ export default class extends TOOL {
 					delete config.command; 
 				else
 					config.command = parseInt(config.command);
-				if (config.bytes)
-					config.bytes = parseInt(config.bytes);
-				else
-					delete config.bytes;		//@@ check default behavior in RPi code
+				config.bytes = parseInt(config.bytes);
+				if (isNaN(config.bytes))		// not set, use msg.bytes. 0 is a count (I2C Out: only the command).
+					delete config.bytes;
 				
 				if ("mcu_i2c_out" === type)
 					config.getter = `function (msg) {return ${this.resolveValue(config.payloadType, config.payload)}}`;
@@ -1579,14 +1579,22 @@ export default class extends TOOL {
 				const initialize = [];
 				initialize.push(`function () {`);
 
-				if (config.options.reference)
+				if (config.options.reference) {
 					construct = config.options.reference;
+					if ("device.peripheral.RTC" === construct)  // compatibilty with earlier versions of Node-RED MCU Edition
+						construct = "device.rtc";
+				}
 				else {
 					imports.set("Modules", "modules");
 					construct = kinds[0];
 					initialize.push(`\t\t\tconst ${construct} = Modules.importNow("${config.module}")`);
 				}
-				initialize.push(`\t\t\tconst ${kinds[1]} = new ${construct}({`);
+				if ("device.rtc" === construct) {		// options object, not constructor
+					initialize.push(`\t\t\tconst ${kinds[1]} = new device.rtc.io({`);
+					initialize.push(`\t\t\t\t...device.rtc,`);
+				}
+				else
+					initialize.push(`\t\t\tconst ${kinds[1]} = new ${construct}({`);
 
 				if (config.options) {
 					for (const name in config.options) {
