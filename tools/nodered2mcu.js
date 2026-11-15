@@ -423,6 +423,7 @@ export default class extends TOOL {
 		parts.push(`\t}`);
 		parts.push(`\tcatch (e) {`);
 		parts.push(`\t\tnode.error(e);`);
+		parts.push(`\t\tnode.status({fill: "red", shape: "dot", text: "node-red:common.status.error"});`);
 		parts.push(`\t\tObject.defineProperty(node, "onMessage", {value: function () {}});`);
 		parts.push(`\t}`);
 		parts.push(`}`);
