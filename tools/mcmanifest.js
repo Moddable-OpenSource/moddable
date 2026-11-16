@@ -92,7 +92,7 @@ export class MakeFile extends FILE {
 		this.line("");
 		this.generateRules(tool)
 		if (tool.platform == "zephyr") {
-			if (tool.xsbugLaunch !== "log") {
+			if (tool.debug && ("app" === tool.xsbugLaunch)) {
 				let start_xsbug_command;
 				if (tool.currentPlatform === "mac")
 					start_xsbug_command = `open --env XSBUG_PROJECT=${tool.mainPath} -a ${tool.buildPath}/bin/mac/release/xsbug.app -g `;
