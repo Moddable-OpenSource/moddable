@@ -50,6 +50,7 @@ class Resolver {
 		this.#socket?.close();
 		Timer.clear(this.#timer);
 		this.#socket = this.#servers = this.#timer = this.#UDP = undefined;
+		this.#requests.length = 0;
 	}
 	resolve(options) {
 		let {onResolved, onError, host} = options;
@@ -84,13 +85,12 @@ class Resolver {
 		packet.add(DNS.SECTION.QUESTION, request.host, DNS.RR.A, DNS.CLASS.IN);
 
 		try {
-			this.#timer ??= Timer.repeat(() => this.#task(), 1000);
-
 			this.#socket ??= new (this.#UDP.io)({
 				target: this,
 				onReadable: function(count) {
-					while (count--)
-						this.target.#receive(this.read());
+					const resolver = this.target;
+					while (count-- && resolver.#socket)
+						resolver.#receive(this.read());
 				}
 			});
 
@@ -102,10 +102,7 @@ class Resolver {
 				this.#socket.write(packet.build(), "224.0.0.251", 5353);
 		}
 		catch {
-			if (!this.#timer) {
-				this.#remove(request);
-				request.onError?.call(this, request.host);
-			}
+			// timer #task will retry
 		}
 	}
 	#receive(buffer) {
