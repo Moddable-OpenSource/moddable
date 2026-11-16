@@ -620,6 +620,8 @@ char* fxCStackLimit()
 		TaskStatus_t info;
 		vTaskGetInfo(NULL, &info, pdFALSE, eReady);
 		return 1024 + (char *)info.pxStackBase;
+	#elif defined(__ZEPHYR__) && defined(CONFIG_THREAD_STACK_INFO)
+		return 1024 + (char *)k_current_get()->stack_info.start;
 	#else
 		return C_NULL;
 	#endif
