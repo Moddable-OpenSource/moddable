@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025  Moddable Tech, Inc.
+ * Copyright (c) 2024-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  * 
@@ -199,7 +199,7 @@ void xs_filezephyr_status(xsMachine *the)
 	xsmcSetInteger(xsVar(0), entry.size);
 	xsmcSet(xsResult, xsID_size, xsVar(0));
 
-	xsmcSetInteger(xsVar(0), entry.type);
+	xsmcSetInteger(xsVar(0), entry.type + 1);
 	xsmcSet(xsResult, xsID_mode, xsVar(0));
 }
 
@@ -326,7 +326,7 @@ void xs_directoryzephyr_openDirectory(xsMachine *the)
 
 	xsmcVars(1);
 	xsmcGet(xsVar(0), xsArg(0), xsID_path);
-	char *path = appendPath(xd->path, xsArg(0));
+	char *path = appendPath(xd->path, xsVar(0));
 
 	struct fs_dirent entry;
 	throwIf(fs_stat(path, &entry));
@@ -396,7 +396,7 @@ void xs_directoryzephyr_status(xsMachine *the)
 	int result = fs_stat(path, &entry);
 	if (result < 0) {
 		if (-ENOENT != result)
-			throwIf(result)
+			throwIf(result);
 
 		xsmcSetInteger(xsVar(0), 0);
 		xsmcSet(xsResult, xsID_mode, xsVar(0));
@@ -406,7 +406,7 @@ void xs_directoryzephyr_status(xsMachine *the)
 	xsmcSetInteger(xsVar(0), entry.size);
 	xsmcSet(xsResult, xsID_size, xsVar(0));
 
-	xsmcSetInteger(xsVar(0), entry.type);
+	xsmcSetInteger(xsVar(0), entry.type + 1);
 	xsmcSet(xsResult, xsID_mode, xsVar(0));
 }
 
@@ -504,13 +504,13 @@ void xs_directory_iterator_zephyr_return(xsMachine *the)
 void xs_stat_isFile(xsMachine *the)
 {
 	xsmcGet(xsResult, xsThis, xsID_mode);
-	xsmcSetBoolean(xsResult, FS_DIR_ENTRY_FILE == xsmcToInteger(xsResult));
+	xsmcSetBoolean(xsResult, FS_DIR_ENTRY_FILE == (xsmcToInteger(xsResult) - 1));
 }
 
 void xs_stat_isDirectory(xsMachine *the)
 {
 	xsmcGet(xsResult, xsThis, xsID_mode);
-	xsmcSetBoolean(xsResult, FS_DIR_ENTRY_DIR == xsmcToInteger(xsResult));
+	xsmcSetBoolean(xsResult, FS_DIR_ENTRY_DIR == (xsmcToInteger(xsResult) - 1));
 }
 
 #else
