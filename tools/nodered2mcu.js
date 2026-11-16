@@ -65,6 +65,18 @@ const NoStatusNodes = [
 	"switch"
 ];
 
+function parsePin(pin) {		// pin number (13) or port & pin "gpio0/13"
+	if (parseInt(pin) == pin)
+		return parseInt(pin);
+	if ("string" === typeof pin) {
+		const slash = pin.lastIndexOf("/");
+		const number = pin.slice(slash + 1);
+		if ((slash > 0) && (parseInt(number) == number))
+			return {port: pin.slice(0, slash), pin: parseInt(number)};
+	}
+	return pin;
+}
+
 export default class extends TOOL {
 	constructor(argv) {
 		super(argv);
@@ -1461,8 +1473,7 @@ export default class extends TOOL {
 			} break;
 
 			case "mcu_neopixels":
-				if (parseInt(config.pin) == config.pin)
-					config.pin = parseInt(config.pin);
+				config.pin = parsePin(config.pin);
 				if ("" === config.pin)
 					delete config.pin;
 				if (parseInt(config.length) == config.length)
@@ -1481,8 +1492,7 @@ export default class extends TOOL {
 				break;
 
 			case "mcu_analog":
-				if (parseInt(config.pin) == config.pin)
-					config.pin = parseInt(config.pin);
+				config.pin = parsePin(config.pin);
 				if (config.resolution)
 					config.resolution = parseFloat(config.resolution);
 				else
@@ -1490,8 +1500,7 @@ export default class extends TOOL {
 				break;
 
 			case "mcu_pwm_out":
-				if (parseInt(config.pin) == config.pin)
-					config.pin = parseInt(config.pin);
+				config.pin = parsePin(config.pin);
 				if (config.hz)
 					config.hz = parseFloat(config.hz);
 				else
@@ -1499,8 +1508,7 @@ export default class extends TOOL {
 				break;
 
 			case "mcu_digital_in":
-				if (parseInt(config.pin) == config.pin)
-					config.pin = parseInt(config.pin);
+				config.pin = parsePin(config.pin);
 				config.edge = parseInt(config.edge);
 				config.debounce = config.debounce ? parseFloat(config.debounce) : 0;
 				if (!config.debounce)
@@ -1512,8 +1520,7 @@ export default class extends TOOL {
 				break;
 
 			case "mcu_digital_out":
-				if (parseInt(config.pin) == config.pin)
-					config.pin = parseInt(config.pin);
+				config.pin = parsePin(config.pin);
 				if (1 == parseInt(config.initial))
 					config.initial = 1;
 				else if (0 == parseInt(config.initial))
@@ -1525,26 +1532,21 @@ export default class extends TOOL {
 				break;
 
 			case "mcu_pulse_width":
-				if (parseInt(config.pin) == config.pin)
-					config.pin = parseInt(config.pin);
+				config.pin = parsePin(config.pin);
 				break;
 
 			case "mcu_pulse_count":
-				if (parseInt(config.signal) == config.signal)
-					config.signal = parseInt(config.signal);
-				if (parseInt(config.control) == config.control)
-					config.control = parseInt(config.control);
+				config.signal = parsePin(config.signal);
+				config.control = parsePin(config.control);
 				break;
 
 			case "mcu_i2c_in":
 			case "mcu_i2c_out":
 				if (undefined != config.options.clock) {
-					if (parseInt(config.options.clock) == config.options.clock)
-						config.options.clock = parseInt(config.options.clock);
+					config.options.clock = parsePin(config.options.clock);
 				}
 				if (undefined != config.options.data) {
-					if (parseInt(config.options.data) == config.options.data)
-						config.options.data = parseInt(config.options.data);
+					config.options.data = parsePin(config.options.data);
 				}
 				if (isNaN(config.options.hz))
 					config.options.hz = 100_000;
