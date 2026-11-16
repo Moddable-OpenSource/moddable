@@ -692,6 +692,7 @@ otadata, data, ota, , ${OTADATA_SIZE},`;
 
 				this.line(`cmake_path(CONVERT ${source} TO_NATIVE_PATH_LIST the_source NORMALIZE)`);
 				this.line(`cmake_path(CONVERT ${output} TO_NATIVE_PATH_LIST the_output NORMALIZE)`);
+				this.line(`cmake_path(GET the_output PARENT_PATH the_output)`);		// nodered2mcu -o takes a directory
 				this.line("add_custom_command(");
 				this.line("\tOUTPUT " + output);
 				this.line("\tCOMMAND nodered2mcu ${the_source} -o ${the_output}");
