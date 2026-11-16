@@ -32,23 +32,29 @@ class Digital extends DigitalBank {
 			pin = pin.pin;
 		}
 		const pins = 1 << (pin & 0x1F);
-		const edge = options.edge ?? 0;
 		const o = {
 			pins,
-			port,
-			bank: (pin >> 5) & 0xFF,
 			mode: options.mode,
-			rises: (edge & Digital.Rising) ? pins : 0,
-			falls: (edge & Digital.Falling) ? pins : 0,
-			onReadable: options.onReadable,
 			format: options.format
 		};
+		const edge = options.edge, onReadable = options.onReadable;
+		if (edge & Digital.Rising)
+			o.rises = pins;
+		if (edge & Digital.Falling)
+			o.falls = pins;
+		if (onReadable)
+			o.onReadable = onReadable;
 		if ("activeLow" in options)
 			o.activeLow = options.activeLow;
 		if ("initialValue" in options)
 			o.initialValue = Number(options.initialValue) ? pins : 0;
 		if ("target" in options)
 			o.target = options.target;
+		if (port)
+			o.port = port;
+		const bank = (pin >> 5) & 0xFF;
+		if (bank)
+			o.bank = bank;
 		super(o);
 	}
 	read() {
