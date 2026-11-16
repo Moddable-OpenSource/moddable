@@ -107,10 +107,14 @@ void xs_digitalbank_constructor(xsMachine *the)
 	const struct modZephyrGPIOBank *bank = modZephyrGetGPIOBank(xsmcToString(tmp));
 	if (NULL == bank)
 		xsRangeError("bad port");
+	if (xsmcGet(tmp, xsArg(0), xsID_bank) && xsmcToUnsigned(tmp))
+		xsUnknownError("invalid bank");
 
 	if (!xsmcGet(tmp, xsArg(0), xsID_pins))
 		xsUnknownError("invalid");
 	pins = xsmcToUnsigned(tmp);
+	if (!pins || (pins & ~((const struct gpio_driver_config *)bank->device->config)->port_pin_mask))		// gpio_pin_configure only asserts that a pin exists
+		xsUnknownError("invalid pin");
 	if (!builtinArePinsFree(bank->bankIndex, pins))
 		xsUnknownError("in use");
 
