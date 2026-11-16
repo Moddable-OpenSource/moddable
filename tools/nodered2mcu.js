@@ -423,7 +423,7 @@ export default class extends TOOL {
 		parts.push(`\t}`);
 		parts.push(`\tcatch (e) {`);
 		parts.push(`\t\tnode.error(e);`);
-		parts.push(`\t\tnode.status({fill: "red", shape: "dot", text: "node-red:common.status.error"});`);
+		parts.push(`\t\tnode.status({fill: "red", shape: "dot", text: e?.message || "node-red:common.status.error"});`);
 		parts.push(`\t\tObject.defineProperty(node, "onMessage", {value: function () {}});`);
 		parts.push(`\t}`);
 		parts.push(`}`);
@@ -1151,6 +1151,19 @@ export default class extends TOOL {
 
 				delete config.temp;
 			} break;
+
+			case "xml":
+			case "yaml":
+				if (config.property?.includes(".") || config.property?.includes("["))
+					throw new Error("nested property unimplemented");
+				break;
+
+			case "html":
+				for (const property of [config.property, config.outproperty]) {
+					if (property?.includes(".") || property?.includes("["))
+						throw new Error("nested property unimplemented");
+				}
+				break;
 
 			case "template": {
 				config.output ??= "str";
