@@ -170,9 +170,19 @@ export class MakeFile extends FILE {
 			}
 		}
 		tool.nodeRedExtracts?.forEach((source, target) => {
-			this.line("$(DATA_DIR)", tool.slash, target, ": ", source);
-			this.echo(tool, "extract from Node-RED ", target);
-			this.line(`\tnodered2mcu -e ${target} -o $(@D) ${source}`);
+			if (tool.platform == "zephyr") {
+				this.line("add_custom_command(");
+				this.line("\tOUTPUT ${DATA_DIR}/" + target);
+				this.line(`\tCOMMAND nodered2mcu -e ${target} -o \${DATA_DIR} ${source}`);
+				this.line("\tDEPENDS " + source);
+				this.line("\tVERBATIM)");
+				this.line("");
+			}
+			else {
+				this.line("$(DATA_DIR)", tool.slash, target, ": ", source);
+				this.echo(tool, "extract from Node-RED ", target);
+				this.line(`\tnodered2mcu -e ${target} -o $(@D) ${source}`);
+			}
 		});
 		this.line("");
 	}
