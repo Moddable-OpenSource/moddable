@@ -55,6 +55,36 @@
 				"CONFIG_BT_NIMBLE_ROLE_CENTRAL": "y"
 			},
 			"preload": "embedded:io/bluetoothle/central"
+		},
+		"esp32/esp32_p4x_eye": {
+			"include": "$(MODDABLE)/build/devices/esp32/targets/esp32_p4x_eye/manifest_c6.json",
+			"defines": {
+				"ble": {
+					"client": true
+				}
+			},
+			"modules": {
+				"embedded:io/bluetoothle/central": "./bleclient",
+				"*": [
+					"$(EMBEDDED)/common/builtinCommon"
+				]
+			},
+			"dependency": [
+				{ "idf": "bt" }
+			],
+			"esp32Config": {
+				"CONFIG_BT_ENABLED": "y",
+				"CONFIG_BT_NIMBLE_ENABLED": "y",
+				"CONFIG_BT_BLUEDROID_ENABLED": "n",
+				"CONFIG_BT_CONTROLLER_DISABLED": "y",
+				"CONFIG_BT_NIMBLE_TRANSPORT_UART": "n",
+				"CONFIG_ESP_HOSTED_ENABLE_BT_NIMBLE": "y",
+				"CONFIG_ESP_HOSTED_NIMBLE_HCI_VHCI": "y",
+				"CONFIG_BT_NIMBLE_SM_LEGACY": "y",
+				"CONFIG_BT_NIMBLE_SM_SC": "y",
+				"CONFIG_BT_NIMBLE_ROLE_CENTRAL": "y"
+			},
+			"preload": "embedded:io/bluetoothle/central"
 		}
 	}
 }

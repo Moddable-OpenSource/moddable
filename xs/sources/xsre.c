@@ -2466,6 +2466,7 @@ txInteger* fxAllocateRegExpData(void* the, txInteger* code)
 #ifndef mxCompile
 	if (the)
 		data = fxNewChunk(the, size);
+	else
 #endif
 	{
 		data = c_malloc(size);

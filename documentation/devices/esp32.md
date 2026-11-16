@@ -1,6 +1,6 @@
 # Using the Moddable SDK with ESP32
 Copyright 2016-2026 Moddable Tech, Inc.<BR>
-Revised: October 23, 2026
+Revised: November 13, 2026
 
 This document provides a guide to building apps for the ESP32 line of SoCs from Espressif. The Moddable SDK supports [ESP32](https://www.espressif.com/en/products/socs/esp32), [ESP32-S2](https://www.espressif.com/en/products/socs/esp32-s2), [ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3), [ESP32-C3](https://www.espressif.com/en/products/socs/esp32-c3), [ESP32-C5](https://www.espressif.com/en/products/socs/esp32-c5), [ESP32-C6](https://www.espressif.com/en/products/socs/esp32-c6), [ESP32-H2](https://www.espressif.com/en/products/socs/esp32-h2), and [ESP32-P4](https://www.espressif.com/en/products/socs/esp32-p4).
 
@@ -272,8 +272,9 @@ The Moddable SDK supports these ESP32-P4 development kits:
 
 | Name | Platform identifier | Key features | Links |
 | :---: | :--- | :--- | :--- |
-| Waveshare<br>ESP32-P4-Pico | `esp32/ws_p4_pico` | ES8311 microphone and speaker<br>32 MB flash<br>32 MB PSRAM | <li>[Product page](https://docs.waveshare.com/ESP32-P4-Pico)</li> |
-| Waveshare<br>ESP32-P4-WIFI6-Touch-LCD-3.5 | `esp32/ws_esp32p4_wifi_3_5` | 3.5" 320 x 480 ST7796<br>FT6336 touch<br>ESP32-C6 hosted Wi-Fi and BLE<br>ES8311 microphone and speaker<br>OV5647 MIPI camera<br>microSD 4-bit (some cards need width 1)<br>16 MB flash<br>32 MB PSRAM | <li>[Product page](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-3.5)</li> |
+| <img src="./../assets/devices/ws_p4_pico.png" width=125><br>Waveshare<br>ESP32-P4-Pico | `esp32/ws_p4_pico` | ES8311 microphone and speaker<br>32 MB flash<br>32 MB PSRAM | <li>[Product page](https://docs.waveshare.com/ESP32-P4-Pico)</li> |
+| <img src="./../assets/devices/ws_esp32p4_wifi_3_5.png" width=125><br>Waveshare<br>ESP32-P4-WIFI6-Touch-LCD-3.5 | `esp32/ws_esp32p4_wifi_3_5` | 3.5" 320 x 480 ST7796<br>FT6336 touch<br>ESP32-C6 hosted Wi-Fi and BLE<br>ES8311 microphone and speaker<br>OV5647 MIPI camera<br>microSD 4-bit (some cards need width 1)<br>16 MB flash<br>32 MB PSRAM | <li>[Product page](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-3.5)</li> |
+| ESP32-P4-EYE | `esp32/esp32_p4x_eye` | 240 x 240 ST7789<br>Buttons and jog dial<br>ESP32-C6 hosted Wi-Fi and BLE<br>OV2710 MIPI camera<br>microSD 4-bit<br>16 MB flash<br>32 MB PSRAM | <li>[User guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4-eye/user_guide.html)</li> |
 
 The microSD slot on `esp32/ws_esp32p4_wifi_3_5` is 4-bit. Some cards may require width 1 (`sdcard.width` in the target manifest).
 
