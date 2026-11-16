@@ -235,6 +235,34 @@ static txBoolean fxToNumericNumberBinary(txMachine* the, txSlot* a, txSlot* b, t
 		primitive = 0; \
 	}
 
+#define mxToSuperInstance(SLOT) \
+	if (XS_REFERENCE_KIND == (SLOT)->kind) { \
+		variable = (SLOT)->value.reference; \
+		primitive = 0; \
+	} \
+	else if (XS_UNDEFINED_KIND == (SLOT)->kind) { \
+		mxSaveState; \
+		variable = fxNewInstance(the); \
+		fxNextUndefinedProperty(the, variable, XS_NO_ID, XS_NO_FLAG); \
+		mxPullSlot(SLOT); \
+		mxRestoreState; \
+		primitive = 1; \
+	} \
+	else if (XS_NULL_KIND == (SLOT)->kind) { \
+		mxSaveState; \
+		variable = fxNewInstance(the); \
+		fxNextNullProperty(the, variable, XS_NO_ID, XS_NO_FLAG); \
+		mxPullSlot(SLOT); \
+		mxRestoreState; \
+		primitive = 1; \
+	} \
+	else { \
+		mxSaveState; \
+		variable = fxToInstance(the, SLOT); \
+		mxRestoreState; \
+		primitive = 1; \
+	}
+
 #ifndef mxUnalignedAccess
 	#define mxUnalignedAccess 1
 #endif
@@ -2212,7 +2240,7 @@ XS_CODE_JUMP:
 			slot = mxStack + 1;
 			/* continue */
 		XS_CODE_SUPER_AT_ALL:
-			mxToInstance(slot);
+			mxToSuperInstance(slot);
 			slot->value.super.reference = variable;
 			variable = mxFunctionInstanceHome(mxFrameFunction->value.reference);
 			if (!variable->value.home.object) 
@@ -2291,7 +2319,7 @@ XS_CODE_JUMP:
 			mxNextCode(1);
 			goto XS_CODE_DELETE_SUPER_ALL;
 		mxCase(XS_CODE_DELETE_SUPER)
-			mxToInstance(mxStack);
+			mxToSuperInstance(mxStack);
 			offset = mxRunID(1);
 			index = 0;
 			mxNextCode(1 + sizeof(txID));
@@ -2370,7 +2398,7 @@ XS_CODE_JUMP:
 			mxNextCode(1);
 			goto XS_CODE_GET_SUPER_ALL;
 		mxCase(XS_CODE_GET_SUPER)
-			mxToInstance(mxStack);
+			mxToSuperInstance(mxStack);
 			offset = mxRunID(1);
 			index = 0;
 			mxNextCode(1 + sizeof(txID));
@@ -2383,7 +2411,8 @@ XS_CODE_JUMP:
 			/* continue */
 		XS_CODE_GET_SUPER_ALL:	
 			slot = mxBehaviorGetProperty(the, slot, (txID)offset, index, XS_ANY);
-			goto XS_CODE_GET_ALL;
+            goto XS_CODE_GET_ALL;
+            			
 		mxCase(XS_CODE_GET_PRIVATE_2)
 			index = mxRunU2(1);
 			mxNextCode(3);
@@ -2549,7 +2578,7 @@ XS_CODE_JUMP:
 			mxNextCode(1);
 			goto XS_CODE_SET_SUPER_ALL;
 		mxCase(XS_CODE_SET_SUPER)
-			mxToInstance(mxStack + 1);
+			mxToSuperInstance(mxStack + 1);
 			offset = mxRunID(1);
 			index = 0;
 			the->stack = mxStack;
@@ -2563,10 +2592,29 @@ XS_CODE_JUMP:
 			/* continue */
 		XS_CODE_SET_SUPER_ALL:
 			slot = mxBehaviorGetProperty(the, slot, (txID)offset, index, XS_ANY);
-			if (!slot || (slot->kind != XS_ACCESSOR_KIND)) {
-				mxSaveStateKeepStack;
-				slot = mxBehaviorSetProperty(the, variable, (txID)offset, index, XS_OWN);
-				mxRestoreStateKeepStack;
+			if (slot) {
+				if (slot->kind == XS_ACCESSOR_KIND) {
+					if (primitive) {
+						(mxStack + 1)->kind = variable->next->kind;
+						(mxStack + 1)->value = variable->next->value;
+					}
+					goto XS_CODE_SET_ALL;
+				}
+				if (slot->flag & XS_DONT_SET_FLAG)
+					goto XS_CODE_SET_ALL;
+			}
+			if (primitive) {
+				if (variable->next->kind == XS_UNDEFINED_KIND)
+					mxRunDebugID(XS_TYPE_ERROR, "set super.%s: cannot coerce undefined to object", (txID)offset);
+				if (variable->next->kind == XS_NULL_KIND)
+					mxRunDebugID(XS_TYPE_ERROR, "set super.%s: cannot coerce null to object", (txID)offset);
+			}
+			mxSaveStateKeepStack;
+			slot = mxBehaviorSetProperty(the, variable, (txID)offset, index, XS_OWN);
+			mxRestoreStateKeepStack;
+			if (slot) {
+				if (slot->kind == XS_ACCESSOR_KIND)
+					mxRunDebugID(XS_TYPE_ERROR, "set super.%s: accessor", (txID)offset);
 			}
 			goto XS_CODE_SET_ALL;
 		mxCase(XS_CODE_SET_PRIVATE_2)
