@@ -94,7 +94,7 @@ void xs_udp_constructor(xsMachine *the)
 	result = net_context_bind(context, (struct sockaddr *)&bind_addr, sizeof(bind_addr));
 	if (result < 0) {
 		net_context_put(context);
-		xsUnknownError("bind failed");
+		xsUnknownError("bind failed %d", result);
 	}
 
 	UDP udp = c_calloc(1, sizeof(UDPRecord));
@@ -103,18 +103,20 @@ void xs_udp_constructor(xsMachine *the)
 		xsRangeError("no memory");
 	}
 
-	xsmcSetHostData(xsThis, udp);
 	udp->context = context;
-	udp->obj = xsThis;
 	udp->the = the;
-	xsRemember(udp->obj);
+	udp->onReadable = onReadable;
+	udp->obj = xsThis;
 
 	result = net_context_recv(context, udpReceive, K_NO_WAIT, udp);
-	if (result < 0)
-		xsUnknownError("error");
+	if (result < 0) {
+		net_context_put(context);
+		c_free(udp);
+		xsUnknownError("error %d", result);
+	}
 
-	udp->onReadable = onReadable;
-
+	xsmcSetHostData(xsThis, udp);
+	xsRemember(udp->obj);
 	xsSetHostHooks(xsThis, (xsHostHooks *)&xsUDPHooks);
 
 	modInstrumentationAdjust(NetworkSockets, +1);

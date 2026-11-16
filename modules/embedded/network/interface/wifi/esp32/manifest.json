@@ -27,6 +27,23 @@
 			"dependency": [
 				{ "idf": "esp_wifi" }
 			]
+		},
+		"esp32/esp32_p4x_eye": {
+			"include": "$(MODDABLE)/build/devices/esp32/targets/esp32_p4x_eye/manifest_c6.json",
+			"defines": {
+				"wifi": {
+					"hosted": 1
+				}
+			},
+			"modules": {
+				"embedded:network/interface/wifi": "./wifi-esp32"
+			},
+			"preload": [
+				"embedded:network/interface/wifi"
+			],
+			"dependency": [
+				{ "idf": "esp_wifi" }
+			]
 		}
 	}
 }

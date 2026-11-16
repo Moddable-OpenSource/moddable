@@ -92,7 +92,7 @@ export class MakeFile extends FILE {
 		this.line("");
 		this.generateRules(tool)
 		if (tool.platform == "zephyr") {
-			if (tool.xsbugLaunch !== "log") {
+			if (tool.debug && ("app" === tool.xsbugLaunch)) {
 				let start_xsbug_command;
 				if (tool.currentPlatform === "mac")
 					start_xsbug_command = `open --env XSBUG_PROJECT=${tool.mainPath} -a ${tool.buildPath}/bin/mac/release/xsbug.app -g `;
@@ -170,9 +170,19 @@ export class MakeFile extends FILE {
 			}
 		}
 		tool.nodeRedExtracts?.forEach((source, target) => {
-			this.line("$(DATA_DIR)", tool.slash, target, ": ", source);
-			this.echo(tool, "extract from Node-RED ", target);
-			this.line(`\tnodered2mcu -e ${target} -o $(@D) ${source}`);
+			if (tool.platform == "zephyr") {
+				this.line("add_custom_command(");
+				this.line("\tOUTPUT ${DATA_DIR}/" + target);
+				this.line(`\tCOMMAND nodered2mcu -e ${target} -o \${DATA_DIR} ${source}`);
+				this.line("\tDEPENDS " + source);
+				this.line("\tVERBATIM)");
+				this.line("");
+			}
+			else {
+				this.line("$(DATA_DIR)", tool.slash, target, ": ", source);
+				this.echo(tool, "extract from Node-RED ", target);
+				this.line(`\tnodered2mcu -e ${target} -o $(@D) ${source}`);
+			}
 		});
 		this.line("");
 	}
@@ -692,6 +702,7 @@ otadata, data, ota, , ${OTADATA_SIZE},`;
 
 				this.line(`cmake_path(CONVERT ${source} TO_NATIVE_PATH_LIST the_source NORMALIZE)`);
 				this.line(`cmake_path(CONVERT ${output} TO_NATIVE_PATH_LIST the_output NORMALIZE)`);
+				this.line(`cmake_path(GET the_output PARENT_PATH the_output)`);		// nodered2mcu -o takes a directory
 				this.line("add_custom_command(");
 				this.line("\tOUTPUT " + output);
 				this.line("\tCOMMAND nodered2mcu ${the_source} -o ${the_output}");

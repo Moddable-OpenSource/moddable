@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2023  Moddable Tech, Inc.
+ * Copyright (c) 2022-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Tools.
  * 
@@ -183,12 +183,20 @@ export default class extends TOOL {
 				config.z = "__config"; 
 		});
 
-		// map from node ID to config and delete disabled and Comment nodes
+		// map from node ID to config; delete disabled and Comment nodes; delete nodes of disabled flows
 		const nodes = new Map;
+		const disabledFlows = new Set(flows.filter(config => ("tab" === config.type) && config.disabled).map(config => config.id));
 		for (let i = 0; i < flows.length; i++) {
 			const config = flows[i];
 			if ("tab" === config.type)
 				continue;
+			if (("subflow" === config.type) || config.type?.startsWith("subflow:"))
+				throw new Error(`Error translating node ID "${config.id}", type "${config.type}": subflows unimplemented`);
+			if (disabledFlows.has(config.z)) {
+				flows.splice(i, 1);
+				i -= 1;
+				continue;
+			}
 			if(("comment" === config.type)&&(config.name?.startsWith("moddable_import"))&&(config.info?.startsWith("{"))){
 				const arr = JSON.parse(config.info);
 				for(let key in arr) {
@@ -234,11 +242,43 @@ export default class extends TOOL {
 			}
 		}
 
-		// remove group nodes with empty environments
-		//  (unobservable except for NR_GROUP_NAME & NR_GROUP_ID environment variables)
+		// global environment variables (Node-RED 3.1 global-config node): each flow inherits them, unless it defines the same name
 		for (let i = 0; i < flows.length; i++) {
 			const config = flows[i];
-			if (("group" === config.type) && !config.env?.length) {
+			if ("global-config" !== config.type)
+				continue;
+			const env = config.env ?? [];
+			flows.forEach(flow => {
+				if (("tab" === flow.type) && env.length)
+					flow.env = [...(flow.env ?? []), ...env.filter(e => !flow.env?.some(f => f.name === e.name))];
+			});
+			nodes.delete(config.id);
+			flows.splice(i, 1);
+			i -= 1;
+		}
+
+		// Catch and Status "group" scope (Node-RED 3.1): the nodes in the group and its nested groups (resolved before groups are removed)
+		flows.forEach(config => {
+			if ((("catch" !== config.type) && ("status" !== config.type)) || ("group" !== config.scope))
+				return;
+			if (!config.g) {
+				config.scope = null;		// not in a group: the whole flow
+				return;
+			}
+			config.scope = flows.filter(node => {
+				for (let g = node.g; g; g = nodes.get(g)?.g) {
+					if (g === config.g)
+						return true;
+				}
+			}).map(node => node.id);
+		});
+
+		// remove group nodes with empty environments
+		//  (unobservable except for NR_GROUP_NAME & NR_GROUP_ID environment variables, so kept if a flow uses those)
+		const groupNames = flows.some(config => ("group" !== config.type) && JSON.stringify(config).includes("NR_GROUP_"));
+		for (let i = 0; i < flows.length; i++) {
+			const config = flows[i];
+			if (("group" === config.type) && !config.env?.length && !groupNames) {
 				const g = config.g;
 				const id = config.id;
 				nodes.delete(config.id);
@@ -303,7 +343,7 @@ export default class extends TOOL {
 						if ((config.z !== z) || (config.type !== "status"))
 							return;
 
-						return !config.scope || config.scope.includes(id);
+						return !config.scope || (config.scope.includes(id) && !config.wires?.flat().includes(id));		// Node-RED 4: a node the status node is wired to is not in scope (avoids a loop)
 					}).map(config => config.id);
 
 					// enabled completion nodes for this node
@@ -311,7 +351,7 @@ export default class extends TOOL {
 						if ((config.z !== z) || (config.type !== "complete"))
 							return;
 
-						return config.scope.includes(id);
+						return config.scope?.includes(id) && !config.wires?.flat().includes(id);		// Node-RED 4: a node the complete node is wired to is not in scope (avoids a loop)
 					}).map(config => config.id);
 
 					// enabled catch nodes for this node
@@ -352,7 +392,7 @@ export default class extends TOOL {
 					configuration.push("\t}");
 					configuration = configuration.join("\n");
 					
-					parts.push(`\tnode.onStart(${configuration});`) ;
+					parts.push(`\tstart(node, ${configuration});`) ;
 					parts.push(``)
 				}
 				catch (e) {
@@ -374,6 +414,19 @@ export default class extends TOOL {
 			else
 				parts.push(`import "${name}"`);
 		}); 
+		parts.push(``);
+
+		// node that throws in onStart reports error, doesn't start, and ignores messages
+		parts.push(`function start(node, config) {`);
+		parts.push(`\ttry {`);
+		parts.push(`\t\tnode.onStart(config);`);
+		parts.push(`\t}`);
+		parts.push(`\tcatch (e) {`);
+		parts.push(`\t\tnode.error(e);`);
+		parts.push(`\t\tnode.status({fill: "red", shape: "dot", text: e?.message || "node-red:common.status.error"});`);
+		parts.push(`\t\tObject.defineProperty(node, "onMessage", {value: function () {}});`);
+		parts.push(`\t}`);
+		parts.push(`}`);
 		parts.push(``);
 
 		parts.push(`function build(flows, createFlow, createNode) {`);
@@ -433,7 +486,7 @@ export default class extends TOOL {
 			} break;
 
 			case "group": {
-				const env = this.prepareEnv(config.env);
+				const env = this.prepareEnv(config.env ?? []);
 				config.env = `[[JSON]]{\n` + env.join("\n") + "\n}"
 			
 				delete config.nodes;
@@ -446,34 +499,33 @@ export default class extends TOOL {
 				if ("jsonata" === config.targetType)
 					throw new Error("jsonata unimplemented");
 
-				const getter = [];
-				getter.push(`function (msg) {`);
-				if ("true" === config.complete)
-					getter.push(`\t\t\treturn msg;`);
-				else {
-					let name = config.complete;
-					if ("false" === name)
-						name = "payload";
-					getter.push(`\t\t\treturn msg${this.prepareProp(name)};`);
-				}
-				getter.push(`\t\t}`);
-				config.getter = getter.join("\n");
+				const property = name => {		// as getMessageProperty in Node-RED's debug node: a missing parent gives undefined
+					const parts = this.splitProp(name);
+					return `function (msg) {\n\t\t\treturn msg${parts[0]}${parts.slice(1).map(part => ("." === part[0]) ? "?" + part : "?." + part).join("")};\n\t\t}`;
+				};
+				let complete = String(config.complete || "payload");
+				if ("false" === complete)
+					complete = "payload";
+				config.getter = ("true" === complete) ? `function (msg) {\n\t\t\treturn msg;\n\t\t}` : property(complete);
+				if ("true" !== complete)
+					config.property = complete;		// the sidebar output shows {[property]: value}
 
 				if (config.tostatus) {
 					const statusType = config.statusType ?? "auto";
-					if ("auto" === statusType)
-						config.statusVal = config.getter;
-					else if ("msg" === statusType) {
-						getter.length = 1;
-						getter.push(`\t\t\treturn msg.${config.statusVal};`);
-						getter.push(`\t\t}`);
-						config.statusVal = getter.join("\n");
-					}
+					if ("auto" === statusType)		// the complete message shows its payload
+						config.statusVal = ("true" === complete) ? property("payload") : config.getter;
+					else if ("msg" === statusType)
+						config.statusVal = property(config.statusVal || complete);
 					else
-						throw new Error(`unimplemented statusType: ${config.statusType}`); 
+						throw new Error(`unimplemented statusType: ${config.statusType}`);
+					config.statusType = statusType;
+				}
+				else {
+					delete config.statusType;
+					delete config.statusVal;
 				}
 
-				config.active = !!config.active;
+				config.active = (null == config.active) || !!config.active;		// as Node-RED: active unless set
 			} break;
 
 			case "Blockly":
@@ -499,6 +551,12 @@ export default class extends TOOL {
 				else
 					delete config.libs;
 
+				if (/\bnode\.linkcall\b/.test(config.func) || /\bnode\.linkcall\b/.test(config.initialize))		// Node-RED 5
+					throw new Error("node.linkcall unimplemented");
+				const usesURL = /\bnew\s+URL(SearchParams)?\s*\(|(?<![.\w$])URL\s*\.\s*(canParse|parse|createObjectURL|revokeObjectURL)\b/;
+				if (!/\bURL(SearchParams)?\b/.test(libs) && (usesURL.test(config.func) || usesURL.test(config.initialize)))		// Node-RED 4 (unless the Setup tab provides them)
+					throw new Error("URL and URLSearchParams unavailable in function node");
+
 				if (config.func) {
 					config.func = `function (msg, ${params}) {\n${libs}${config.func}\n}`;
 
@@ -519,8 +577,8 @@ export default class extends TOOL {
 				} break;
 
 			case "inject": {
-				if (config.chrontab)
-					throw new Error("chrontab unimplemented");
+				if (config.crontab)
+					throw new Error("crontab unimplemented");
 
 				const trigger = [];
 				trigger.push(`function () {`);
@@ -632,7 +690,7 @@ export default class extends TOOL {
 							throw new Error(`unexpected set type: ${rule.pt}`);
 					}
 					else if ("change" === rule.t) {
-						const from = this.resolveValue(rule.fromt, rule.from);
+						const from = ("re" === rule.fromt) ? `new RegExp(${JSON.stringify(rule.from)}, "g")` : this.resolveValue(rule.fromt, rule.from);		// Node-RED replaces every match
 						const to = this.resolveValue(rule.tot, rule.to);
 						if ("msg" === rule.pt) {
 							this.createPropPath(rule.p, change, "\t\t\t");
@@ -688,6 +746,12 @@ export default class extends TOOL {
 			} break;
 
 			case "split": {
+				if (config.property && ("payload" !== config.property))		// Node-RED 4
+					throw new Error("split property other than msg.payload unimplemented");
+				delete config.property;
+				if (/[.[]/.test(config.addname))		// Node-RED 4 sets a nested property
+					throw new Error("split key property path unimplemented");
+
 				if (("splt" in config) && !config.spltType)		// historic: https://cookbook.nodered.org/basic/split-text
 					config.spltType = "str";
 				if (!config.arraySpltType) {		// 		// historic: https://cookbook.nodered.org/basic/split-text
@@ -701,18 +765,26 @@ export default class extends TOOL {
 				switch (config.spltType) {
 					case "bin":
 						if (config.splt.startsWith("["))
-							config.splt = Uint8Array.from(JSON.parse(config.splt));
+							config.spltBytes = Uint8Array.from(JSON.parse(config.splt));
 						else
-							config.splt = new Uint8Array(ArrayBuffer.fromString(config.splt));
+							config.spltBytes = new Uint8Array(ArrayBuffer.fromString(config.splt));
+						try {
+							config.spltString = String.fromArrayBuffer(config.spltBytes.buffer);
+						}
+						catch {
+						}
 						break;
 					case "str":
+						config.spltString = config.splt;
+						config.spltBytes = new Uint8Array(ArrayBuffer.fromString(config.splt));
 						break;
 					case "len":
-						config.splt = parseInt(config.splt);
+						config.spltString = config.spltBytes = parseInt(config.splt);
 						break;
 					default:
 						throw new Error("unrecognized spltType: " + config.spltType);
 				}
+				delete config.splt;
 			} break;
 			
 			case "join": {
@@ -720,6 +792,8 @@ export default class extends TOOL {
 					throw new Error("reduce unimplemented");
 
 				config.mode = config.mode||"auto";
+				if (("custom" !== config.mode) || (false !== config.useparts))		// Node-RED 4: manual mode may ignore msg.parts
+					delete config.useparts;
 				config.property = config.property||"payload";
 				config.propertyType = config.propertyType||"msg";
 				if (config.propertyType === 'full') {
@@ -729,7 +803,13 @@ export default class extends TOOL {
 				config.count = Number(config.count || 0);
 				config.joinerType = config.joinerType || "str";
 
-				if (config.joinerType === "str")
+				if (config.joinerType === "bin") {
+					const joiner = JSON.parse(config.joiner || "[]");
+					if (!Array.isArray(joiner))
+						throw new Error("join: binary joiner must be array");
+					config.joiner = Uint8Array.from(joiner);
+				}
+				else if (config.joinerType === "str")
 					config.joiner = (config.joiner ?? "").replace(/\\n/g,"\n").replace(/\\r/g,"\r").replace(/\\t/g,"\t").replace(/\\e/g,"\e").replace(/\\f/g,"\f").replace(/\\0/g,"\0");	// adapted from 17-split.js
 
 				config.getter = `function (msg) {return msg${this.prepareProp(config.property)};}`;
@@ -741,6 +821,10 @@ export default class extends TOOL {
 				config.op2 = config.op2 || "0";
 				config.op1type = config.op1type || "str";
 				config.op2type = config.op2type || "str";
+				if (("date" === config.op1type) && ("1" === config.op1))		// Node-RED 4: earlier editors wrote these for a timestamp; date values are now formats
+					config.op1 = "";
+				if (("date" === config.op2type) && ("0" === config.op2))
+					config.op2 = "";
 
 				if ((config.op1type === "num") && (!isNaN(config.op1))) { config.op1 = Number(config.op1); }
 				if ((config.op2type === "num") && (!isNaN(config.op2))) { config.op2 = Number(config.op2); }
@@ -803,22 +887,49 @@ export default class extends TOOL {
 			} break;
 
 			case "range": {
-				const maxin = parseFloat(config.maxin);
-				const maxout = parseFloat(config.maxout);
-				const minin = parseFloat(config.minin);
-				const minout = parseFloat(config.minout);
-				const scale = (maxout - minout) / (maxin - minin);
+				let maxin = parseFloat(config.maxin);
+				let maxout = parseFloat(config.maxout);
+				let minin = parseFloat(config.minin);
+				let minout = parseFloat(config.minout);
 				const action = config.action;
 				const property = config.property ?? "payload";
 				const round = config.round;
+				if (minin > maxin) {		// Node-RED 4: a reversed input range swaps both ranges
+					[minin, maxin] = [maxin, minin];
+					[minout, maxout] = [maxout, minout];
+				}
+				if (round) {		// Node-RED 4
+					maxout = Math.floor(maxout);
+					minout = Math.ceil(minout);
+				}
+				const scale = (maxout - minout) / (maxin - minin);
 
 				const range = [];
 				if (dones)
 					range.push(`function (msg, done) {`);
 				else
 					range.push(`function (msg) {`);
-				range.push(`\t\t\tlet value = msg${this.prepareProp(property)};`);
-				if ("clamp" === action) {
+				range.push(`\t\t\tlet value = msg${this.prepareProp(property)};`);		// as getMessageProperty, a missing parent throws
+				range.push(`\t\t\tif (undefined === value) {`);		// Node-RED: passed on unchanged
+				if (dones)
+					range.push(`\t\t\t\tdone();`);
+				range.push(`\t\t\t\treturn msg;`);
+				range.push(`\t\t\t}`);
+				range.push(`\t\t\tif ("number" !== typeof value)`);		// Node-RED 5: numbers, numeric strings and booleans (1/0) are scaled
+				range.push(`\t\t\t\tvalue = (("boolean" === typeof value) || (("string" === typeof value) && value.trim())) ? Number(value) : NaN;`);
+				range.push(`\t\t\tif (isNaN(value)) {`);
+				if (dones)
+					range.push(`\t\t\t\tdone();`);
+				range.push(`\t\t\t\treturn;`);
+				range.push(`\t\t\t}`);
+				if ("drop" === action) {
+					range.push(`\t\t\tif ((value < ${minin}) || (value > ${maxin})) {`);
+					if (dones)
+						range.push(`\t\t\t\tdone();`);
+					range.push(`\t\t\t\treturn;`);
+					range.push(`\t\t\t}`);
+				}
+				else if ("clamp" === action) {
 					range.push(`\t\t\tif (value < ${minin})`);
 					range.push(`\t\t\t\tvalue = ${minin};`);
 					range.push(`\t\t\tif (value > ${maxin})`);
@@ -875,23 +986,20 @@ export default class extends TOOL {
 							case "string":
 							case "number":
 							case "boolean":
-							case "object":
 							case "undefined":
-							case "null":
 								test = `"${config.v}" === typeof value`;
+								break;
+							case "object":
+								test = `("object" === typeof value) && (null !== value) && !Array.isArray(value) && !(value instanceof Uint8Array)`;
+								break;
+							case "null":
+								test = `null === value`;
 								break;
 							case "array":
 								test = `Array.isArray(value)`;
 								break;
 							case "json":
-								doSwitch.push(`\t\t\ttry {`);
-								doSwitch.push(`\t\t\t\tJSON.parse(value);`);
-								doSwitch.push(`\t\t\t\tvalue = true;`);
-								doSwitch.push(`\t\t\t}`);
-								doSwitch.push(`\t\t\tcatch {`);
-								doSwitch.push(`\t\t\t\tvalue = false;`);
-								doSwitch.push(`\t\t\t}`);
-								test = `value`;
+								test = `this.isJSON(value)`;		// must not change value: later rules test it too
 								break;
 							case "buffer":
 								test = `value instanceof Uint8Array`;
@@ -906,7 +1014,10 @@ export default class extends TOOL {
 
 						switch (config.t) {
 							case "btwn":
-								test = `(${v} <= value) && (value <= ${v2})`;
+								if (("num" === config.vt) && ("num" === config.v2t))		// constant bounds: order them here
+									test = `(${Math.min(v, v2)} <= value) && (value <= ${Math.max(v, v2)})`;
+								else
+									test = `((${v} <= value) && (value <= ${v2})) || ((${v2} <= value) && (value <= ${v}))`;
 								break;
 							case "eq":
 								test = `value == ${v}`;
@@ -945,7 +1056,7 @@ export default class extends TOOL {
 								test = `!this.empty(value)`;
 								break;							
 							case "hask":
-								test = `("object" === typeof value) && (${v} in value)`;
+								test = `(undefined !== value) && (null !== value) && Object.hasOwn(value, ${v})`;
 								break;							
 							case "else":
 								if (hasElse) {
@@ -988,6 +1099,9 @@ export default class extends TOOL {
 			case "link out":
 				config.links = config.links?.filter(link => nodes.has(link));	// remove broken links
 				if ("link call" === type) {
+					if ("dynamic" === config.linkType)
+						throw new Error("dynamic link call unimplemented");
+					delete config.linkType;
 					config.timeout = parseFloat(config.timeout || 30) * 1000;		// logic from 60_link.js
 					if (isNaN(config.timeout))
 						config.timeout = 30_000;
@@ -1014,6 +1128,10 @@ export default class extends TOOL {
 			} break;
 
 			case "csv": {
+				if ("rfc" === config.spec)		// Node-RED 4; "" (or missing) is the legacy parser
+					throw new Error("RFC 4180 CSV parser unimplemented: use legacy parser");
+				delete config.spec;
+
 				config.template = (config.temp || "");
 				config.sep = (config.sep || ',').replaceAll("\\t","\t").replaceAll("\\n","\n").replaceAll("\\r","\r");
 				config.quo = '"';
@@ -1034,6 +1152,19 @@ export default class extends TOOL {
 				delete config.temp;
 			} break;
 
+			case "xml":
+			case "yaml":
+				if (config.property?.includes(".") || config.property?.includes("["))
+					throw new Error("nested property unimplemented");
+				break;
+
+			case "html":
+				for (const property of [config.property, config.outproperty]) {
+					if (property?.includes(".") || property?.includes("["))
+						throw new Error("nested property unimplemented");
+				}
+				break;
+
 			case "template": {
 				config.output ??= "str";
 				if (("json" !== config.output) && ("str" !== config.output))
@@ -1041,20 +1172,44 @@ export default class extends TOOL {
 
 				if (("msg" !== config.fieldType) || ("payload" !== config.field))
 					throw new Error("unsupported property");
+
+				if (!config.template)
+					delete config.template;
 				
 				delete config.format;
 				delete config.fieldType;
 				delete config.field;
 			} break;
 
+			case "file":
+			case "file in": {
+				// changed from Node-RED 2.x to 3.x
+				const type = config.filenameType || (config.filename ? "str" : "msg");
+				const name = config.filenameType ? config.filename : (config.filename || "filename");
+				if ("str" === type)
+					config.filename = name;
+				else if (("msg" === type) && ("filename" === name))
+					delete config.filename;
+				else if ("jsonata" === type)
+					throw new Error("JSONata filename unimplemented");
+				else {
+					config.getFilename = `function (msg) {return ${this.resolveValue(type, name)};}`;
+					delete config.filename;
+				}
+				delete config.filenameType;
+			} break;
+
 			case "http in": {
 				if (config.upload)
 					throw new Error("upload unimplemented");
-				
+				if (config.skipBodyParsing)		// Node-RED 4
+					throw new Error("skip body parsing unimplemented");
+
 				config.method = config.method.toUpperCase();
 
 				delete config.swaggerDoc;
 				delete config.upload;
+				delete config.skipBodyParsing;
 			} break;
 
 			case "http response": {
@@ -1121,7 +1276,20 @@ export default class extends TOOL {
 							break;
 					}
 					
-					config.broker = config.broker.slice(index + 3);
+					let host = config.broker.slice(index + 3);
+					const slash = host.indexOf("/");
+					if (slash >= 0)
+						host = host.slice(0, slash);
+					const colon = host.lastIndexOf(":");
+					if (colon > host.lastIndexOf("]")) {		// not inside an IPv6 address
+						config.port = host.slice(colon + 1);
+						host = host.slice(0, colon);
+					}
+					else if ("mqtt" === scheme)
+						config.port = "1883";
+					else if ("mqtts" === scheme)
+						config.port = "8883";
+					config.broker = host;
 				}
 				
 				if (!config.usetls) {
@@ -1129,7 +1297,8 @@ export default class extends TOOL {
 					delete config.tls;
 				}
 
-				config.keepalive = (parseInt(config.keepalive) || 60) * 1000;
+				const keepalive = parseInt(config.keepalive);
+				config.keepalive = (isNaN(keepalive) ? 60 : keepalive) * 1000;		// 0 disables keepalive
 
 			} break;
 
@@ -1164,21 +1333,47 @@ export default class extends TOOL {
 			} break;
 			
 			case "tls-config": {
-				if (config.alpnprotocol)
-					throw new Error("ALPN not yet implemented");
+				if (config.certType && ("files" !== config.certType))		// Node-RED 5: "pfx" or "env"
+					throw new Error(`tls-config certificate type "${config.certType}" unimplemented`);
+				delete config.certType;
+				delete config.p12;
+				delete config.p12name;
+				delete config.caEnv;
+				delete config.certEnv;
+				delete config.keyEnv;
+
+				config.alpnprotocol = config.alpnprotocol?.trim();
+				if (!config.alpnprotocol)
+					delete config.alpnprotocol;
 
 				delete config.ca;				// processed separately
 				delete config.cert;				// processed separately
 				delete config.key;				// processed separately
 				delete config.credentials;		// processed separately
 
-				delete config.alpnprotocol;
 				delete config.certname;
 				delete config.keyname;
 				delete config.caname;
 
 				if (!config.servername)
 					delete config.servername;
+			} break;
+
+			case "delay": {
+				if ("burst" === config.pauseType)		// Node-RED 5
+					throw new Error("burst unimplemented");
+			} break;
+
+			case "batch": {
+				if (config.honourParts)		// Node-RED 4
+					throw new Error("batch honour parts unimplemented");
+				delete config.honourParts;
+			} break;
+
+			case "websocket-client": {
+				if (config.headers?.some(header => ("other" === header.keyType) ? header.keyValue : header.keyType))		// Node-RED 4 (entries without a name are not sent)
+					throw new Error("websocket-client headers unimplemented");
+				delete config.headers;
 			} break;
 
 			case "rpi-gpio in": {
@@ -1208,7 +1403,8 @@ export default class extends TOOL {
 			case "rpi-gpio out": {
 				if ("pwm" === config.out) {
 					config.type = "mcu_pwm_out";
-					
+					config.scale = 0.01;		// rpi-gpio PWM payload is 0 to 100; mcu_pwm_out is 0 to 1
+
 					if (config.freq && !isNaN(parseFloat(config.freq)))
 						config.hz = parseFloat(config.freq);
 				}
@@ -1362,10 +1558,9 @@ export default class extends TOOL {
 					delete config.command; 
 				else
 					config.command = parseInt(config.command);
-				if (config.bytes)
-					config.bytes = parseInt(config.bytes);
-				else
-					delete config.bytes;		//@@ check default behavior in RPi code
+				config.bytes = parseInt(config.bytes);
+				if (isNaN(config.bytes))		// not set, use msg.bytes. 0 is a count (I2C Out: only the command).
+					delete config.bytes;
 				
 				if ("mcu_i2c_out" === type)
 					config.getter = `function (msg) {return ${this.resolveValue(config.payloadType, config.payload)}}`;
@@ -1398,14 +1593,22 @@ export default class extends TOOL {
 				const initialize = [];
 				initialize.push(`function () {`);
 
-				if (config.options.reference)
+				if (config.options.reference) {
 					construct = config.options.reference;
+					if ("device.peripheral.RTC" === construct)  // compatibilty with earlier versions of Node-RED MCU Edition
+						construct = "device.rtc";
+				}
 				else {
 					imports.set("Modules", "modules");
 					construct = kinds[0];
 					initialize.push(`\t\t\tconst ${construct} = Modules.importNow("${config.module}")`);
 				}
-				initialize.push(`\t\t\tconst ${kinds[1]} = new ${construct}({`);
+				if ("device.rtc" === construct) {		// options object, not constructor
+					initialize.push(`\t\t\tconst ${kinds[1]} = new device.rtc.io({`);
+					initialize.push(`\t\t\t\t...device.rtc,`);
+				}
+				else
+					initialize.push(`\t\t\tconst ${kinds[1]} = new ${construct}({`);
 
 				if (config.options) {
 					for (const name in config.options) {
@@ -1685,8 +1888,14 @@ export default class extends TOOL {
 			case "nul":
 			case "null":
 				return null;
-			case "date":
-				return "Date.now()";
+			case "date":		// Node-RED 4: the value is the format
+				if (!value)
+					return "Date.now()";
+				if ("object" === value)
+					return "new Date()";
+				if ("iso" === value)
+					return "(new Date()).toISOString()";
+				throw new Error(`date format "${value}" unimplemented`);
 			case "json":
 				if (!value)
 					throw new Error("missing value");
