@@ -1593,7 +1593,7 @@ void fx_Array_prototype_at(txMachine* the)
 	if (c_isnan(index) || (index == 0))
 		index = 0;
 	if (index < 0)
-		index = length + index;
+		index += length;
 	if ((0 <= index) && (index < length)) {
 		mxPushSlot(mxThis);
 		mxPushNumber(index);
