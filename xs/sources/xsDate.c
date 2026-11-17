@@ -322,6 +322,7 @@ void fx_Date_parse(txMachine* the)
 	
 	txString aString;
 	txBoolean overflow = 0;
+	txBoolean zone = 0;
 	txDateTime dt;
 	txString p;
 	txString q;
@@ -346,7 +347,7 @@ void fx_Date_parse(txMachine* the)
 	dt.year = -1;
 	dt.milliseconds = -1;
 	aComment = 0;
-	aDelta = -1;
+	aDelta = 0;
 
 	c = c_read8(aString++);
 	while (c) {
@@ -382,6 +383,7 @@ void fx_Date_parse(txMachine* the)
 				aSign = 1;
 			c = c_read8(aString++);
 			if (('0' <= c) && (c <= '9')) {
+				p = aString;
 				aValue = fx_Date_parse_number(&c, &aString, &overflow);
 				if (c == '-') {
 					if (dt.year >= 0)
@@ -390,7 +392,7 @@ void fx_Date_parse(txMachine* the)
 					yearSign = aSign;
 					c = c_read8(aString++);
 					if (('0' <= c) && (c <= '9')) {
-						dt.month = fx_Date_parse_number(&c, &aString, &overflow) - 1;
+						dt.month = fx_Date_parse_number(&c, &aString, &overflow);
 						if (c == '-') {
 							c = c_read8(aString++);
 							if (('0' <= c) && (c <= '9'))
@@ -400,25 +402,31 @@ void fx_Date_parse(txMachine* the)
 						}
 					}
 					else
-						dt.month = 0;
+						dt.month = 1;
 				}
 				else {
-					if ((aDelta != 0) && (aDelta != -1))
+					if (aDelta != 0)
 						goto fail;
 					if (c == ':') {
+						if (aValue > 23)
+							goto fail;
 						aDelta = 60 * aValue;
 						c = c_read8(aString++);
 						if (('0' <= c) && (c <= '9')) {
-							aDelta += fx_Date_parse_number(&c, &aString, &overflow);
+							aValue = fx_Date_parse_number(&c, &aString, &overflow);
+							if (aValue > 59)
+								goto fail;
+							aDelta += aValue;
 						}
 					}
 					else {
-						if (aValue < 24)
+						if (mxPtrDiff(aString - p) < 3)
 							aDelta = aValue * 60;
 						else
 							aDelta = (aValue % 100) + ((aValue / 100) * 60);
 					}
 					aDelta *= aSign;
+					zone = 1;
 				}
 			}
 			else
@@ -457,7 +465,7 @@ void fx_Date_parse(txMachine* the)
 				dt.year = /*(aValue < 100) ? aValue + 1900 :*/ aValue;
 				c = c_read8(aString++);
 				if (('0' <= c) && (c <= '9')) {
-					dt.month = fx_Date_parse_number(&c, &aString, &overflow) - 1;
+					dt.month = fx_Date_parse_number(&c, &aString, &overflow);
 					if (c == '/') {
 						c = c_read8(aString++);
 						if (('0' <= c) && (c <= '9')) {
@@ -468,7 +476,7 @@ void fx_Date_parse(txMachine* the)
 					}
 				}
 				else
-					dt.month = 0;
+					dt.month = 1;
 			}
 			else if (c == '-') {
 				if (dt.year >= 0)
@@ -476,7 +484,7 @@ void fx_Date_parse(txMachine* the)
 				dt.year = /*(aValue < 100) ? aValue + 1900 :*/ aValue;
 				c = c_read8(aString++);
 				if (('0' <= c) && (c <= '9')) {
-					dt.month = fx_Date_parse_number(&c, &aString, &overflow) - 1;
+					dt.month = fx_Date_parse_number(&c, &aString, &overflow);
 					if (c == '-') {
 						c = c_read8(aString++);
 						if (('0' <= c) && (c <= '9'))
@@ -486,7 +494,7 @@ void fx_Date_parse(txMachine* the)
 					}
 				}
 				else
-					dt.month = 0;
+					dt.month = 1;
 			}
 			else {
 				if (aValue < 70) {
@@ -539,7 +547,7 @@ void fx_Date_parse(txMachine* the)
 					break;
 			if (i < mxMonthCount) {
 				if (dt.month < 0) {
-					dt.month = i;
+					dt.month = i + 1;
 					continue;
 				}
 				else
@@ -549,8 +557,9 @@ void fx_Date_parse(txMachine* the)
 				if (c_strcmp(gxZones[i], buffer) == 0)
 					break;
 			if (i < mxZoneCount) {
-				if (aDelta == -1) {
+				if (!zone) {
 					aDelta = gxDeltas[i] * 60;
+					zone = 1;
 					continue;
 				}
 				else
@@ -565,6 +574,7 @@ void fx_Date_parse(txMachine* the)
 				if (dt.hours < 0) 
 					goto fail;
 				aDelta = 0;
+				zone = 1;
 				continue;
 			}
 			goto fail;
@@ -572,30 +582,38 @@ void fx_Date_parse(txMachine* the)
 		else
 			goto fail;
 	}
-   if (overflow)
-       goto fail;
-   if (dt.year < 0)
-       goto fail;
+	if (overflow)
+		goto fail;
+	if (dt.year < 0)
+		goto fail;
 	if ((yearSign < 0) && (dt.year == 0))
-       goto fail;
+		goto fail;
 	if (dt.month < 0)
-		dt.month = 0;
+		dt.month = 1;
+	else if ((dt.month == 0) || (12 < dt.month))
+		goto fail;
 	if (dt.date < 0)
 		dt.date = 1;
-	if ((aDelta < 0) && (dt.hours < 0) && (dt.minutes < 0) && (dt.seconds < 0) && (dt.milliseconds < 0))
-		aDelta = 0;
+	else if ((dt.date == 0) || (31 < dt.date))
+		goto fail;
+	if ((dt.hours < 0) && (dt.minutes < 0) && (dt.seconds < 0) && (dt.milliseconds < 0))
+		zone = 1;
 	if (dt.hours < 0)
 		dt.hours = 0;
 	if (dt.minutes < 0)
 		dt.minutes = 0;
-    if (dt.seconds < 0)
-        dt.seconds = 0;
-    if (dt.milliseconds < 0)
-        dt.milliseconds = 0;
-    dt.year *= yearSign;
-	mxResult->value.number = fxDateMerge(&dt, (aDelta != -1) ? 1 : 0);
-	if (aDelta != -1)
-		mxResult->value.number -= (txNumber)aDelta * 60000.0;
+	if (dt.seconds < 0)
+		dt.seconds = 0;
+	if (dt.milliseconds < 0)
+		dt.milliseconds = 0;
+	if ((24 < dt.hours) || (59 < dt.minutes) || (59 < dt.seconds))
+		goto fail;
+	if ((dt.hours == 24) && ((0 < dt.minutes) || (0 < dt.seconds) || (0 < dt.milliseconds)))
+		goto fail;
+	dt.year *= yearSign;
+	dt.month--;
+	dt.minutes -= aDelta;
+	mxResult->value.number = fxDateMerge(&dt, zone);
 	mxResult->kind = XS_NUMBER_KIND;
 	return;
 fail:
