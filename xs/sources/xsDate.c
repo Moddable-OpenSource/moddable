@@ -70,7 +70,7 @@ static txString fxDatePrintDateUTC(txString p, txInteger year, txInteger month, 
 static txString fxDatePrintDay(txString p, txInteger day);	
 static txString fxDatePrintTime(txString p, txInteger hours, txInteger minutes, txInteger seconds);	
 static txString fxDatePrintTimezone(txString p, txInteger offset);	
-static txString fxDatePrintYear(txString p, txInteger value);	
+static txString fxDatePrintYear(txString p, txInteger value, txBoolean iso);	
 static txInteger fxDateSimilarYear(txInteger year);
 static void fxDateSplit(txNumber value, txBoolean utc, txDateTime* dt);
 
@@ -1090,7 +1090,7 @@ void fx_Date_prototype_toISOString(txMachine* the)
 	txSlot* slot = fxDateCheck(the);
 	if (fx_Date_prototype_get_aux(the, &dt, 1, slot)) {
 		txString p = buffer;
-		p = fxDatePrintYear(p, (txInteger)dt.year);
+		p = fxDatePrintYear(p, (txInteger)dt.year, 1);
 		*p++ = '-';
 		p = fxDatePrint2Digits(p, (txInteger)dt.month + 1);
 		*p++ = '-';
@@ -1420,7 +1420,7 @@ txString fxDatePrintDate(txString p, txInteger year, txInteger month, txInteger 
 	*p++ = ' ';
 	p = fxDatePrint2Digits(p, date);
 	*p++ = ' ';
-	p = fxDatePrintYear(p, year);
+	p = fxDatePrintYear(p, year, 0);
 	return p;
 }
 
@@ -1431,7 +1431,7 @@ txString fxDatePrintDateUTC(txString p, txInteger year, txInteger month, txInteg
 	c_strcpy(p, gxMonthNames[month]);
 	p += 3;
 	*p++ = ' ';
-	p = fxDatePrintYear(p, year);
+	p = fxDatePrintYear(p, year, 0);
 	return p;
 }
 
@@ -1468,7 +1468,7 @@ txString fxDatePrintTimezone(txString p, txInteger offset)
 	return p;
 }
 
-txString fxDatePrintYear(txString p, txInteger value)
+txString fxDatePrintYear(txString p, txInteger value, txBoolean iso)
 {
 	if ((value < 0) || (9999 < value)) {
 		if (value < 0) {
@@ -1477,11 +1477,12 @@ txString fxDatePrintYear(txString p, txInteger value)
 		}
 		else
 			*p++ = '+';
-		if (99999 < value) {
+
+		if (iso || (99999 < value)) {
 			*p++ = '0' + value / 100000;
 			value %= 100000;
 		}
-		if (9999 < value) {
+		if (iso || (9999 < value)) {
 			*p++ = '0' + value / 10000;
 			value %= 10000;
 		}
