@@ -2610,6 +2610,22 @@ void fxChainNodeCode(void* it, void* param)
 	coder->chainTarget = chainTarget;
 }
 
+void fxChainNodeCodeDelete(void* it, void* param)
+{
+	txUnaryExpressionNode* self = it;
+	txCoder* coder = param;
+	txTargetCode* chainTarget = coder->chainTarget;
+	txTargetCode* doneTarget = fxCoderCreateTarget(param);
+	coder->chainTarget = fxCoderCreateTarget(param);
+	fxNodeDispatchCodeDelete(self->right, param);
+	fxCoderAddBranch(param, 0, XS_CODE_BRANCH_1, doneTarget);
+	fxCoderAdd(param, 0, coder->chainTarget);
+	fxCoderAddByte(param, -1, XS_CODE_POP);
+	fxCoderAddByte(param, 1, XS_CODE_TRUE);
+	fxCoderAdd(param, 0, doneTarget);
+	coder->chainTarget = chainTarget;
+}
+
 txFlag fxChainNodeCodeThis(void* it, void* param, txFlag flag)
 {
 	txUnaryExpressionNode* self = it;
