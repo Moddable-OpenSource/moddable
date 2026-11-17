@@ -863,7 +863,7 @@ static const txNodeDispatch gxChainNodeDispatch ICACHE_FLASH_ATTR = {
 	fxNodeHoist,
 	fxChainNodeCode,
 	fxNodeCodeAssign,
-	fxNodeCodeDelete,
+	fxChainNodeCodeDelete,
 	fxNodeCodeReference,
 	fxChainNodeCodeThis
 };
