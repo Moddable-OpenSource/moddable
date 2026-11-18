@@ -92,7 +92,8 @@ class GATTServer extends Native("xs_gattserver_destructor") {
 		write: (1 << 3),
 		writeAuthenticated: (1 << 13) | (1 << 3),
 		writeEncrypted: (1 << 12) | (1 << 3),
-		writeWithOutResponse: (1 << 2),
+		writeWithOutResponse: (1 << 2),		// obsolete
+		writeWithoutResponse: (1 << 2),
 	});
 
 	static {

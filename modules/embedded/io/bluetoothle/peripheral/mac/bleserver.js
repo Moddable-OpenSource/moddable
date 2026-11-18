@@ -62,7 +62,8 @@ class GATTServer extends Native("BLEServer_destructor") {
 	static properties = Object.freeze({
 		broadcast: (1 << 0),
 		read: (1 << 1),
-		writeWithOutResponse: (1 << 2),
+		writeWithOutResponse: (1 << 2),		// obsolete
+		writeWithoutResponse: (1 << 2),
 		write: (1 << 3),
 		notify: (1 << 4),
 		indicate: (1 << 5),
