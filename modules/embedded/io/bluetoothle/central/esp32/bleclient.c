@@ -263,8 +263,10 @@ void xs_gapclient_build(xsMachine *the)
 		ble_store_config_init();		
 		nimble_port_freertos_init(xs_ble_nimble_task);
 	}
-	else
+	else {
+		gScanner = scan;		// xs_ble_ready starts the scan of gScanner
 		xs_ble_ready();
+	}
 }
 
 void xs_gapclient_close(xsMachine *the)
