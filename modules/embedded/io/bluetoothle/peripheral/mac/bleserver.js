@@ -85,6 +85,14 @@ class GATTServer extends Native("BLEServer_destructor") {
 		writeAuthenticated: (1 << 11) | (1 << 3), // same as writeEncrypted on macOS
 	});
 
+	static advertise = Object.freeze({
+		limitedDiscoverable: (1 << 0),
+		generalDiscoverable: (1 << 1),
+		bleOnly: (1 << 2),
+		dualModeController: (1 << 3),
+		dualModeHost: (1 << 4)
+	});
+
 	static {
 		this.prototype[Symbol.dispose] = this.prototype.close;
 	}
