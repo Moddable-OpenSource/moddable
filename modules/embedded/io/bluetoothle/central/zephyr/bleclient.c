@@ -1245,7 +1245,7 @@ void xs_gattclient_write(xsMachine *the)
 		GATTClientCharacteristic gcc = (GATTClientCharacteristic)xsmcGetHostChunk(xsArg(1)); 
 		handle = gcc->chr.val_handle;
 		xsSlot tmp;
-		if ((gcc->chr.properties & BT_GATT_CHRC_WRITE_WITHOUT_RESP) && xsmcGet(tmp, xsArg(3), xsID_response))
+		if ((gcc->chr.properties & BT_GATT_CHRC_WRITE_WITHOUT_RESP) && xsmcTest(xsArg(3)) && xsmcGet(tmp, xsArg(3), xsID_response))
 			withResponse = xsmcTest(tmp);		// options.response false for no-response request (default is true)
 	}
 	else if (destructor == xs_gattclientdescriptor_destructor)
