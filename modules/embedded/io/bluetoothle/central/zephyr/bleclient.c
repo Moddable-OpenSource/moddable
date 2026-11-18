@@ -493,6 +493,8 @@ typedef struct {
 	struct bt_gatt_exchange_params mtu_exchange_params;
 
 	BLEGATTSubscription		subscriptions;
+
+	struct k_mutex		mutex;
 } GATTClientRecord, *GATTClient;
 
 static GATTClient gClients;
@@ -631,6 +633,7 @@ void xs_gattclient_constructor(xsMachine *the)
 	gc->onError = onError;
 	gc->onSecured = onSecured;
 	gc->onPasskey = onPasskey;
+	k_mutex_init(&gc->mutex);
 	gc->mtu = (uint16_t)mtu;
 	gc->secure = secure;
 	gc->immediate = immediate;
@@ -824,11 +827,13 @@ static void deliverOnReadable(void *the, void *refcon, uint8_t *message, uint16_
 {
 	GATTClient gc = refcon;
 	int count = 0;
-	
+
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	for (BLEGATTCharacteristicValue value = gc->values; C_NULL != value; value = value->next)
 		count += 1;
 
-	gc->onReadableInFlight = 0; 
+	gc->onReadableInFlight = 0;
+	k_mutex_unlock(&gc->mutex);
 
 	xsBeginHost(the);
 		xsmcSetInteger(xsResult, count);
@@ -1201,12 +1206,16 @@ void xs_gattclient_read(xsMachine *the)
 		gattClientExecuted(gc, err);
 }
 
-//@@ mutex on queue
 void xs_gattclient_readValue(xsMachine *the)
 {
 	GATTClient gc = (GATTClient)xsmcGetHostDataValidate(xsThis, (void *)&xsGATTClientHooks);
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	BLEGATTCharacteristicValue value = gc->values;
-	gc->values = value->next;
+	if (value)
+		gc->values = value->next;
+	k_mutex_unlock(&gc->mutex);
+	if (!value)
+		return;
 
 	xsmcSetArrayBuffer(xsResult, value->payload, value->byteLength);
 	xsSlot tmp;
@@ -1303,8 +1312,8 @@ static uint8_t onGATTNotify(struct bt_conn *conn, struct bt_gatt_subscribe_param
 			if (C_NULL == walker->next)
 				walker->next = value;
 				break;
+			}
 		}
-	}
 
 	if (!gc->onReadableInFlight && gc->onReadable) {
 		gc->onReadableInFlight = 1;
@@ -1347,7 +1356,7 @@ void xs_gattclient_subscribe(xsMachine *the)
 		int err = bt_gatt_unsubscribe(gc->conn, &current->params);
 		if (err)
 			xsUnknownError("failed");
-	}
+		}
 	else {
 		if (current) 
 			xsUnknownError("already subscribed");
@@ -1362,13 +1371,15 @@ void xs_gattclient_subscribe(xsMachine *the)
 		subscription->params.value_handle = gcc->chr.val_handle;
 		subscription->params.ccc_handle = gcc->cccdHandle;
 
-		//@@ mutex
+		k_mutex_lock(&gc->mutex, K_FOREVER);
 		subscription->next = gc->subscriptions;
 		gc->subscriptions = subscription;
+		k_mutex_unlock(&gc->mutex);
 
 		int err = bt_gatt_subscribe(gc->conn, &subscription->params);
 		if (err)
 			xsUnknownError("failed");
+		}
 	}
 }
 

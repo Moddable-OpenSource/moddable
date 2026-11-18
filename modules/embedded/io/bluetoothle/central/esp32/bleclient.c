@@ -527,6 +527,7 @@ typedef struct {
 
 	BLEGATTCharacteristicValue		values;
 	uint8_t							onReadableInFlight;
+	SemaphoreHandle_t				mutex;
 } GATTClientRecord, *GATTClient;
 
 typedef struct {
@@ -546,10 +547,15 @@ void xs_gattclient_destructor(void *data)
 	if (!gc)
 		return;
 
-	while (gc->values) {
-		BLEGATTCharacteristicValue next = gc->values->next;
-		c_free(gc->values);
-		gc->values = next;
+	if (gc->mutex) {
+		xSemaphoreTake(gc->mutex, portMAX_DELAY);
+			while (gc->values) {
+				BLEGATTCharacteristicValue next = gc->values->next;
+				c_free(gc->values);
+				gc->values = next;
+			}
+		xSemaphoreGive(gc->mutex);
+		vSemaphoreDelete(gc->mutex);
 	}
 
 	c_free(gc);
@@ -656,6 +662,11 @@ void xs_gattclient_constructor(xsMachine *the)
 	GATTClient gc = c_calloc(1, sizeof(GATTClientRecord));
 	if (C_NULL == gc)
 		xsUnknownError("no memory");
+	gc->mutex = xSemaphoreCreateMutex();
+	if (C_NULL == gc->mutex) {
+		c_free(gc);
+		xsUnknownError("no memory");
+	}
 
 	gc->the = the;
 	gc->obj = xsThis;
@@ -850,10 +861,12 @@ static void deliverOnReadable(void *the, void *refcon, uint8_t *message, uint16_
 	GATTClient gc = refcon;
 	int count = 0;
 	
-	for (BLEGATTCharacteristicValue value = gc->values; C_NULL != value; value = value->next)
-		count += 1;
+	xSemaphoreTake(gc->mutex, portMAX_DELAY);
+		for (BLEGATTCharacteristicValue value = gc->values; C_NULL != value; value = value->next)
+			count += 1;
 
-	gc->onReadableInFlight = 0; 
+		gc->onReadableInFlight = 0;
+	xSemaphoreGive(gc->mutex);
 
 	xsBeginHost(the);
 		xsmcSetInteger(xsResult, count);
@@ -1020,22 +1033,26 @@ int onGATTConnectionEvent(struct ble_gap_event *event, void *arg)
 			
 			value->val_handle = event->notify_rx.attr_handle;
 			
-			BLEGATTCharacteristicValue walker = gc->values;
-			if (C_NULL == walker)
-				gc->values = value;
-			else {
-				for (; C_NULL != walker; walker = walker->next) {
-					if (C_NULL == walker->next) {
-						walker->next = value;
-						break;
+			xSemaphoreTake(gc->mutex, portMAX_DELAY);
+				BLEGATTCharacteristicValue walker = gc->values;
+				if (C_NULL == walker)
+					gc->values = value;
+				else {
+					for (; C_NULL != walker; walker = walker->next) {
+						if (C_NULL == walker->next) {
+							walker->next = value;
+							break;
+						}
 					}
 				}
-			}
 
-			if (!gc->onReadableInFlight && gc->onReadable) {
-				gc->onReadableInFlight = 1;
+				uint8_t post = !gc->onReadableInFlight && gc->onReadable;
+				if (post)
+					gc->onReadableInFlight = 1;
+			xSemaphoreGive(gc->mutex);
+
+			if (post)
 				modMessagePostToMachine(gc->the, C_NULL, 0, deliverOnReadable, gc);
-			}
 			} break;
 	}
 
@@ -1278,12 +1295,16 @@ void xs_gattclient_read(xsMachine *the)
 }
 
 
-//@@ mutex on queue
 void xs_gattclient_readValue(xsMachine *the)
 {
 	GATTClient gc = (GATTClient)xsmcGetHostDataValidate(xsThis, (void *)&xsGATTClientHooks);
-	BLEGATTCharacteristicValue value = gc->values;
-	gc->values = value->next;
+	xSemaphoreTake(gc->mutex, portMAX_DELAY);
+		BLEGATTCharacteristicValue value = gc->values;
+		if (value)
+			gc->values = value->next;
+	xSemaphoreGive(gc->mutex);
+	if (!value)
+		return;
 
 	xsmcSetArrayBuffer(xsResult, value->payload, value->byteLength);
 	xsSlot tmp;
