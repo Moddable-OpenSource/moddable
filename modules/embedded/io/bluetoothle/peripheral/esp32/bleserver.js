@@ -96,6 +96,14 @@ class GATTServer extends Native("xs_gattserver_destructor") {
 		writeWithoutResponse: (1 << 2),
 	});
 
+	static advertise = Object.freeze({
+		limitedDiscoverable: (1 << 0),
+		generalDiscoverable: (1 << 1),
+		bleOnly: (1 << 2),
+		dualModeController: (1 << 3),
+		dualModeHost: (1 << 4)
+	});
+
 	static {
 		this.prototype[Symbol.dispose] = this.prototype.close;
 	}
