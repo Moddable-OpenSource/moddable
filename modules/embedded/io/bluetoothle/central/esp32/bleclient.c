@@ -602,13 +602,17 @@ void xs_gattclient_constructor(xsMachine *the)
 		attached = 1;
 	}
 	else {
+		unsigned int values[7];		// not %hhx: newlib nano format (CONFIG_LIBC_NEWLIB_NANO_FORMAT) does not support the hh length modifier
 		xsmcGet(xsVar(0), xsArg(0), xsID_address);
 	    if (sscanf(xsmcToString(xsVar(0)),
-	               "%2hhx:%2hhx:%2hhx:%2hhx:%2hhx:%2hhx/%2hhx",
-	               &address.val[5], &address.val[4], &address.val[3],
-	               &address.val[2], &address.val[1], &address.val[0],
-	               &address.type) != 7)
+	               "%2x:%2x:%2x:%2x:%2x:%2x/%2x",
+	               &values[5], &values[4], &values[3],
+	               &values[2], &values[1], &values[0],
+	               &values[6]) != 7)
 			xsUnknownError("invalid address");
+		for (int i = 0; i < 6; i++)
+			address.val[i] = (uint8_t)values[i];
+		address.type = (uint8_t)values[6];
 	}
 
 	xsSlot *onReadable = builtinGetCallback(the, xsID_onReadable);
