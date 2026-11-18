@@ -135,7 +135,7 @@ class GATTClient extends Native("xs_gattclient_destructor") {
 	constructor(options) {
 		super();
 
-		if (options.target)
+		if ("target" in options)
 			this.target = options.target;
 
 		features.constructor.call(this, options);

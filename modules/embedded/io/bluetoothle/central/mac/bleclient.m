@@ -658,7 +658,6 @@ void BLEClient_constructor(xsMachine *the)
 	xsRemember(client->object);
 	client->onError = builtinGetCallback(the, xsID_onError);	
 	client->onReadable = builtinGetCallback(the, xsID_onReadable);	
-	builtinInitializeTarget(the);
 	
 	client->central = [central retain];
 	client->peripheral = [peripheral retain];
