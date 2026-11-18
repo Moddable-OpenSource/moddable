@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2025  Moddable Tech, Inc.
+ * Copyright (c) 2019-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  *
@@ -201,6 +201,7 @@ void xs_serial_constructor(xsMachine *the)
 
 			uart_enable_rx_intr(serial->uart_reg);
 			uart_set_rx_timeout(serial->uart, 4);
+			uart_enable_intr_mask(serial->uart_reg, UART_INTR_RXFIFO_OVF);
 		}
 		else {
 			uart_disable_rx_intr(serial->uart_reg);
@@ -233,6 +234,7 @@ void xs_serial_destructor(void *data)
 
 	uart_disable_tx_intr(serial->uart_reg);
 	uart_disable_rx_intr(serial->uart_reg);
+	uart_disable_intr_mask(serial->uart_reg, UART_INTR_RXFIFO_OVF);
 
 	if (serial->interrupt)
 		esp_intr_free(serial->interrupt);
@@ -375,6 +377,11 @@ void ICACHE_RAM_ATTR serial_isr(void * arg)
 		serial->isWritable = 1;
 		serial->txInterruptEnabled = 0;
 		uart_disable_tx_intr(serial->uart_reg);
+	}
+
+	if (status & UART_INTR_RXFIFO_OVF) {
+		uart_ll_rxfifo_rst(serial->uart_reg);
+		uart_ll_clr_intsts_mask(serial->uart_reg, UART_INTR_RXFIFO_OVF);
 	}
 
 	if ((status & (UART_INTR_RXFIFO_TOUT | UART_INTR_RXFIFO_FULL)) && serial->onReadable) {
