@@ -98,7 +98,7 @@ declare module "embedded:io/bluetoothle/central" {
             read: 2;
             reliableWrite: 128;
             write: 8;
-            writeWithOutResponse: 4;
+            writeWithoutResponse: 4;
         };
         [Symbol.dispose](): void;
     }
