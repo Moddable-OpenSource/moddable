@@ -76,7 +76,7 @@ const features = Object.freeze({
 	getDescriptors(request, characteristic, uuids) { return native("xs_gattclient_getDescriptors").call(this, request, characteristic, uuids); },
 	read(request, what, options) { return native("xs_gattclient_read").call(this, request, what, options); },
 	readValue(what) { return native("xs_gattclient_readValue").call(this, what); },
-	write(request, what, options) { return native("xs_gattclient_write").call(this, request, what, options); },
+	write(request, what, value, options) { return native("xs_gattclient_write").call(this, request, what, value, options); },
 	subscribe(request, characteristic, flag) { return native("xs_gattclient_subscribe").call(this, request, characteristic, flag); },
 	restore(item) { return native("xs_gattclient_restore").call(this, item); },
 	getCCCD(item) { return native("xs_gattclient_getCCCD").call(this, item); }
