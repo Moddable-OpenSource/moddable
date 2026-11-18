@@ -35,6 +35,8 @@ class GATTServerCharacteristic extends Native("BLEServerCharacteristic_destructo
 class GATTServer extends Native("BLEServer_destructor") {
 	constructor(options) {
 		super();
+		if ("target" in options)
+			this.target = options.target;
 		native("BLEServer_build").call(this, options, GATTServerConnection.prototype, GATTServerCharacteristic.prototype);
 		const services = options.services;
 		for (let i = 0; i < services.length; i++) {
