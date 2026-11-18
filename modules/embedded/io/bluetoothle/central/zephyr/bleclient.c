@@ -406,6 +406,7 @@ typedef struct BLEGATTCharacteristicValueRecord *BLEGATTCharacteristicValue;
 struct BLEGATTSubscriptionRecord {
 	struct BLEGATTSubscriptionRecord *next;
 	struct bt_gatt_subscribe_params params;
+	uint8_t		unsubscribing;
 };
 typedef struct BLEGATTSubscriptionRecord BLEGATTSubscriptionRecord;
 typedef struct BLEGATTSubscriptionRecord *BLEGATTSubscription;
@@ -516,6 +517,22 @@ void xs_gattclient_destructor(void *data)
 	GATTClient gc = data;
 	if (!gc)
 		return;
+
+	bt_conn_cb_unregister(&gc->connectionCallbacks);
+
+	if (gc == gClients)
+		gClients = gc->next;
+	else {
+		for (GATTClient walker = gClients; C_NULL != walker; walker = walker->next) {
+			if (walker->next == gc) {
+				walker->next = gc->next;
+				break;
+			}
+		}
+	}
+
+	if (gc->conn)
+		bt_conn_unref(gc->conn);		// reference from bt_conn_le_create. Until released, bt_conn_le_create fails (-EINVAL) for this peer
 
 	while (gc->subscriptions) {
 		BLEGATTSubscription next = gc->subscriptions->next;
@@ -1276,22 +1293,28 @@ void xs_gattclient_write(xsMachine *the)
 	}
 }
 
+static void removeSubscription(GATTClient gc, BLEGATTSubscription subscription)
+{
+	k_mutex_lock(&gc->mutex, K_FOREVER);
+	BLEGATTSubscription *walker = &gc->subscriptions;
+	while (*walker && (*walker != subscription))
+		walker = &(*walker)->next;
+	if (*walker)
+		*walker = subscription->next;
+	else
+		subscription = C_NULL;		// already removed
+	k_mutex_unlock(&gc->mutex);
+
+	c_free(subscription);
+}
+
 static uint8_t onGATTNotify(struct bt_conn *conn, struct bt_gatt_subscribe_params *params, const void *data, uint16_t length)
 {
 	GATTClient gc = findClient(conn);		//@@ NULL on disconnect??
 	BLEGATTSubscription subscription = (BLEGATTSubscription)(((uint8_t *)params) - offsetof(BLEGATTSubscriptionRecord, params));
 
-	if (C_NULL == data) {		// unsubscribe
-		if (subscription == gc->subscriptions)
-			gc->subscriptions = subscription->next;
-		else {
-			for (BLEGATTSubscription walker = gc->subscriptions; NULL != walker; walker = walker->next) {
-				if (walker->next == subscription) {
-					walker->next = subscription->next;
-					break;
-				}
-			}
-		}
+	if (C_NULL == data) {
+		removeSubscription(gc, subscription);
 		return BT_GATT_ITER_STOP;
 	}
 
@@ -1304,21 +1327,25 @@ static uint8_t onGATTNotify(struct bt_conn *conn, struct bt_gatt_subscribe_param
 	value->val_handle = params->value_handle;
 	c_memcpy(value->payload, data, length);
 
-	//@@ mutex
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	if (C_NULL == gc->values)
 		gc->values = value;
 	else {
 		for (BLEGATTCharacteristicValue walker = gc->values; C_NULL != walker; walker = walker->next) {
-			if (C_NULL == walker->next)
+			if (C_NULL == walker->next) {
 				walker->next = value;
 				break;
 			}
 		}
-
-	if (!gc->onReadableInFlight && gc->onReadable) {
-		gc->onReadableInFlight = 1;
-		modMessagePostToMachine(gc->the, C_NULL, 0, deliverOnReadable, gc);
 	}
+
+	uint8_t post = !gc->onReadableInFlight && gc->onReadable;
+	if (post)
+		gc->onReadableInFlight = 1;
+	k_mutex_unlock(&gc->mutex);
+
+	if (post)
+		modMessagePostToMachine(gc->the, C_NULL, 0, deliverOnReadable, gc);
 
 	return BT_GATT_ITER_CONTINUE;
 }
@@ -1326,9 +1353,10 @@ static uint8_t onGATTNotify(struct bt_conn *conn, struct bt_gatt_subscribe_param
 static void onGATTSubscribed(struct bt_conn *conn, uint8_t err, struct bt_gatt_subscribe_params *params)
 {
 	GATTClient gc = findClient(conn);
+	BLEGATTSubscription subscription = (BLEGATTSubscription)(((uint8_t *)params) - offsetof(BLEGATTSubscriptionRecord, params));
 
-	if (err)
-		onGATTNotify(gc->conn, params, C_NULL, 0);		// remove subscription
+	if (err && subscription->unsubscribing)
+		removeSubscription(gc, subscription);
 
 	gattClientExecuted(gc, err);
 }
@@ -1342,21 +1370,32 @@ void xs_gattclient_subscribe(xsMachine *the)
 	GATTClientCharacteristic gcc = (GATTClientCharacteristic)xsmcGetHostChunk(xsArg(1)); 
 
 	BLEGATTSubscription current;
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	for (current = gc->subscriptions; NULL != current; current = current->next) {
-		if (current->params.value_handle == gcc->chr.val_handle)
+		if ((current->params.value_handle == gcc->chr.val_handle) && !current->unsubscribing)
 			break;
 	}
+	if (current && (0 == action))
+		current->unsubscribing = 1;
+	k_mutex_unlock(&gc->mutex);
 
 	if (0 == action) {
 		if (C_NULL == current)
 			xsUnknownError("no subscribed");
 
-		onGATTNotify(gc->conn, &current->params, C_NULL, 0);		// remove subscription
-
 		int err = bt_gatt_unsubscribe(gc->conn, &current->params);
-		if (err)
+		if (err) {
+			k_mutex_lock(&gc->mutex, K_FOREVER);
+			for (BLEGATTSubscription walker = gc->subscriptions; NULL != walker; walker = walker->next) {
+				if (walker == current) {
+					current->unsubscribing = 0;
+					break;
+				}
+			}
+			k_mutex_unlock(&gc->mutex);
 			xsUnknownError("failed");
 		}
+	}
 	else {
 		if (current) 
 			xsUnknownError("already subscribed");
@@ -1377,7 +1416,8 @@ void xs_gattclient_subscribe(xsMachine *the)
 		k_mutex_unlock(&gc->mutex);
 
 		int err = bt_gatt_subscribe(gc->conn, &subscription->params);
-		if (err)
+		if (err) {
+			removeSubscription(gc, subscription);
 			xsUnknownError("failed");
 		}
 	}
