@@ -1,7 +1,7 @@
 ---
 name: Calling Callbacks
 SPDX-FileCopyrightText: Copyright (c) 2026 Moddable Tech, Inc.
-updated: 2026-08-04
+updated: 2026-11-16
 ---
 
 ECMA-419 uses callbacks extensively to deliver notifications. Callbacks are used instead of [Events](https://developer.mozilla.org/en-US/docs/Web/API/Event) or [Promises](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) because they are typically more efficient. Often callbacks are passed to the constructor to be called later.
@@ -46,7 +46,8 @@ class ExampleTCP {
 		const {onWritable} = options;
 		if (onWritable) {
 			this.#callbacks.onWritable = onWritable;
-			this.#timer = Timer.set(() => this.#callbacks.onWritable.call(this));
+			this.#timer = Timer.set(() =>
+				this.#callbacks.onWritable.call(this));
 		}
 	}
 	close() {
@@ -60,6 +61,6 @@ class ExampleTCP {
 
 Perhaps the most misunderstood callback is `onError()`. This callback is called when the instance detects a failure outside of a public method call. For example, when a TCP socket unexpectedly disconnects.
 
-If an error occurs within a public API call, usually the right thing to do is throw an exception immediately. If it is appropriate to call `onError()`, the callback needs to be deferred as shown above using a `Timer`. 
+If an error occurs within a public API call, usually the right thing to do is throw an exception immediately, but `onError()` may be called instead by deferring it, for example using a `Timer` as shown above.
 
-A common mistake is invoking `onError()` from the constructor. The constructor is a public API, it cannot invoke callbacks directly. Therefore, it should throw an exception.
+A common mistake is invoking `onError()` from the constructor. Because the constructor is a public API, it cannot invoke callbacks directly. Therefore, it should throw an exception.
