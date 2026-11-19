@@ -1,0 +1,23 @@
+{
+	"platforms": {
+		"zephyr": {
+			"include": "$(EMBEDDED)/storage/flash",
+			"modules": {
+				"*": "$(EMBEDDED)/common/builtinCommon",
+				"embedded:update": "./update-zephyr",
+				"config/update": "../config"
+			},
+			"zephyrConfig": {
+				"SB_CONFIG_BOOTLOADER_MCUBOOT": "y",
+				"CONFIG_STREAM_FLASH": "y",
+				"CONFIG_IMG_MANAGER": "y",
+				"CONFIG_MCUBOOT_IMG_MANAGER": "y",
+				"CONFIG_IMG_ERASE_PROGRESSIVELY": "y"
+			}
+		}
+	},
+	"preload": [
+		"embedded:update",
+		"config/update"
+	]
+}
