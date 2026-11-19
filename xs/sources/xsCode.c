@@ -2297,10 +2297,10 @@ void fxArrayBindingNodeCodeAssign(void* it, void* param, txFlag flag)
 	fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, selector);
 	fxCoderAddBranch(param, 0, XS_CODE_CATCH_1, catchTarget);
 	
+	fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, iterator);
+	fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
+	fxCoderAddIndex(param, 0, XS_CODE_PULL_LOCAL_1, next);
 	if (item) {
-		fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, iterator);
-		fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
-		fxCoderAddIndex(param, 0, XS_CODE_PULL_LOCAL_1, next);
 	
 		while (item && (item->description->token != XS_TOKEN_REST_BINDING)) {
 			stepTarget = fxCoderCreateTarget(param);
