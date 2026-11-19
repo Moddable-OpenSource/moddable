@@ -55,6 +55,7 @@ struct BLEScannerRecord {
 	xsMachine *the;
 	xsSlot object;
 	xsSlot *onReadable;
+	xsSlot *onError;
 	CBCentralManager *central;
    	BLEScannerDelegate *delegate;
     NSMutableDictionary* already;
@@ -63,6 +64,7 @@ struct BLEScannerRecord {
 	xsSlot *advertisementConstructor;
 	xsSlot *advertisement;
 	int8_t useCount;
+	xsBooleanValue failed;
 };
 
 struct BLEClientRecord {
@@ -132,6 +134,35 @@ static void BLEClientRequestFailed(BLEClient client, NSError* error)
 	xsEndHost(client->the);
 }
 
+static const char *BLEScannerStateError(CBManagerState state)
+{
+	switch (state) {
+		case CBManagerStateUnauthorized: return "Bluetooth not authorized for this app (see System Settings > Privacy & Security > Bluetooth)";
+		case CBManagerStateUnsupported: return "Bluetooth LE not supported";
+		case CBManagerStatePoweredOff: return "Bluetooth is off";
+		default: return NULL;		// powered on, or a transient state (unknown, resetting)
+	}
+}
+
+static void BLEScannerFailed(BLEScanner scanner, const char *message)		// non-recoverable: the scanner no longer scans
+{
+	if (scanner->failed)
+		return;
+	scanner->failed = true;
+	[scanner->central stopScan];
+	if (!scanner->onError)
+		return;
+	scanner->useCount += 1;
+	xsBeginHost(scanner->the);
+	xsmcVars(1);
+	xsThis = xsAccess(scanner->object);
+	xsVar(0) = xsString(message);
+	xsVar(0) = xsNew1(xsGlobal, xsID_Error, xsVar(0));
+	xsCallFunction1(xsReference(scanner->onError), xsThis, xsVar(0));
+	xsEndHost(scanner->the);
+	BLEScanner_destructor(scanner);		// down use count
+}
+
 @implementation BLEScannerDelegate
 - (void)centralManager:(CBCentralManager *)central didConnectPeripheral:(CBPeripheral *)peripheral
 {
@@ -168,13 +199,8 @@ static void BLEClientRequestFailed(BLEClient client, NSError* error)
 	BLEScanner scanner = self.scanner;
 	if (!scanner)
 		return;
-	NSString* name = peripheral.name;
-	if (!name)
-		return;
 	NSUUID* uuid = peripheral.identifier;
 	if (!uuid)
-		return;
-	if ([scanner->already objectForKey:uuid])
 		return;
 	[scanner->already setObject:peripheral forKey:uuid];
 	scanner->useCount += 1;
@@ -206,10 +232,13 @@ static void BLEClientRequestFailed(BLEClient client, NSError* error)
 - (void)centralManagerDidUpdateState:(CBCentralManager *)central
 {
 	BLEScanner scanner = self.scanner;
-	if (!scanner)
+	if (!scanner || scanner->failed)
 		return;
-	if (central.state == CBManagerStatePoweredOn) {
-		[central scanForPeripheralsWithServices:scanner->services options:nil];
+	const char *error = BLEScannerStateError(central.state);
+	if (error)
+		BLEScannerFailed(scanner, error);
+	else if (central.state == CBManagerStatePoweredOn) {
+		[central scanForPeripheralsWithServices:scanner->services options:@{CBCentralManagerScanOptionAllowDuplicatesKey: @YES}];
 	}
 }
 @end
@@ -560,6 +589,7 @@ void BLEScanner_constructor(xsMachine* the)
 	scanner->object = xsThis;
 	xsRemember(scanner->object);
 	scanner->onReadable = builtinGetCallback(the, xsID_onReadable);
+	scanner->onError = builtinGetCallback(the, xsID_onError);
 	scanner->advertisementConstructor = xsmcToReference(xsArg(1));
 	
 	scanner->useCount = 1;
@@ -571,7 +601,13 @@ void BLEScanner_constructor(xsMachine* the)
 		scanner->services = [xsToCBUUIDArray(the) retain];
 	scanner->already = [[NSMutableDictionary dictionaryWithCapacity:16] retain];
 	if (scanner->central.state == CBManagerStatePoweredOn)
-		[scanner->central scanForPeripheralsWithServices:scanner->services options:nil];
+		[scanner->central scanForPeripheralsWithServices:scanner->services options:@{CBCentralManagerScanOptionAllowDuplicatesKey: @YES}];
+	else if (BLEScannerStateError(scanner->central.state)) {
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (delegate.scanner)
+				[delegate centralManagerDidUpdateState:central];
+		});
+	}
 }
 
 void BLEScanner_destructor(void *it)
@@ -588,6 +624,8 @@ void BLEScanner_destructor(void *it)
 		}
     	if (scanner->central)
 			[scanner->central release];
+		[scanner->already release];
+		[scanner->services release];
 		c_free(scanner);
 	}
 }
@@ -597,6 +635,8 @@ void BLEScanner_mark(xsMachine* the, void* it, xsMarkRoot markRoot)
 	BLEScanner scanner = it;
 	if (scanner->onReadable)
 		(*markRoot)(the, scanner->onReadable);
+	if (scanner->onError)
+		(*markRoot)(the, scanner->onError);
 	if (scanner->advertisementConstructor)
 		(*markRoot)(the, scanner->advertisementConstructor);
 	if (scanner->advertisement)

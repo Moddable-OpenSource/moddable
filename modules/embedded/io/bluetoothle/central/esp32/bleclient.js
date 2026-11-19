@@ -37,13 +37,21 @@ class Advertisement extends ArrayBuffer {
 		if (s) {
 			s = new Uint8Array(s);
 			for (let j = 0; j < s.byteLength; j += 4)
-				services.push((s[j] + (s[j + 1] << 8) + (s[j + 2] << 16) + (s[j + 3] << 24)).toString(16).padStart(8, "0"));
+				services.push(((s[j] + (s[j + 1] << 8) + (s[j + 2] << 16) + (s[j + 3] << 24)) >>> 0).toString(16).padStart(8, "0"));
 		}
 
 		s = this.get(7) ?? this.get(6);			// 128
 		if (s) {
 			s = new Uint8Array(s);
-			//@@
+			for (let j = 0; (j + 16) <= s.byteLength; j += 16) {
+				let uuid = "";
+				for (let k = 15; k >= 0; k--) {
+					uuid += s[j + k].toString(16).padStart(2, "0");
+					if ((12 === k) || (10 === k) || (8 === k) || (6 === k))
+						uuid += "-";
+				}
+				services.push(uuid);
+			}
 		}
 
 		return services.length ? services : undefined;
