@@ -10,9 +10,6 @@
 		"zephyr": {
 			"include": "./zephyr"
 		},
-		"gecko2": {
-			"include": "./gecko2"
-		},
 		"...": {
 			"warning": "$(MODDABLE)/modules/io/ble/client/manifest.json moved to $(MODDABLE)/modules/embedded/io/bluetoothle/central"
 		}

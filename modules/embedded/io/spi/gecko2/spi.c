@@ -32,7 +32,8 @@
 	Series 2 routes SPI through GPIO->EUSARTROUTE. There is no ROUTELOC.
 	A pin set takes the first free non-EM2 EUSART. EUSART0 is the EM2-capable
 	instance: EUSART_SpiInit waits on its low-frequency synchronizer and does
-	not return for an HF SPI clock. EUSART1 and later run from EM01GRPCCLK.
+	not return for an HF SPI clock, so it is never used here. EUSART1 and
+	later run from EM01GRPCCLK. Serial claims EUSART1 when it is open.
 	That branch is selected to HFRCODPLL, which is already SYSCLK. USART0
 	stays the debugger and is not used here. EUSART0CLK and EM01GRPCCLK are
 	branches, not CLKEN bits. CMU_ClockEnable on a branch writes address
@@ -97,15 +98,13 @@ static void eusartClockOff(uint8_t index)
 
 static int eusartFindFree(void)
 {
-	uint8_t pass, index;
+	uint8_t index;
 
-	for (pass = 0; pass < 2; pass++) {
-		for (index = 0; index < EUSART_COUNT; index++) {
-			if ((0 == pass) && EUSART_EM2_CAPABLE(index))
-				continue;
-			if (!geckoEusartClaimed(index))
-				return (int)index;
-		}
+	for (index = 0; index < EUSART_COUNT; index++) {
+		if (EUSART_EM2_CAPABLE(index))
+			continue;
+		if (!geckoEusartClaimed(index))
+			return (int)index;
 	}
 	return -1;
 }
