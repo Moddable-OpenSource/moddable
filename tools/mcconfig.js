@@ -597,6 +597,8 @@ class ZephyrConfigFile extends PrerequisiteFile {
 		this.line("");
 
 		for (let name in tool.manifest.zephyrConfig) {
+			if (name.startsWith("SB_CONFIG_"))		// sysbuild option: passed to west build
+				continue;
 			let value = tool.manifest.zephyrConfig[name];
 			if ("string" === typeof value)		// $(VARIABLE) in a value, such as the path of a header; forward slashes, as a backslash escapes in a Kconfig string
 				value = value.replace(/\$\(([^\)]+)\)/g, (match, variable) => ((variable in tool.environment) ? tool.environment[variable] : (tool.getenv(variable) ?? "")).replace(/\\/g, "/"));
@@ -1528,6 +1530,12 @@ export default class extends Tool {
 					let action, secondary = "";
 					if (undefined === this.environment.ZEPHYR_BOARD)
 						throw new Error("ZEPHYR_BOARD undefined");
+
+					let sysbuild = "";		// SB_CONFIG_ options in zephyrConfig build with sysbuild, for example to include MCUboot
+					for (const name in this.manifest.zephyrConfig) {
+						if (name.startsWith("SB_CONFIG_"))
+							sysbuild += ` -D${name}=${this.manifest.zephyrConfig[name]}`;
+					}
 						
 					action = "build";
 					if (this.buildTarget == "build")
