@@ -1522,7 +1522,7 @@ export default class extends Tool {
 					
 					let debugger_cmd = `serial2xsbug ${this.environment.DEBUGGER_PORT} ${this.environment.DEBUGGER_SPEED} 8N1`;
 					if (this.xsbugLaunch === "log") {
-						debugger_cmd = `export XSBUG_LOG_PORT=${this.environment.XSBUG_LOG_PORT || 5002} && export XSBUG_PORT=${this.environment.XSBUG_PORT || 5002} && export XSBUG_HOST=${this.environment.XSBUG_HOST || "localhost"} && export XSBUG_PROJECT=${this.mainPath} && cd ${this.moddablePath}/tools/xsbug-log && node xsbug-log serial2xsbug ${this.environment.DEBUGGER_PORT} ${this.environment.DEBUGGER_SPEED} 8N1`;
+						debugger_cmd = `export XSBUG_LOG_PORT=${this.xsbug?.port || this.environment.XSBUG_LOG_PORT || 5002} && export XSBUG_PORT=${this.xsbug?.port || this.environment.XSBUG_PORT || 5002} && export XSBUG_HOST=${this.xsbug?.host || this.environment.XSBUG_HOST || "localhost"} && export XSBUG_PROJECT=${this.mainPath} && cd ${this.moddablePath}/tools/xsbug-log && node xsbug-log serial2xsbug ${this.environment.DEBUGGER_PORT} ${this.environment.DEBUGGER_SPEED} 8N1`;
 					}
 					command += start_xsbug_cmd + debugger_cmd;
 				}
@@ -1539,18 +1539,18 @@ export default class extends Tool {
 						
 					action = "build";
 					if (this.buildTarget == "build")
-						secondary = `${path} -d ${this.tmpPath}${this.slash}build -- -DEXTRA_CONF_FILE=${this.tmpPath}${this.slash}zephyr.conf -DMODDABLE_BUILD_DIR=${this.tmpPath} ${overlay}`
+						secondary = `${path} -d ${this.tmpPath}${this.slash}build -- -DEXTRA_CONF_FILE=${this.tmpPath}${this.slash}zephyr.conf -DMODDABLE_BUILD_DIR=${this.tmpPath} ${overlay}${sysbuild}`
 					else if (this.buildTarget == "all" || undefined === this.buildTarget) { 					/* all */
 						let debugger_cmd = `serial2xsbug ${this.environment.DEBUGGER_PORT} ${this.environment.DEBUGGER_SPEED} 8N1`;
 						if (this.xsbugLaunch === "log") {
-							debugger_cmd = `export XSBUG_LOG_PORT=${this.environment.XSBUG_LOG_PORT || 5002} && export XSBUG_PORT=${this.environment.XSBUG_PORT || 5002} && export XSBUG_HOST=${this.environment.XSBUG_HOST || "localhost"} && export XSBUG_PROJECT=${this.mainPath} && cd ${this.moddablePath}/tools/xsbug-log && node xsbug-log serial2xsbug ${this.environment.DEBUGGER_PORT} ${this.environment.DEBUGGER_SPEED} 8N1`;
+							debugger_cmd = `export XSBUG_LOG_PORT=${this.xsbug?.port || this.environment.XSBUG_LOG_PORT || 5002} && export XSBUG_PORT=${this.xsbug?.port || this.environment.XSBUG_PORT || 5002} && export XSBUG_HOST=${this.xsbug?.host || this.environment.XSBUG_HOST || "localhost"} && export XSBUG_PROJECT=${this.mainPath} && cd ${this.moddablePath}/tools/xsbug-log && node xsbug-log serial2xsbug ${this.environment.DEBUGGER_PORT} ${this.environment.DEBUGGER_SPEED} 8N1`;
 						}
-						secondary = `${path} -d ${this.tmpPath}${this.slash}build -- -DEXTRA_CONF_FILE=${this.tmpPath}${this.slash}zephyr.conf -DMODDABLE_BUILD_DIR=${this.tmpPath} ${overlay} && west -z ${this.environment.ZEPHYR_BASE} flash -d ${this.tmpPath}${this.slash}build ${flashRunner} && ${debugger_cmd}`;
+						secondary = `${path} -d ${this.tmpPath}${this.slash}build -- -DEXTRA_CONF_FILE=${this.tmpPath}${this.slash}zephyr.conf -DMODDABLE_BUILD_DIR=${this.tmpPath} ${overlay}${sysbuild} && west -z ${this.environment.ZEPHYR_BASE} flash -d ${this.tmpPath}${this.slash}build ${flashRunner} && ${debugger_cmd}`;
 					}
 					else
 						throw new Error("unknown target: " + this.buildTarget);
 
-					command = `cd ${this.moddablePath} && west ${this.verbose ? "-v " : ""}-z ${this.environment.ZEPHYR_BASE} ${action} -b ${this.environment.ZEPHYR_BOARD} -d ${this.tmpPath}${this.slash}build`;
+					command = `cd ${this.moddablePath} && west ${this.verbose ? "-v " : ""}-z ${this.environment.ZEPHYR_BASE} ${action}${sysbuild ? " --sysbuild" : ""} -b ${this.environment.ZEPHYR_BOARD} -d ${this.tmpPath}${this.slash}build`;
 
 					let shieldName;
 					for (shieldName in this.manifest.zephyrShields) {
