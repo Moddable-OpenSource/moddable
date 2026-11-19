@@ -270,8 +270,12 @@ txBoolean fxIteratorNext(txMachine* the, txSlot* iterator, txSlot* next, txSlot*
 		return 0;
 	}
 	mxPop();
-	mxGetID(mxID(_value));
-	mxPullSlot(value);
+	if (value) {
+		mxGetID(mxID(_value));
+		mxPullSlot(value);
+	}
+	else
+		mxPop();
 	return 1;
 }
 
@@ -561,7 +565,7 @@ txBoolean fx_Iterator_prototype_drop_step(txMachine* the, txSlot* iterator, txSl
 	txNumber remaining = extra->value.number;
 	if (status == XS_NO_STATUS) {
 		while (remaining > 0) {
-			if (fxIteratorNext(the, iterator, next, value)) {
+			if (fxIteratorNext(the, iterator, next, C_NULL)) {
 				if (c_isfinite(remaining)) {
 					remaining--;
 					extra->value.number = remaining;
