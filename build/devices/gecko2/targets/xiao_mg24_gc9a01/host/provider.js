@@ -23,6 +23,7 @@
 // On this part those are PA3, PA4, PA5, PC6, and PC7.
 // Pin = port * 16 + index.
 // USART0 TX PA8 / RX PA9 is the SAMD11 console, not serial.default.
+// serial.default is EUSART1: RX PC02 (D2), TX PC03 (D3).
 // The user LED is PA7 and is active low.
 // There is no display reset wire.
 
@@ -34,6 +35,14 @@ const device = {
 			io: "I2C",
 			data: 36,
 			clock: 37
+		}
+	},
+	serial: {
+		default: {
+			io: "Serial",
+			port: 0,
+			receive: 34,
+			transmit: 35
 		}
 	},
 	spi: {
@@ -52,7 +61,8 @@ const device = {
 		displaySelect: 39,
 		flashSelect: 6,
 		micEnable: 40,
-		micInput: 41
+		micInput: 41,
+		analog: 35
 	},
 	peripheral: {
 		led: {

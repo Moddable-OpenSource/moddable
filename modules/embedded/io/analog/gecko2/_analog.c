@@ -31,7 +31,9 @@
 /*
 	Series 2 IADC. Any GPIO is an analog input via IADC_portPinToPosInput.
 	IADCCLK is a branch: select it, then enable cmuClock_IADC0. Do not
-	CMU_ClockEnable the branch.
+	CMU_ClockEnable the branch. The even and odd pins of a port also need
+	that port's analog bus allocated to ADC0, or the conversion reads the
+	unconnected pad.
 */
 
 typedef struct {
@@ -42,6 +44,25 @@ typedef struct {
 
 static uint8_t gAdcReady;
 
+static void analogConnect(int port, int index)
+{
+	volatile uint32_t *bus;
+	uint32_t shift;
+
+	if (gpioPortA == port)
+		bus = &GPIO->ABUSALLOC;
+	else if (gpioPortB == port)
+		bus = &GPIO->BBUSALLOC;
+	else
+		bus = &GPIO->CDBUSALLOC;
+
+	/* Group 0 is pins 0-7, group 1 is pins 8-15. Odd groups sit 16 bits up. */
+	shift = (index & 1) ? 16 : 0;
+	if (index >= 8)
+		shift += 8;
+	*bus = (*bus & ~(0xFu << shift)) | (1u << shift);
+}
+
 static void analogEnsure(void)
 {
 	IADC_Init_t init = IADC_INIT_DEFAULT;
@@ -50,13 +71,14 @@ static void analogEnsure(void)
 	if (gAdcReady)
 		return;
 
-	CMU_ClockSelectSet(cmuClock_IADCCLK, cmuSelect_EM01GRPACLK);
+	CMU_ClockSelectSet(cmuClock_IADCCLK, cmuSelect_FSRCO);
 	CMU_ClockEnable(cmuClock_IADC0, true);
 	CMU_ClockEnable(cmuClock_GPIO, true);
 
 	configs.configs[0].reference = iadcCfgReferenceVddx;
 	configs.configs[0].vRef = 3300;
-	init.srcClkPrescale = IADC_calcSrcClkPrescale(IADC0, 0, 0);
+	/* srcClkPrescale 0 lets IADC_init pick a divider for the 40 MHz limit.
+	   Passing 0 into IADC_calcSrcClkPrescale asserts. */
 	IADC_init(IADC0, &init, &configs);
 	gAdcReady = 1;
 }
@@ -92,6 +114,7 @@ void xs_analog_constructor_(xsMachine *the)
 	xsmcSetHostData(xsThis, analog);
 
 	analogEnsure();
+	analogConnect(port, index);
 	GPIO_PinModeSet((GPIO_Port_TypeDef)port, (unsigned int)index, gpioModeDisabled, 0);
 	builtinUsePin(pin);
 }

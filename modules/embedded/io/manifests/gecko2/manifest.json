@@ -4,6 +4,7 @@
 		"$(IO)/digital",
 		"$(IO)/i2c",
 		"$(IO)/pwm",
-		"$(IO)/spi"
+		"$(IO)/spi",
+		"$(IO)/serial"
 	]
 }
