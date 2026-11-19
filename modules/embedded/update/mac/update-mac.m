@@ -1,3 +1,23 @@
+/*
+ * Copyright (c) 2025-2026  Moddable Tech, Inc.
+ *
+ *   This file is part of the Moddable SDK Runtime.
+ *
+ *   The Moddable SDK Runtime is free software: you can redistribute it and/or modify
+ *   it under the terms of the GNU Lesser General Public License as published by
+ *   the Free Software Foundation, either version 3 of the License, or
+ *   (at your option) any later version.
+ *
+ *   The Moddable SDK Runtime is distributed in the hope that it will be useful,
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *   GNU Lesser General Public License for more details.
+ *
+ *   You should have received a copy of the GNU Lesser General Public License
+ *   along with the Moddable SDK Runtime.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "xsmc.h"
 #include "xsHost.h"
 #include "mc.xs.h"      // for xsID_ values
@@ -58,13 +78,10 @@ void xs_update_write(xsMachine *the)
 		xsmcGetBufferReadable(xsArg(0), &data, &size);
 	}
 	else {
-		xsNumberValue offset = xsmcToNumber(xsArg(1));
-		if (c_isnan(offset) || (offset < 0) || (offset > 0xffffffff))
-			xsRangeError("invalid offset");
-		update->offset = (xsUnsignedValue)offset;
+		update->offset = xsmcToUnsigned(xsArg(1));
 		xsmcGetBufferReadable(xsArg(0), &data, &size);
 	}
-	if (update->offset + size > update->size)
+	if ((update->offset > update->size) || (size > (update->size - update->offset)))		// no flash API here to check the bounds
 		xsRangeError("invalid size");
 	memcpy(update->flash->bytes + update->offset, data, size);
 	update->offset += size;
@@ -112,10 +129,9 @@ void xs_update_open(xsMachine *the)
 
 	size = flash->size;
 	if (xsmcGet(xsResult, xsArg(0), xsID_byteLength)) {
-		xsNumberValue tmp = xsmcToNumber(xsResult);
-		if (c_isnan(tmp) || (tmp < 0) || (tmp > 0xffffffff) || (tmp > flash->size))
+		size = xsmcToUnsigned(xsResult);
+		if (size > (xsUnsignedValue)flash->size)
 			xsRangeError("invalid byteLength");
-		size = xsmcToInteger(xsResult);
 	}
 	memset(flash->bytes, -1, size);
 	
