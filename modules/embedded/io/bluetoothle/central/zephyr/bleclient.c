@@ -490,7 +490,6 @@ typedef struct {
 	uint8_t 		secure;
 	uint8_t			immediate;
 
-	struct bt_conn_cb connectionCallbacks;
 	struct bt_gatt_exchange_params mtu_exchange_params;
 
 	BLEGATTSubscription		subscriptions;
@@ -512,14 +511,20 @@ static void onGATTConnected(struct bt_conn *conn, uint8_t err);
 static void onGATTDisconnected(struct bt_conn *conn, uint8_t reason);
 static void gattClientExecuted(GATTClient gc, int result);
 
+BT_CONN_CB_DEFINE(gattClientConnectionCallbacks) = {
+	.connected = onGATTConnected,
+	.disconnected = onGATTDisconnected,
+};
+
+static K_MUTEX_DEFINE(gClientsMutex);
+
 void xs_gattclient_destructor(void *data)
 {
 	GATTClient gc = data;
 	if (!gc)
 		return;
 
-	bt_conn_cb_unregister(&gc->connectionCallbacks);
-
+	k_mutex_lock(&gClientsMutex, K_FOREVER);
 	if (gc == gClients)
 		gClients = gc->next;
 	else {
@@ -530,6 +535,7 @@ void xs_gattclient_destructor(void *data)
 			}
 		}
 	}
+	k_mutex_unlock(&gClientsMutex);
 
 	if (gc->conn)
 		bt_conn_unref(gc->conn);		// reference from bt_conn_le_create. Until released, bt_conn_le_create fails (-EINVAL) for this peer
@@ -658,10 +664,6 @@ void xs_gattclient_constructor(xsMachine *the)
 	xsmcSetHostData(xsThis, gc);
 	xsSetHostHooks(xsThis, (xsHostHooks *)&xsGATTClientHooks);
 
-	gc->connectionCallbacks.connected = onGATTConnected;
-	gc->connectionCallbacks.disconnected = onGATTDisconnected;
-	bt_conn_cb_register(&gc->connectionCallbacks);
-
 #if 0
 	ble_hs_cfg.sm_sc = secure;
 	if (secure) {
@@ -678,8 +680,10 @@ void xs_gattclient_constructor(xsMachine *the)
 	}
 #endif
 
+	k_mutex_lock(&gClientsMutex, K_FOREVER);
 	gc->next = gClients;
 	gClients = gc;
+	k_mutex_unlock(&gClientsMutex);
 }
 
 void xs_gattclient_close(xsMachine *the)
@@ -705,13 +709,16 @@ void xs_gattclient_close(xsMachine *the)
 
 static GATTClient findClient(struct bt_conn *conn)
 {
-	for (GATTClient gc = gClients; C_NULL != gc; gc = gc->next) {
-		if (gc->conn == conn)
-			return gc;
-	}
+	GATTClient gc;
 
-	printk("Can't find BT Connection!");
-	return C_NULL;
+	k_mutex_lock(&gClientsMutex, K_FOREVER);
+	for (gc = gClients; C_NULL != gc; gc = gc->next) {
+		if (gc->conn == conn)
+			break;
+	}
+	k_mutex_unlock(&gClientsMutex);
+
+	return gc;
 }
 
 static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
@@ -945,6 +952,8 @@ void onGATTMCUExchanged(struct bt_conn *conn, uint8_t err, struct bt_gatt_exchan
 void onGATTConnected(struct bt_conn *conn, uint8_t err)
 {
 	GATTClient gc = findClient(conn);
+	if (!gc)
+		return;
 
 	gc->connecting = 0;
 
@@ -963,6 +972,8 @@ void onGATTConnected(struct bt_conn *conn, uint8_t err)
 void onGATTDisconnected(struct bt_conn *conn, uint8_t reason)
 {
 	GATTClient gc = findClient(conn);
+	if (!gc)
+		return;
 
 	gc->connecting = 0;
 	gc->connected = 0;
@@ -982,8 +993,8 @@ void xs_gattclient_connect(xsMachine *the)
 
 	int result = bt_conn_le_create(&gc->address, BT_CONN_LE_CREATE_CONN, BT_LE_CONN_PARAM_DEFAULT, &gc->conn);
 	if (result < 0) {
-		xsLog("connection failed %d\n", result);
-		xsUnknownError("connection failed");
+		gattClientExecuted(gc, result);
+		return;
 	}
 
 	gc->connecting = 1;

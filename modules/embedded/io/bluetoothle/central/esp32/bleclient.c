@@ -1078,9 +1078,13 @@ void xs_gattclient_connect(xsMachine *the)
 		.max_ce_len = 0,
 	};
 
-	ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &gc->address,
+	int rc = ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &gc->address,
 		 BLE_HS_FOREVER, &conn_params,
 		 onGATTConnectionEvent, gc);
+	if (rc) {
+		gattClientExecuted(gc, rc);
+		return;
+	}
 
 	gc->connecting = 1;
 }
