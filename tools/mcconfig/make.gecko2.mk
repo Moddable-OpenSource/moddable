@@ -95,6 +95,11 @@ XSL = $(MODDABLE_TOOLS_DIR)/xsl
 MCREZ = $(MODDABLE_TOOLS_DIR)/mcrez
 SERIAL2XSBUG = $(MODDABLE_TOOLS_DIR)/serial2xsbug
 
+# Set by the target manifest build section. serial2xsbug reads it from the environment.
+ifdef SERIAL2XSBUG_MAXWRITE
+export SERIAL2XSBUG_MAXWRITE
+endif
+
 XSBUG_HOST ?= localhost
 XSBUG_PORT ?= 5002
 XSBUG_LOG_PORT ?= 5002

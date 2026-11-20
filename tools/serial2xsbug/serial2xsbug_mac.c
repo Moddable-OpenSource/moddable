@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2020  Moddable Tech, Inc.
+ * Copyright (c) 2016-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Tools.
  *
@@ -351,11 +351,13 @@ void fxWriteNetwork(txSerialMachine machine, char* buffer, int size)
 
 void fxWriteSerial(txSerialTool self, char* buffer, int size)
 {
+	int fd = CFSocketGetNative(self->serialSocket);
+
 	if (self->trace)
 		fprintf(stderr, "%.*s", size, buffer);
 
 	while (size) {
-		int result = write(CFSocketGetNative(self->serialSocket), buffer, size);
+		int result = write(fd, buffer, (self->maxWrite && (size > self->maxWrite)) ? self->maxWrite : size);
 		if (result < 0) {
 			if (EAGAIN == errno)
 				continue;
@@ -363,6 +365,8 @@ void fxWriteSerial(txSerialTool self, char* buffer, int size)
 			fprintf(stderr, "Error writing serial - %s(%d).\n", strerror(errno), errno);
 			exit(1);
 		}
+		if (self->maxWrite)
+			tcdrain(fd);
 		size -= result;
 		buffer += result;
 	}
