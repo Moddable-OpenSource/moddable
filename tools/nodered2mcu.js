@@ -1389,18 +1389,15 @@ export default class extends TOOL {
 					const scheme = config.broker.slice(0, index);
 					switch (scheme) {
 						case "ws":
-						case "wss":
-							throw new Error("MQTT websocket tunnel unimplemented")
-							break;
-
 						case "mqtt":
 							if (config.usetls)
-								throw new Error(`TLS configuration not allowed for mqtt URLs - disable "Use TLS"`);
+								throw new Error(`TLS configuration not allowed for ${scheme} URLs - disable "Use TLS"`);
 							break;
 
+						case "wss":
 						case "mqtts":
 							if (!config.usetls || !config.tls)
-								throw new Error(`TLS configuration required for mqtts URLs - enable "Use TLS"`)
+								throw new Error(`TLS configuration required for ${scheme} URLs - enable "Use TLS"`)
 							break;
 
 						default:
@@ -1410,18 +1407,24 @@ export default class extends TOOL {
 					
 					let host = config.broker.slice(index + 3);
 					const slash = host.indexOf("/");
-					if (slash >= 0)
+					let path = "/";		// as MQTT.js
+					if (slash >= 0) {
+						path = host.slice(slash);
 						host = host.slice(0, slash);
+					}
+					const hash = path.indexOf("#");
+					if (hash >= 0)
+						path = path.slice(0, hash);
 					const colon = host.lastIndexOf(":");
 					if (colon > host.lastIndexOf("]")) {		// not inside an IPv6 address
 						config.port = host.slice(colon + 1);
 						host = host.slice(0, colon);
 					}
-					else if ("mqtt" === scheme)
-						config.port = "1883";
-					else if ("mqtts" === scheme)
-						config.port = "8883";
+					else
+						config.port = {mqtt: "1883", mqtts: "8883", ws: "80", wss: "443"}[scheme] ?? config.port;
 					config.broker = host;
+					if (("ws" === scheme) || ("wss" === scheme))
+						config.path = path;		// MQTT over WebSocket
 				}
 				
 				if (!config.usetls) {

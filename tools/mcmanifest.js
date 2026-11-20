@@ -3007,6 +3007,10 @@ export class Tool extends TOOL {
 							if (node.key || credentials?.[node.id]?.keydata)
 								this.nodeRedExtracts.set(`${node.id}-key.der`, source)
 							break;
+						case "mqtt-broker":
+							if (node.broker?.startsWith("ws://") || node.broker?.startsWith("wss://"))		// MQTT over WebSocket
+								manifest.include = [manifest.include ?? [], "$(MODDABLE)/modules/embedded/network/ws/client"].flat();
+							break;
 					}
 
 					manifest.directory = this.currentDirectory; 
