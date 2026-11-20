@@ -499,7 +499,7 @@ const certificateMessage = {
 		if (total || s.bytesAvailable)		// an entry overran the list, or bytes follow it
 			throw new TLSError("certificate: length");
 		if (!certs.length || !session.certificateManager.verify(certs, session.options))
-			throw new TLSError("certificate: auth err");
+			throw new TLSError(session.certificateManager.missing ? `certificate: auth err (Resource not found: ${session.certificateManager.missing})` : "certificate: auth err");
 		session.peerCert = certs[0].slice(0).buffer;
 		session.certificateManager.register(session.peerCert);
 	},

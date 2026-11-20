@@ -140,7 +140,7 @@ class SSLSession {
 			this.doProtocol(s, handshakeProtocol.finished);
 			break;
 		case handshakeProtocol.finished.msgType: {		// C, S
-			let resumed = this.clientSessionID && Bin.comp(this.clientSessionID, this.serverSessionID) == 0;
+			let resumed = this.clientSessionID && this.serverSessionID && Bin.comp(this.clientSessionID, this.serverSessionID) == 0;		// an empty server session id: not resumed
 			if (!(this.connectionEnd ^ resumed)) {
 				this.doProtocol(s, changeCipherSpec);
 				this.doProtocol(s, handshakeProtocol.finished);
@@ -149,7 +149,7 @@ class SSLSession {
 			if (this.cacheManager) {
 				if (this.serverSessionID && this.options.tls_server_name)
 					this.cacheManager.saveSession(this.options.tls_server_name, this.serverSessionID, this.masterSecret);
-				if (this.connectionEnd && this.clientSessionID && Bin.comp(this.clientSessionID, this.serverSessionID) != 0)
+				if (this.connectionEnd && this.clientSessionID && !resumed)
 					// C: tried to resume but got rejected
 					this.cacheManager.deleteSessionID(this.clientSessionID);
 				delete this.cacheManager;

@@ -13,8 +13,7 @@
 		"*": [
 			"$(MODULES)/crypt/data/ca107",
 			"$(MODULES)/crypt/data/ca106",
-			"$(MODULES)/crypt/data/ca23",
-			"$(MODULES)/crypt/data/ca34"
+			"$(MODULES)/crypt/data/ca82"
 		]
 	},
 	"config": {
