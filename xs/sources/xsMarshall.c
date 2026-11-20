@@ -341,7 +341,6 @@ void fxDemarshallSlot(txMachine* the, txSlot* theSlot, txSlot* theResult, txID* 
 			if (aSlot->kind == XS_MAP_KIND) {
 				txSlot* key = aSlot->next->value.list.first;
 				while (key) {
-					txSlot* value = key->next;
 					txU4 sum = fxSumEntry(the, key);
 					txU4 modulo = sum % aSlot->value.table.length;
 					txSlot* entry = fxNewSlot(the);
@@ -351,7 +350,7 @@ void fxDemarshallSlot(txMachine* the, txSlot* theSlot, txSlot* theResult, txID* 
 					entry->value.entry.slot = key;
 					entry->value.entry.sum = sum;
 					*address = entry;
-					key = value->next;
+                    key = key->next;
 				}
 			}
 			else if (aSlot->kind == XS_SET_KIND) {
