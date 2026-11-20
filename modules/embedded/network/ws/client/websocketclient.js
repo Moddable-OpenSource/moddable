@@ -30,6 +30,15 @@ import Logical from "logical";
 const BufferFormat = "buffer";
 const NumberFormat = "number";
 
+function writable(count, mask) {
+	count -= mask ? 4 : 0;
+	if ((count - 10) > 65535)
+		return count - 10;
+	if ((count - 4) > 125)
+		return Math.min(count - 4, 65535);
+	return Math.max(Math.min(count - 2, 125), 0);
+}
+
 class WebSocketClient {
 	#socket;
 	#options;
@@ -108,6 +117,8 @@ class WebSocketClient {
 		this.#socket?.close();
 		this.#socket = undefined;
 		const options = this.#options;
+		if (!options)
+			return;
 		Timer.clear(options.closer);
 		Timer.clear(options.timer);
 		Timer.clear(options.pending);
@@ -203,8 +214,7 @@ class WebSocketClient {
 				this.#options.close = 1;		// set 1 to indicate that we've sent close
 		}
 
-		const writable = this.#writable - (2 + 8 + (mask ? 4 : 0));
-		return (writable > 0) ? writable : 0;
+		return writable(this.#writable, mask);
 	}
 	read(count) {
 		if (!this.#data)
@@ -304,7 +314,7 @@ class WebSocketClient {
 						this.#socket.format = BufferFormat;
 
 						if (this.#writable > 8) {
-							this.#options.onWritable?.call(this, this.#writable - 8);
+							this.#options.onWritable?.call(this, writable(this.#writable, this.#mask));
 							if (!this.#socket)
 								return;
 						}
@@ -579,10 +589,10 @@ class WebSocketClient {
 					Timer.clear(options.pending);
 					options.pending = undefined;
 
-					this.#writable = this.write(options.pendingControl, {opcode: options.pendingControl.opcode});
+					this.write(options.pendingControl, {opcode: options.pendingControl.opcode});		// updates this.#writable (the socket's count); returns the message count
 					delete options.pendingControl;
 				}
-				options.onWritable?.call(this, (this.#writable <= 8) ? 0 : (this.#writable - 8));
+				options.onWritable?.call(this, writable(this.#writable, this.#mask));
 				break;
 
 			default:
