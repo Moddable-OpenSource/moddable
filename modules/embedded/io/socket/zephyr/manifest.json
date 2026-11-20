@@ -6,6 +6,10 @@
 				"embedded:io/socket/udp": "$(EMBEDDED)/io/socket/zephyr/udp",
 				"embedded:io/socket/listener": "$(EMBEDDED)/io/socket/zephyr/listener",
 				"config/socket": "../config"
+			},
+			"zephyrConfig": {
+				"CONFIG_NET_IPV4_IGMP": "y",
+				"CONFIG_NET_IF_MCAST_IPV4_ADDR_COUNT": "4"
 			}
 		}
 	},
