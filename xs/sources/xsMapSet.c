@@ -262,8 +262,7 @@ txSlot* fxNewMapInstance(txMachine* the)
 	/* LIST */
 	list->flag = XS_INTERNAL_FLAG;
 	list->kind = XS_LIST_KIND;
-	list->value.list.first = C_NULL;
-	list->value.list.last = C_NULL;
+	list->value.list.first = list->value.list.last = fxNewSlot(the);
 	/* SIZE */
 	size->flag = XS_INTERNAL_FLAG;
 	size->kind = XS_INTEGER_KIND;
@@ -333,13 +332,15 @@ static void fx_Map_groupByAux(txMachine* the)
 
 void fx_Map_groupBy(txMachine* the)
 {
-	txSlot *instance, *key, *value;
+	txSlot *instance, *table, *list, *key, *value;
 	mxPush(mxMapPrototype);
 	instance = fxNewMapInstance(the);
 	mxPullSlot(mxResult);
 	fxGroupBy(the, fx_Map_groupByAux);
-	key = instance->next->next->value.list.first;
-	while (key) {
+	table = instance->next;
+	list = table->next;
+	key = list->value.list.first;
+	while (key != list->value.list.last) {
 		value = key->next;
 		fxCacheArray(the, value->value.reference);
 		key = value->next;
@@ -380,7 +381,7 @@ void fx_Map_prototype_forEach(txMachine* the)
 	txSlot* value;
 	mxPushList();
 	key = the->stack->value.list.first = list->value.list.first;
-	while (key) {
+	while (key != list->value.list.last) {
 		value = key->next;
 		if (!(key->flag & XS_DONT_ENUM_FLAG)) {
 			/* THIS */
@@ -514,15 +515,22 @@ void fx_MapIterator_prototype_next(txMachine* the)
 	mxResult->value = result->value;
 	result = fxCheckIteratorResult(the, result);
 	if (result->next->value.boolean == 0) {
-		txSlot* list = iterable->next;
-		txInteger kind = list->next->value.integer;
-		txSlot* key = list->value.list.first;
+		txSlot* current = iterable->next;
+		txInteger kind = current->next->value.integer;
+		txSlot* key = current->value.list.first;
+		txSlot* list = iterable->value.reference->next->next;
+		
 		if (key)
 			key = key->next->next;
 		else
-			key = iterable->value.reference->next->next->value.list.first;
+			key = list->value.list.first;
+		if (key == list->value.list.last)
+			key = C_NULL;
 		while (key && (key->flag & XS_DONT_ENUM_FLAG))
 			key = key->next->next;
+		if (key == list->value.list.last)
+			key = C_NULL;
+			
 		if (key) {
 			txSlot* value = key->next;
 			if (kind == 2) {
@@ -538,12 +546,12 @@ void fx_MapIterator_prototype_next(txMachine* the)
 				result->kind = key->kind;
 				result->value = key->value;
 			}
-			list->value.list.first = key;
+			current->value.list.first = key;
 		}
 		else {
 			result->kind = XS_UNDEFINED_KIND;
 			result->next->value.boolean = 1;
-			list->value.list.first = C_NULL;
+			current->value.list.first = C_NULL;
 		}
 	}
 }
@@ -638,8 +646,7 @@ txSlot* fxNewSetInstance(txMachine* the, txInteger tableLength)
 	/* LIST */
 	list->flag = XS_INTERNAL_FLAG;
 	list->kind = XS_LIST_KIND;
-	list->value.list.first = C_NULL;
-	list->value.list.last = C_NULL;
+	list->value.list.first = list->value.list.last = fxNewSlot(the);
 	/* SIZE */
 	size->flag = XS_INTERNAL_FLAG;
 	size->kind = XS_INTEGER_KIND;
@@ -657,7 +664,7 @@ void fxNewSetResult(txMachine* the, txSlot* table, txSlot* list, txSlot** tableA
 	resultList = resultTable->next;
 	if (list) {
 		value = list->value.list.first;
-		while (value) {
+		while (value != list->value.list.last) {
 			fxSetEntry(the, resultTable, resultList, value, C_NULL, 0);
 			value = value->next;
 		}	
@@ -773,7 +780,7 @@ void fx_Set_prototype_difference(txMachine* the)
 	if (size <= otherSize) {
 		mxPushList();
 		value = the->stack->value.list.first = list->value.list.first;
-		while (value) {
+		while (value != list->value.list.last) {
 			if (!(value->flag & XS_DONT_ENUM_FLAG)) {
 				if (fxSetRecordHas(the, other, otherHas, value))
 					fxDeleteEntry(the, resultTable, resultList, value, 0, 0);
@@ -808,7 +815,7 @@ void fx_Set_prototype_forEach(txMachine* the)
 	txSlot* value;
 	mxPushList();
 	value = the->stack->value.list.first = list->value.list.first;
-	while (value) {
+	while (value != list->value.list.last) {
 		if (!(value->flag & XS_DONT_ENUM_FLAG)) {
 			/* THIS */
 			if (mxArgc > 1)
@@ -853,7 +860,7 @@ void fx_Set_prototype_intersection(txMachine* the)
 	if (size <= otherSize) {
 		mxPushList();
 		value = the->stack->value.list.first = list->value.list.first;
-		while (value) {
+		while (value != list->value.list.last) {
 			if (!(value->flag & XS_DONT_ENUM_FLAG)) {
 				if (fxSetRecordHas(the, other, otherHas, value))
 					fxSetEntry(the, resultTable, resultList, value, C_NULL, 0);
@@ -886,7 +893,7 @@ void fx_Set_prototype_isDisjointFrom(txMachine* the)
 	if (size <= otherSize) {
 		mxPushList();
 		value = the->stack->value.list.first = list->value.list.first;
-		while (value) {
+		while (value != list->value.list.last) {
 			if (!(value->flag & XS_DONT_ENUM_FLAG)) {
 				if (fxSetRecordHas(the, other, otherHas, value))
 					goto bail;
@@ -923,7 +930,7 @@ void fx_Set_prototype_isSubsetOf(txMachine* the)
 		goto bail;
 	mxPushList();
 	value = the->stack->value.list.first = list->value.list.first;
-	while (value) {
+	while (value != list->value.list.last) {
 		if (!(value->flag & XS_DONT_ENUM_FLAG)) {
 			if (!fxSetRecordHas(the, other, otherHas, value))
 				goto bail;
@@ -1038,15 +1045,22 @@ void fx_SetIterator_prototype_next(txMachine* the)
 	mxResult->value = result->value;
 	result = fxCheckIteratorResult(the, result);
 	if (result->next->value.boolean == 0) {
-		txSlot* list = iterable->next;
-		txInteger kind = list->next->value.integer;
-		txSlot* value = list->value.list.first;
+		txSlot* current = iterable->next;
+		txInteger kind = current->next->value.integer;
+		txSlot* value = current->value.list.first;
+		txSlot* list = iterable->value.reference->next->next;
+		
 		if (value)
 			value = value->next;
 		else
-			value = iterable->value.reference->next->next->value.list.first;
+			value = list->value.list.first;
+		if (value == list->value.list.last)
+			value = C_NULL;
 		while (value && (value->flag & XS_DONT_ENUM_FLAG))
 			value = value->next;
+		if (value == list->value.list.last)
+			value = C_NULL;
+			
 		if (value) {
 			if (kind == 2) {
 				mxPushSlot(value);
@@ -1057,12 +1071,12 @@ void fx_SetIterator_prototype_next(txMachine* the)
 				result->kind = value->kind;
 				result->value = value->value;
 			}
-			list->value.list.first = value;
+			current->value.list.first = value;
 		}
 		else {
 			result->kind = XS_UNDEFINED_KIND;
 			result->next->value.boolean = 1;
-			list->value.list.first = C_NULL;
+			current->value.list.first = C_NULL;
 		}
 	}
 }
@@ -1079,7 +1093,7 @@ txSlot* fxCanonicalizeKeyedCollectionKey(txSlot* key)
 void fxClearEntries(txMachine* the, txSlot* table, txSlot* list, txBoolean paired)
 {
 	txSlot* slot = list->value.list.first;
-	while (slot) {
+	while (slot != list->value.list.last) {
 		slot->flag = XS_DONT_ENUM_FLAG;
 		slot->kind = XS_UNDEFINED_KIND;
 		slot = slot->next;
@@ -1247,15 +1261,17 @@ void fxSetEntry(txMachine* the, txSlot* table, txSlot* list, txSlot* key, txSlot
 		}
 		entry = entry->next;
 	}
-	first = fxNewSlot(the);
+	first = list->value.list.last;
 	first->kind = key->kind;
 	first->value = key->value;
-	mxPushClosure(first);
 	if (pair) {
 		first->next = last = fxNewSlot(the);
 		last->kind = pair->kind;
 		last->value = pair->value;
-		mxPushClosure(last);
+		list->value.list.last = last->next = fxNewSlot(the);
+	}
+	else {
+		list->value.list.last = first->next = fxNewSlot(the);
 	}
 	entry = fxNewSlot(the);
 	address = &(table->value.table.address[index]);
@@ -1264,17 +1280,6 @@ void fxSetEntry(txMachine* the, txSlot* table, txSlot* list, txSlot* key, txSlot
 	entry->value.entry.slot = first;
 	entry->value.entry.sum = sum;
 	*address = entry;
-	if (list->value.list.last)
-		list->value.list.last->next = first;
-	else
-		list->value.list.first = first;
-	if (pair)
-		list->value.list.last = last;
-	else
-		list->value.list.last = first;
-	if (pair)
-		mxPop();
-	mxPop();
 	list->next->value.integer++;
 	fxResizeEntries(the, table, list);
 }
