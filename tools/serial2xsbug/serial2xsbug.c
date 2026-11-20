@@ -124,6 +124,8 @@ int fxArguments(txSerialTool self, int argc, char* argv[])
 	self->port = 5002;
 	if (getenv("XSBUG_PORT"))
 		self->port = atoi(getenv("XSBUG_PORT"));
+	if (getenv("SERIAL2XSBUG_MAXWRITE"))
+		self->maxWrite = atoi(getenv("SERIAL2XSBUG_MAXWRITE"));
 	self->restartOnConnect = 1;
 	self->showPath = 0;
 	self->timeout = 5000;	// for showpath
