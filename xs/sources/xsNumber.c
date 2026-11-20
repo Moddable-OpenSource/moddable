@@ -171,25 +171,43 @@ void fx_parseInt(txMachine* the)
 	}*/
 	if (aRadix == 0)
 		aRadix = 10;
-	aResult = 0;
-	r = s;
-	while ((c = *s)) {
-		if (('0' <= c) && (c <= '9'))
-			aDigit = c - '0';
-		else if (('a' <= c) && (c <= 'z'))
-			aDigit = 10 + c - 'a';
-		else if (('A' <= c) && (c <= 'Z'))
-			aDigit = 10 + c - 'A';
-		else
-			break;
-		if (aDigit >= aRadix)
-			break;
-		aResult = (aResult * aRadix) + aDigit;
-		s++;
+	if (aRadix == 10) {
+		aResult = fxStringToNumber(the, s, 0);
 	}
-	if (r == s) {
+	else {
+		aResult = 0;
+		r = s;
+		while ((c = *s)) {
+			if (('0' <= c) && (c <= '9'))
+				aDigit = c - '0';
+			else if (('a' <= c) && (c <= 'z'))
+				aDigit = 10 + c - 'a';
+			else if (('A' <= c) && (c <= 'Z'))
+				aDigit = 10 + c - 'A';
+			else
+				break;
+			if (aDigit >= aRadix)
+				break;
+			aResult = (aResult * aRadix) + aDigit;
+			s++;
+		}
+		if (r == s) {
+			aResult = C_NAN;
+		}
+	}
+	if (c_isnan(aResult)) {
 		mxResult->kind = XS_NUMBER_KIND;
 		mxResult->value.number = C_NAN;
+	}
+	else if (aResult == 0) {
+		if (aSign < 0) {
+			mxResult->value.number = -0.0;
+			mxResult->kind = XS_NUMBER_KIND;
+		}
+		else {
+			mxResult->value.integer = 0;
+			mxResult->kind = XS_INTEGER_KIND;
+		}
 	}
 	else {
 		aResult *= aSign;
