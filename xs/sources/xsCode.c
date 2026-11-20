@@ -4626,10 +4626,8 @@ void fxTryNodeCode(void* it, void* param)
 		fxCoderAdd(param, 0, catchTarget);
 		catchTarget = fxCoderCreateTarget(param);
 		fxCoderAddBranch(param, 0, XS_CODE_CATCH_1, catchTarget);
-		if (coder->programFlag) {
-			fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
-			fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
-		}
+		fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
+		fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
 		fxNodeDispatchCode(self->catchBlock, param);
 		fxCoderAddBranch(param, 0, XS_CODE_BRANCH_1, normalTarget);
 	}
