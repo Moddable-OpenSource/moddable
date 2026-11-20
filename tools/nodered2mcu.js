@@ -1518,12 +1518,29 @@ export default class extends TOOL {
 					throw new Error("UDP IPv6 unimplemented");
 				if (config.iface)
 					throw new Error("UDP local interface unimplemented");
-				if (config.multicast && ("false" !== config.multicast))
-					throw new Error(("udp out" === type) && ("broad" === config.multicast) ? "UDP broadcast unimplemented" : "UDP multicast unimplemented");
+				if ("udp in" === type) {		// multicast: "true" listens for multicast messages to group
+					if ("true" === String(config.multicast)) {
+						if (!config.group)
+							throw new Error("UDP multicast group required");
+					}
+					else
+						delete config.group;
+					delete config.multicast;
+				}
+				else {		// multicast: "multi" sends multicast messages to addr, "broad" broadcast messages
+					if ("broad" === config.multicast)
+						throw new Error("UDP broadcast unimplemented");
+					if ("multi" === config.multicast) {
+						if (!config.addr)
+							throw new Error("UDP multicast group required");
+						config.multicast = true;
+					}
+					else
+						delete config.multicast;
+					delete config.group;
+				}
 				delete config.ipv;
 				delete config.iface;
-				delete config.multicast;
-				delete config.group;
 				break;
 
 			case "websocket-client": {
