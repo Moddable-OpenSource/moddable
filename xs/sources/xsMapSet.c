@@ -260,9 +260,9 @@ txSlot* fxNewMapInstance(txMachine* the)
 	table->value.table.address = address;
 	table->value.table.length = mxTableMinLength;
 	/* LIST */
-	list->flag = XS_INTERNAL_FLAG;
-	list->kind = XS_LIST_KIND;
 	list->value.list.first = list->value.list.last = fxNewSlot(the);
+    list->flag = XS_INTERNAL_FLAG;
+    list->kind = XS_LIST_KIND;
 	/* SIZE */
 	size->flag = XS_INTERNAL_FLAG;
 	size->kind = XS_INTEGER_KIND;
@@ -644,9 +644,9 @@ txSlot* fxNewSetInstance(txMachine* the, txInteger tableLength)
 	table->value.table.address = address;
 	table->value.table.length = tableLength;
 	/* LIST */
+    list->value.list.first = list->value.list.last = fxNewSlot(the);
 	list->flag = XS_INTERNAL_FLAG;
 	list->kind = XS_LIST_KIND;
-	list->value.list.first = list->value.list.last = fxNewSlot(the);
 	/* SIZE */
 	size->flag = XS_INTERNAL_FLAG;
 	size->kind = XS_INTEGER_KIND;
