@@ -21,9 +21,6 @@
 		"zephyr": {
 			"include": "./zephyr"
 		},
-		"gecko2": {
-			"include": "./gecko2"
-		},
 		"...": {
 			"error": "embedded:crypt/random is not implemented for this platform"
 		}
