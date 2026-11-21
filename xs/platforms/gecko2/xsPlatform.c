@@ -66,6 +66,11 @@ void fxCreateMachinePlatform(txMachine* the)
 
 void fxDeleteMachinePlatform(txMachine* the)
 {
+#ifdef mxInstrument
+	extern void modInstrumentMachineEnd(txMachine *the);
+	modInstrumentMachineEnd(the);		// the sampling timer must not outlive the VM (workers)
+#endif
+
 	while (the->debugFragments) {
 		DebugFragment next = the->debugFragments->next;
 		c_free(the->debugFragments);
