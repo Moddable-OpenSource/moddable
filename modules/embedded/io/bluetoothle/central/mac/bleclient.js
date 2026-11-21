@@ -157,7 +157,8 @@ class GATTClient extends Native("BLEClient_destructor") {
 		read: (1 << 1),
 		reliableWrite: (1 << 7),
 		write: (1 << 3),
-		writeWithOutResponse: (1 << 2),
+		writeWithOutResponse: (1 << 2),		// obsolete
+		writeWithoutResponse: (1 << 2),
 	})
 
 	static {

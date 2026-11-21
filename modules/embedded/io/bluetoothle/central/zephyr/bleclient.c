@@ -40,8 +40,6 @@
 #include <zephyr/sys/util.h>
 #include <string.h>
 
-static int bt_uuid_from_str(struct bt_uuid *uuid, const char *str);
-
 static uint8_t gBLEInititalized = 0;
 
 static void getUUIDList(xsMachine *the, xsSlot *items, int *length, struct bt_uuid_128 **uuids)
@@ -53,25 +51,16 @@ static void getUUIDList(xsMachine *the, xsSlot *items, int *length, struct bt_uu
 	if (!*uuids)
 		xsUnknownError("no memory");
 
-    static const uint8_t uuidBase[] = {0xfb, 0x34, 0x9b, 0x5f, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00};
-
 	for (int i = 0; i < *length; i++) {
+		struct bt_uuid_any uuid;
 		xsmcGetIndex(tmp, *items, i);
-		struct bt_uuid_128 *u = &(*uuids)[i]; 
-		if (bt_uuid_from_str(&u->uuid, xsmcToString(tmp)))
+		if (bt_uuid_from_str(xsmcToString(tmp), &uuid))
 			xsUnknownError("invalid uuid");
 
-		// convert 128-bit form to 16 or 32-bit aliases (some Zephyr BLE APIs require this)
-		uint8_t *v = u->val;
-		if (!c_memcmp(v, uuidBase, sizeof(uuidBase))) {
-			if (!v[14] && !v[15]) {
-				u->uuid.type = BT_UUID_TYPE_16;
-				((struct bt_uuid_16 *)u)->val = sys_get_le16(&v[12]);
-			} else {
-				u->uuid.type = BT_UUID_TYPE_32;
-				((struct bt_uuid_32 *)u)->val = sys_get_le32(&v[12]);
-			}
-		}
+		// a 128-bit UUID based on the Bluetooth Base UUID as its 16 or 32-bit alias (some Zephyr BLE APIs require this)
+		struct bt_uuid_128 *u = &(*uuids)[i];
+		if (bt_uuid_compress(&uuid.uuid, (struct bt_uuid_any *)u))
+			*u = uuid.u128;		// not compressed
 	}
 }
 
@@ -417,6 +406,7 @@ typedef struct BLEGATTCharacteristicValueRecord *BLEGATTCharacteristicValue;
 struct BLEGATTSubscriptionRecord {
 	struct BLEGATTSubscriptionRecord *next;
 	struct bt_gatt_subscribe_params params;
+	uint8_t		unsubscribing;
 };
 typedef struct BLEGATTSubscriptionRecord BLEGATTSubscriptionRecord;
 typedef struct BLEGATTSubscriptionRecord *BLEGATTSubscription;
@@ -500,10 +490,11 @@ typedef struct {
 	uint8_t 		secure;
 	uint8_t			immediate;
 
-	struct bt_conn_cb connectionCallbacks;
 	struct bt_gatt_exchange_params mtu_exchange_params;
 
 	BLEGATTSubscription		subscriptions;
+
+	struct k_mutex		mutex;
 } GATTClientRecord, *GATTClient;
 
 static GATTClient gClients;
@@ -520,11 +511,34 @@ static void onGATTConnected(struct bt_conn *conn, uint8_t err);
 static void onGATTDisconnected(struct bt_conn *conn, uint8_t reason);
 static void gattClientExecuted(GATTClient gc, int result);
 
+BT_CONN_CB_DEFINE(gattClientConnectionCallbacks) = {
+	.connected = onGATTConnected,
+	.disconnected = onGATTDisconnected,
+};
+
+static K_MUTEX_DEFINE(gClientsMutex);
+
 void xs_gattclient_destructor(void *data)
 {
 	GATTClient gc = data;
 	if (!gc)
 		return;
+
+	k_mutex_lock(&gClientsMutex, K_FOREVER);
+	if (gc == gClients)
+		gClients = gc->next;
+	else {
+		for (GATTClient walker = gClients; C_NULL != walker; walker = walker->next) {
+			if (walker->next == gc) {
+				walker->next = gc->next;
+				break;
+			}
+		}
+	}
+	k_mutex_unlock(&gClientsMutex);
+
+	if (gc->conn)
+		bt_conn_unref(gc->conn);		// reference from bt_conn_le_create. Until released, bt_conn_le_create fails (-EINVAL) for this peer
 
 	while (gc->subscriptions) {
 		BLEGATTSubscription next = gc->subscriptions->next;
@@ -582,13 +596,17 @@ void xs_gattclient_constructor(xsMachine *the)
 			mtu = 23;
 	}
 
+	unsigned int values[7];		// not %hhx: newlib nano format (CONFIG_NEWLIB_LIBC_NANO) does not support the hh length modifier
 	xsmcGet(xsVar(0), xsArg(0), xsID_address);
 	if (sscanf(xsmcToString(xsVar(0)),
-		"%2hhx:%2hhx:%2hhx:%2hhx:%2hhx:%2hhx/%2hhx",
-		&address.a.val[5], &address.a.val[4], &address.a.val[3],
-		&address.a.val[2], &address.a.val[1], &address.a.val[0],
-		&address.type) != 7)
+		"%2x:%2x:%2x:%2x:%2x:%2x/%2x",
+		&values[5], &values[4], &values[3],
+		&values[2], &values[1], &values[0],
+		&values[6]) != 7)
 		xsUnknownError("invalid address");
+	for (int i = 0; i < 6; i++)
+		address.a.val[i] = (uint8_t)values[i];
+	address.type = (uint8_t)values[6];
 
 	xsSlot *onReadable = builtinGetCallback(the, xsID_onReadable);
 	xsSlot *onError = builtinGetCallback(the, xsID_onError);
@@ -638,16 +656,13 @@ void xs_gattclient_constructor(xsMachine *the)
 	gc->onError = onError;
 	gc->onSecured = onSecured;
 	gc->onPasskey = onPasskey;
+	k_mutex_init(&gc->mutex);
 	gc->mtu = (uint16_t)mtu;
 	gc->secure = secure;
 	gc->immediate = immediate;
 
 	xsmcSetHostData(xsThis, gc);
 	xsSetHostHooks(xsThis, (xsHostHooks *)&xsGATTClientHooks);
-
-	gc->connectionCallbacks.connected = onGATTConnected;
-	gc->connectionCallbacks.disconnected = onGATTDisconnected;
-	bt_conn_cb_register(&gc->connectionCallbacks);
 
 #if 0
 	ble_hs_cfg.sm_sc = secure;
@@ -665,8 +680,10 @@ void xs_gattclient_constructor(xsMachine *the)
 	}
 #endif
 
+	k_mutex_lock(&gClientsMutex, K_FOREVER);
 	gc->next = gClients;
 	gClients = gc;
+	k_mutex_unlock(&gClientsMutex);
 }
 
 void xs_gattclient_close(xsMachine *the)
@@ -692,13 +709,16 @@ void xs_gattclient_close(xsMachine *the)
 
 static GATTClient findClient(struct bt_conn *conn)
 {
-	for (GATTClient gc = gClients; C_NULL != gc; gc = gc->next) {
-		if (gc->conn == conn)
-			return gc;
-	}
+	GATTClient gc;
 
-	printk("Can't find BT Connection!");
-	return C_NULL;
+	k_mutex_lock(&gClientsMutex, K_FOREVER);
+	for (gc = gClients; C_NULL != gc; gc = gc->next) {
+		if (gc->conn == conn)
+			break;
+	}
+	k_mutex_unlock(&gClientsMutex);
+
+	return gc;
 }
 
 static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
@@ -831,11 +851,13 @@ static void deliverOnReadable(void *the, void *refcon, uint8_t *message, uint16_
 {
 	GATTClient gc = refcon;
 	int count = 0;
-	
+
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	for (BLEGATTCharacteristicValue value = gc->values; C_NULL != value; value = value->next)
 		count += 1;
 
-	gc->onReadableInFlight = 0; 
+	gc->onReadableInFlight = 0;
+	k_mutex_unlock(&gc->mutex);
 
 	xsBeginHost(the);
 		xsmcSetInteger(xsResult, count);
@@ -930,6 +952,8 @@ void onGATTMCUExchanged(struct bt_conn *conn, uint8_t err, struct bt_gatt_exchan
 void onGATTConnected(struct bt_conn *conn, uint8_t err)
 {
 	GATTClient gc = findClient(conn);
+	if (!gc)
+		return;
 
 	gc->connecting = 0;
 
@@ -948,6 +972,8 @@ void onGATTConnected(struct bt_conn *conn, uint8_t err)
 void onGATTDisconnected(struct bt_conn *conn, uint8_t reason)
 {
 	GATTClient gc = findClient(conn);
+	if (!gc)
+		return;
 
 	gc->connecting = 0;
 	gc->connected = 0;
@@ -967,8 +993,8 @@ void xs_gattclient_connect(xsMachine *the)
 
 	int result = bt_conn_le_create(&gc->address, BT_CONN_LE_CREATE_CONN, BT_LE_CONN_PARAM_DEFAULT, &gc->conn);
 	if (result < 0) {
-		xsLog("connection failed %d\n", result);
-		xsUnknownError("connection failed");
+		gattClientExecuted(gc, result);
+		return;
 	}
 
 	gc->connecting = 1;
@@ -1208,12 +1234,16 @@ void xs_gattclient_read(xsMachine *the)
 		gattClientExecuted(gc, err);
 }
 
-//@@ mutex on queue
 void xs_gattclient_readValue(xsMachine *the)
 {
 	GATTClient gc = (GATTClient)xsmcGetHostDataValidate(xsThis, (void *)&xsGATTClientHooks);
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	BLEGATTCharacteristicValue value = gc->values;
-	gc->values = value->next;
+	if (value)
+		gc->values = value->next;
+	k_mutex_unlock(&gc->mutex);
+	if (!value)
+		return;
 
 	xsmcSetArrayBuffer(xsResult, value->payload, value->byteLength);
 	xsSlot tmp;
@@ -1241,7 +1271,7 @@ void xs_gattclient_write(xsMachine *the)
 		GATTClientCharacteristic gcc = (GATTClientCharacteristic)xsmcGetHostChunk(xsArg(1)); 
 		handle = gcc->chr.val_handle;
 		xsSlot tmp;
-		if ((gcc->chr.properties & BT_GATT_CHRC_WRITE_WITHOUT_RESP) && xsmcGet(tmp, xsArg(3), xsID_response))
+		if ((gcc->chr.properties & BT_GATT_CHRC_WRITE_WITHOUT_RESP) && xsmcTest(xsArg(3)) && xsmcGet(tmp, xsArg(3), xsID_response))
 			withResponse = xsmcTest(tmp);		// options.response false for no-response request (default is true)
 	}
 	else if (destructor == xs_gattclientdescriptor_destructor)
@@ -1274,22 +1304,28 @@ void xs_gattclient_write(xsMachine *the)
 	}
 }
 
+static void removeSubscription(GATTClient gc, BLEGATTSubscription subscription)
+{
+	k_mutex_lock(&gc->mutex, K_FOREVER);
+	BLEGATTSubscription *walker = &gc->subscriptions;
+	while (*walker && (*walker != subscription))
+		walker = &(*walker)->next;
+	if (*walker)
+		*walker = subscription->next;
+	else
+		subscription = C_NULL;		// already removed
+	k_mutex_unlock(&gc->mutex);
+
+	c_free(subscription);
+}
+
 static uint8_t onGATTNotify(struct bt_conn *conn, struct bt_gatt_subscribe_params *params, const void *data, uint16_t length)
 {
 	GATTClient gc = findClient(conn);		//@@ NULL on disconnect??
 	BLEGATTSubscription subscription = (BLEGATTSubscription)(((uint8_t *)params) - offsetof(BLEGATTSubscriptionRecord, params));
 
-	if (C_NULL == data) {		// unsubscribe
-		if (subscription == gc->subscriptions)
-			gc->subscriptions = subscription->next;
-		else {
-			for (BLEGATTSubscription walker = gc->subscriptions; NULL != walker; walker = walker->next) {
-				if (walker->next == subscription) {
-					walker->next = subscription->next;
-					break;
-				}
-			}
-		}
+	if (C_NULL == data) {
+		removeSubscription(gc, subscription);
 		return BT_GATT_ITER_STOP;
 	}
 
@@ -1302,21 +1338,25 @@ static uint8_t onGATTNotify(struct bt_conn *conn, struct bt_gatt_subscribe_param
 	value->val_handle = params->value_handle;
 	c_memcpy(value->payload, data, length);
 
-	//@@ mutex
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	if (C_NULL == gc->values)
 		gc->values = value;
 	else {
 		for (BLEGATTCharacteristicValue walker = gc->values; C_NULL != walker; walker = walker->next) {
-			if (C_NULL == walker->next)
+			if (C_NULL == walker->next) {
 				walker->next = value;
 				break;
+			}
 		}
 	}
 
-	if (!gc->onReadableInFlight && gc->onReadable) {
+	uint8_t post = !gc->onReadableInFlight && gc->onReadable;
+	if (post)
 		gc->onReadableInFlight = 1;
+	k_mutex_unlock(&gc->mutex);
+
+	if (post)
 		modMessagePostToMachine(gc->the, C_NULL, 0, deliverOnReadable, gc);
-	}
 
 	return BT_GATT_ITER_CONTINUE;
 }
@@ -1324,9 +1364,10 @@ static uint8_t onGATTNotify(struct bt_conn *conn, struct bt_gatt_subscribe_param
 static void onGATTSubscribed(struct bt_conn *conn, uint8_t err, struct bt_gatt_subscribe_params *params)
 {
 	GATTClient gc = findClient(conn);
+	BLEGATTSubscription subscription = (BLEGATTSubscription)(((uint8_t *)params) - offsetof(BLEGATTSubscriptionRecord, params));
 
-	if (err)
-		onGATTNotify(gc->conn, params, C_NULL, 0);		// remove subscription
+	if (err && subscription->unsubscribing)
+		removeSubscription(gc, subscription);
 
 	gattClientExecuted(gc, err);
 }
@@ -1340,20 +1381,31 @@ void xs_gattclient_subscribe(xsMachine *the)
 	GATTClientCharacteristic gcc = (GATTClientCharacteristic)xsmcGetHostChunk(xsArg(1)); 
 
 	BLEGATTSubscription current;
+	k_mutex_lock(&gc->mutex, K_FOREVER);
 	for (current = gc->subscriptions; NULL != current; current = current->next) {
-		if (current->params.value_handle == gcc->chr.val_handle)
+		if ((current->params.value_handle == gcc->chr.val_handle) && !current->unsubscribing)
 			break;
 	}
+	if (current && (0 == action))
+		current->unsubscribing = 1;
+	k_mutex_unlock(&gc->mutex);
 
 	if (0 == action) {
 		if (C_NULL == current)
 			xsUnknownError("no subscribed");
 
-		onGATTNotify(gc->conn, &current->params, C_NULL, 0);		// remove subscription
-
 		int err = bt_gatt_unsubscribe(gc->conn, &current->params);
-		if (err)
+		if (err) {
+			k_mutex_lock(&gc->mutex, K_FOREVER);
+			for (BLEGATTSubscription walker = gc->subscriptions; NULL != walker; walker = walker->next) {
+				if (walker == current) {
+					current->unsubscribing = 0;
+					break;
+				}
+			}
+			k_mutex_unlock(&gc->mutex);
 			xsUnknownError("failed");
+		}
 	}
 	else {
 		if (current) 
@@ -1369,13 +1421,16 @@ void xs_gattclient_subscribe(xsMachine *the)
 		subscription->params.value_handle = gcc->chr.val_handle;
 		subscription->params.ccc_handle = gcc->cccdHandle;
 
-		//@@ mutex
+		k_mutex_lock(&gc->mutex, K_FOREVER);
 		subscription->next = gc->subscriptions;
 		gc->subscriptions = subscription;
+		k_mutex_unlock(&gc->mutex);
 
 		int err = bt_gatt_subscribe(gc->conn, &subscription->params);
-		if (err)
+		if (err) {
+			removeSubscription(gc, subscription);
 			xsUnknownError("failed");
+		}
 	}
 }
 
@@ -1550,82 +1605,4 @@ void xs_gattclientdescriptor_get_uuid(xsMachine *the)
 	char buffer[BT_UUID_STR_LEN];
 	bt_uuid_to_str(&dsc->uuid.uuid, buffer, sizeof(buffer));
 	xsmcSetString(xsResult, ('x' == buffer[1]) ? buffer + 2 : buffer);
-}
-
-
-// generated by Claude.AI on October 21, 2025
-static int parse_uuid16_32(const char *str, struct bt_uuid *uuid, bool is_32bit)
-{
-	const char *hex = str;
-	uint8_t buf[4];
-	size_t len;
-
-	if (str[0] == '0' && (str[1] == 'x' || str[1] == 'X'))
-		hex = str + 2;
-
-	len = strlen(hex);
-	if (len == 0 || len > (is_32bit ? 8 : 4))
-		return -EINVAL;
-
-	if (hex2bin(hex, len, buf, sizeof(buf)) != (len + 1) / 2)
-		return -EINVAL;
-
-	if (is_32bit) {
-		struct bt_uuid_32 *uuid32 = (struct bt_uuid_32 *)uuid;
-		uuid32->uuid.type = BT_UUID_TYPE_32;
-		uuid32->val = sys_get_be32(buf);
-	} else {
-		struct bt_uuid_16 *uuid16 = (struct bt_uuid_16 *)uuid;
-		uuid16->uuid.type = BT_UUID_TYPE_16;
-		uuid16->val = (len <= 2) ? buf[0] : sys_get_be16(buf);
-	}
-
-	return 0;
-}
-
-static int parse_uuid128(const char *str, struct bt_uuid *uuid)
-{
-	struct bt_uuid_128 *uuid128 = (struct bt_uuid_128 *)uuid;
-	char hex[33];
-	int j = 0;
-
-	if (strlen(str) != 36 || str[8] != '-' || str[13] != '-' || 
-		str[18] != '-' || str[23] != '-') {
-		return -EINVAL;
-	}
-
-	uuid128->uuid.type = BT_UUID_TYPE_128;
-
-	for (int i = 0; i < 36; i++) {
-		if (str[i] != '-') {
-			hex[j++] = str[i];
-		}
-	}
-	hex[j] = '\0';
-
-	if (hex2bin(hex, 32, uuid128->val, 16) != 16)
-		return -EINVAL;
-
-	for (int i = 0; i < 8; i++) {
-		uint8_t tmp = uuid128->val[i];
-		uuid128->val[i] = uuid128->val[15 - i];
-		uuid128->val[15 - i] = tmp;
-	}
-
-	return 0;
-}
-
-int bt_uuid_from_str(struct bt_uuid *uuid, const char *str)
-{
-	size_t len = strlen(str);
-
-	if (len == 36 && str[8] == '-')
-		return parse_uuid128(str, uuid);
-
-	if (len <= 10) {
-		const char *hex = (str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) ? str + 2 : str;
-		return parse_uuid16_32(str, uuid, strlen(hex) > 4);
-	}
-
-	return -EINVAL;
 }

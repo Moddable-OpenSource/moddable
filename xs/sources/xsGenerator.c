@@ -270,8 +270,12 @@ txBoolean fxIteratorNext(txMachine* the, txSlot* iterator, txSlot* next, txSlot*
 		return 0;
 	}
 	mxPop();
-	mxGetID(mxID(_value));
-	mxPullSlot(value);
+	if (value) {
+		mxGetID(mxID(_value));
+		mxPullSlot(value);
+	}
+	else
+		mxPop();
 	return 1;
 }
 
@@ -561,7 +565,7 @@ txBoolean fx_Iterator_prototype_drop_step(txMachine* the, txSlot* iterator, txSl
 	txNumber remaining = extra->value.number;
 	if (status == XS_NO_STATUS) {
 		while (remaining > 0) {
-			if (fxIteratorNext(the, iterator, next, value)) {
+			if (fxIteratorNext(the, iterator, next, C_NULL)) {
 				if (c_isfinite(remaining)) {
 					remaining--;
 					extra->value.number = remaining;
@@ -1699,44 +1703,65 @@ void fxAsyncGeneratorStep(txMachine* the, txSlot* generator, txFlag status)
 	
 	mxTry(the) {
 		if (state->value.integer == XS_CODE_END) {
-			mxPush(the->scratch);
-			value = the->stack;
-			mxTemporary(resolveFunction);
-			mxTemporary(rejectFunction);
-			mxPush(mxPromiseConstructor);
-			fxNewPromiseCapability(the, resolveFunction, rejectFunction);
-            fxPromiseThen(the, the->stack->value.reference, resolveYieldFunction, rejectYieldFunction, C_NULL, C_NULL);
-			/* THIS */
-			mxPushUndefined();
-			/* FUNCTION */
-			if (status == XS_THROW_STATUS)
-				mxPushSlot(rejectFunction);
-			else
+			txSlot* current = queue->value.list.first;
+			while (current) {
+				txSlot* resolveFunction = current->value.reference->next;
+				txSlot* rejectFunction = resolveFunction->next;
+				txSlot* status = rejectFunction->next;
+				txSlot* value = status->next;
+				if ((status->value.integer == XS_RETURN_STATUS) || (status->value.integer == XS_THROW_STATUS))
+					break;
+				mxPushUndefined();
 				mxPushSlot(resolveFunction);
-			mxCall();
-			/* ARGUMENTS */
-			mxPushSlot(value);
-			mxRunCount(1);
-			mxPop();
+				mxCall();
+				mxPushSlot(value);
+				fxNewGeneratorResult(the, 1);
+				
+				queue->value.list.first = current = current->next;
+				if (current == C_NULL)
+					queue->value.list.last = C_NULL;
+					
+				mxRunCount(1);
+				mxPop();
+			}
+			if (current) {
+				txSlot* resolveFunction = current->value.reference->next;
+				txSlot* rejectFunction = resolveFunction->next;
+				txSlot* _status = rejectFunction->next;
+				txSlot* value = _status->next;
+				mxTemporary(resolveFunction);
+				mxTemporary(rejectFunction);
+				mxPush(mxPromiseConstructor);
+				fxNewPromiseCapability(the, resolveFunction, rejectFunction);
+				fxPromiseThen(the, the->stack->value.reference, resolveYieldFunction, rejectYieldFunction, C_NULL, C_NULL);
+				/* THIS */
+				mxPushUndefined();
+				/* FUNCTION */
+				if (status == XS_THROW_STATUS)
+					mxPushSlot(rejectFunction);
+				else
+					mxPushSlot(resolveFunction);
+				mxCall();
+				/* ARGUMENTS */
+				mxPushSlot(value);
+				mxRunCount(1);
+				mxPop();
+			}
 		}
 		else {
 			the->status = status;
 			status = XS_NO_STATUS;
 			state->value.integer = XS_NO_CODE;
 			fxRunID(the, generator, XS_NO_ID);
-			if (state->value.integer == XS_NO_CODE)
-				state->value.integer = XS_CODE_END;
 			value = the->stack;
-			if (state->value.integer == XS_CODE_END) {
+			if (state->value.integer == XS_NO_CODE) {
+				state->value.integer = XS_CODE_END;
 				txSlot* current = queue->value.list.first;
 				if (current) {
 					if (value->kind == XS_UNINITIALIZED_KIND)
 						value->kind = XS_UNDEFINED_KIND;
 					mxPushUndefined();
-					if (status == XS_THROW_STATUS)
-						mxPushSlot(rejectYieldFunction);
-					else
-						mxPushSlot(resolveYieldFunction);
+					mxPushSlot(resolveYieldFunction);
 					mxCall();
 					mxPushSlot(value);
 					mxRunCount(1);
@@ -1776,18 +1801,27 @@ void fxAsyncGeneratorStep(txMachine* the, txSlot* generator, txFlag status)
 		mxPop();
 	}
 	mxCatch(the) {
-		mxTemporary(resolveFunction);
-		mxTemporary(rejectFunction);
-		mxPush(mxPromiseConstructor);
-		fxNewPromiseCapability(the, resolveFunction, rejectFunction);
         if (state->value.integer == XS_CODE_AWAIT) {
+			mxTemporary(resolveFunction);
+			mxTemporary(rejectFunction);
+			mxPush(mxPromiseConstructor);
+			fxNewPromiseCapability(the, resolveFunction, rejectFunction);
             fxPromiseThen(the, the->stack->value.reference, resolveAwaitFunction, rejectAwaitFunction, C_NULL, C_NULL);
+			fxRejectException(the, rejectFunction);
         }
         else {
 			state->value.integer = XS_CODE_END;
-            fxPromiseThen(the, the->stack->value.reference, resolveYieldFunction, rejectYieldFunction, C_NULL, C_NULL);
+			txSlot* current = queue->value.list.first;
+			if (current) {
+				mxPushUndefined();
+				mxPushSlot(rejectYieldFunction);
+				mxCall();
+				mxPush(mxException);
+				mxException = mxUndefined;
+				mxRunCount(1);
+				mxPop();
+			}
         }
-        fxRejectException(the, rejectFunction);
 	}
 }
 

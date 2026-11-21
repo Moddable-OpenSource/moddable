@@ -52,6 +52,14 @@
 	#error CO5300 QSPI data pins (DATA0-DATA3) must be defined
 #endif
 
+#ifndef MODDEF_CO5300_TEARSCANLINE
+	#define MODDEF_CO5300_TEARSCANLINE (465)	// the line at which the panel pulses TE (STESL, 44h). A frame that takes longer to send than a refresh must start far enough ahead of the panel's next pass that the panel never catches up with it
+#endif
+
+#ifndef MODDEF_CO5300_REFRESH
+	#define MODDEF_CO5300_REFRESH (60)		// the panel's refresh rate, in Hz: the tearing effect line pulses at this rate
+#endif
+
 #ifndef MODDEF_CO5300_HZ
 	#define MODDEF_CO5300_HZ (40000000)
 #endif
@@ -103,6 +111,15 @@ typedef struct {
 
 	SemaphoreHandle_t			colorsInFlight;
 	esp_lcd_panel_io_handle_t	io_handle;
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	SemaphoreHandle_t			startSend;
+	volatile uint8_t			waiting;
+	uint8_t						firstBuffer;
+	uint8_t						isContinue;
+	uint8_t						syncFrames;
+	uint8_t						refreshesPerFrame;	// from frameRate: a frame starts no sooner than this many refreshes after the last
+	volatile uint8_t			refreshes;			// since the last frame started
+#endif
 
 	QueueHandle_t				ops;
 
@@ -124,6 +141,9 @@ static void co5300End(void *refcon);
 static void co5300Continue(void *refcon);
 static void co5300Send(PocoPixel *pixels, int byteLength, void *refcon);
 static void co5300AdaptInvalid(void *refcon, CommodettoRectangle r);
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	static void co5300TearingEffectISR(void *refcon);
+#endif
 
 static const PixelsOutDispatchRecord gPixelsOutDispatch ICACHE_RODATA_ATTR = {
 	co5300Begin,
@@ -146,6 +166,13 @@ void xs_co5300_destructor(void *data)
 {
 	co5300Display sd = data;
 	if (!data) return;
+
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	if (sd->startSend) {
+		gpio_isr_handler_remove(MODDEF_CO5300_TEARINGEFFECT_PIN);
+		vSemaphoreDelete(sd->startSend);
+	}
+#endif
 
 	if (sd->io_handle)
 		esp_lcd_panel_io_del(sd->io_handle);
@@ -248,6 +275,18 @@ void xs_co5300(xsMachine *the)
 	sd->ops = xQueueCreate(CO5300_OPQUEUE, sizeof(int));
 
 	sd->colorsInFlight = xSemaphoreCreateCounting(2, 2);
+
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	sd->startSend = xSemaphoreCreateBinary();
+	sd->syncFrames = 1;
+	sd->refreshesPerFrame = 1;
+	esp_rom_gpio_pad_select_gpio(MODDEF_CO5300_TEARINGEFFECT_PIN);
+	gpio_set_direction(MODDEF_CO5300_TEARINGEFFECT_PIN, GPIO_MODE_INPUT);
+	gpio_set_pull_mode(MODDEF_CO5300_TEARINGEFFECT_PIN, GPIO_FLOATING);
+	gpio_install_isr_service(0);
+	gpio_set_intr_type(MODDEF_CO5300_TEARINGEFFECT_PIN, GPIO_INTR_POSEDGE);
+	gpio_isr_handler_add(MODDEF_CO5300_TEARINGEFFECT_PIN, co5300TearingEffectISR, sd);
+#endif
 
 	co5300Init(sd);
 }
@@ -399,6 +438,14 @@ void co5300Send(PocoPixel *pixels, int byteLength, void *refcon)
 
 	sd->nothingSent = 0;
 
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	if (sd->firstBuffer && sd->syncFrames) {		// start sending at the panel's vertical blank: the panel reads ahead of the write, then behind it, so a frame never shows torn
+		sd->firstBuffer = 0;
+		sd->waiting = 1;
+		xSemaphoreTake(sd->startSend, portMAX_DELAY);
+	}
+#endif
+
 #if kCommodettoBitmapFormat == kCommodettoBitmapRGB565LE
 	if (0 == (sd->rotation & 1)) {
 		uint16_t *p = (uint16_t *)pixels;
@@ -453,7 +500,7 @@ static const uint8_t gInit[] ICACHE_RODATA_ATTR = {
 	0xC4, 1, 0x80,			// Set interface (QSPI)
 	0x3A, 1, 0x55,			// Pixel format: 16-bit RGB565
 	0x36, 1, 0x00,			// Memory data access control
-	0x44, 2, 0x01, 0xD1,	// Set tear scanline
+	0x44, 2, (MODDEF_CO5300_TEARSCANLINE >> 8) & 0xFF, MODDEF_CO5300_TEARSCANLINE & 0xFF,	// Set tear scanline
 	0x35, 1, 0x00,			// Tearing effect line on
 	0x53, 1, 0x20,			// Write CTRL display value
 	0x63, 1, 0xFF,			// HBM brightness
@@ -606,6 +653,9 @@ void co5300Begin(void *refcon, CommodettoCoordinate x, CommodettoCoordinate y, C
 	sd->updateLinesRemaining = h;
 	sd->yMin = yMin;
 	sd->yMax = yMax;
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	sd->firstBuffer = !sd->firstFrame && !sd->isContinue;
+#endif
 
 	if (!(sd->rotation & 1))
 		co5300SetWindow(sd, x, y, w, h);
@@ -615,12 +665,19 @@ void co5300Begin(void *refcon, CommodettoCoordinate x, CommodettoCoordinate y, C
 
 void co5300Continue(void *refcon)
 {
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	co5300Display sd = refcon;
+	sd->isContinue = true;
+#endif
 }
 
 void co5300End(void *refcon)
 {
 	co5300Display sd = refcon;
 
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	sd->isContinue = false;
+#endif
 	if (sd->firstFrame) {
 		sd->firstFrame = false;
 
@@ -632,4 +689,66 @@ void co5300End(void *refcon)
 		xSemaphoreGive(sd->colorsInFlight);
 		sd->nothingSent = 0;
 	}
+}
+
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+void co5300TearingEffectISR(void *refcon)
+{
+	co5300Display sd = refcon;
+
+	if (sd->refreshes < 255)
+		sd->refreshes += 1;
+	if (sd->waiting && (sd->refreshes >= sd->refreshesPerFrame)) {
+		BaseType_t high_task_woken = pdFALSE;
+		sd->waiting = 0;
+		sd->refreshes = 0;
+		xSemaphoreGiveFromISR(sd->startSend, &high_task_woken);
+		portYIELD_FROM_ISR(high_task_woken);
+	}
+}
+#endif
+
+void xs_co5300_get_syncFrames(xsMachine *the)
+{
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	co5300Display sd = xsmcGetHostData(xsThis);
+	xsmcSetBoolean(xsResult, sd->syncFrames);
+#else
+	xsmcSetFalse(xsResult);
+#endif
+}
+
+void xs_co5300_set_syncFrames(xsMachine *the)
+{
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	co5300Display sd = xsmcGetHostData(xsThis);
+	sd->syncFrames = xsmcToBoolean(xsArg(0));
+#endif
+}
+
+void xs_co5300_get_frameRate(xsMachine *the)
+{
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	co5300Display sd = xsmcGetHostData(xsThis);
+	xsmcSetInteger(xsResult, MODDEF_CO5300_REFRESH / sd->refreshesPerFrame);
+#else
+	xsmcSetInteger(xsResult, MODDEF_CO5300_REFRESH);
+#endif
+}
+
+void xs_co5300_set_frameRate(xsMachine *the)
+{
+#ifdef MODDEF_CO5300_TEARINGEFFECT_PIN
+	co5300Display sd = xsmcGetHostData(xsThis);
+	int value = xsmcToInteger(xsArg(0));
+	int refreshes;
+	if (value <= 0)
+		xsRangeError("invalid frameRate");
+	refreshes = (MODDEF_CO5300_REFRESH + (value >> 1)) / value;		// the nearest rate the panel's refresh divides into
+	if (refreshes < 1)
+		refreshes = 1;
+	else if (refreshes > 255)
+		refreshes = 255;
+	sd->refreshesPerFrame = (uint8_t)refreshes;
+#endif
 }

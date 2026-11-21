@@ -6,12 +6,10 @@
 		"zephyr": {
 			"modules": {
 				"embedded:x-files-implementation": "./files-zephyr",
-				"embedded:storage/files": "./files",
-				"config/files": "../config"
+				"embedded:storage/files": "./files"
 			},
 			"preload": [
-				"embedded:x-files-implementation",
-				"config/files"
+				"embedded:x-files-implementation"
 			],
 			"zephyrConfig": {
 				"CONFIG_FLASH": "y",

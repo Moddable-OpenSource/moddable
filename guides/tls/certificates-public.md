@@ -1,7 +1,7 @@
 ---
 name: Include Public Certificates
 SPDX-FileCopyrightText: Copyright (c) 2026 Moddable Tech, Inc.
-updated: 2026-08-04
+updated: 2026-11-20
 ---
 
 By default, projects do not include any TLS certificates. That means that to connect securely you must first add the necessary certificates to your project.
@@ -31,7 +31,7 @@ Include several certificates by adding each to the manifest.
 ```json
 "data": {
     "*": [
-        "$(MODULES)/crypt/data/ca37.der",
+        "$(MODULES)/crypt/data/ca57.der",
         "$(MODULES)/crypt/data/ca109.der"
     ]
 }

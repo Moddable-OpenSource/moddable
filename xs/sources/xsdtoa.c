@@ -6525,7 +6525,7 @@ txString fxNumberToString(void* the, txNumber theValue, txString theBuffer, txSi
 			}
 			else {
 				exponent = 0;
-                pad = thePrecision - count - decpt + 1;
+                pad = thePrecision - decpt;
 			}
 			break;
 		default:

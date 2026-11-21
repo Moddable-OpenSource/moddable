@@ -43,6 +43,8 @@ export default class HumeAIEVIModel extends ChatWebSocketWorker {
 			let buffer = null;
 			let length = 0;
 			let offset = 0;
+			let status = 0;
+			let json = false;
 			if (body) {
 				length = body.byteLength;
 				headers.set("content-length", length);
@@ -63,6 +65,10 @@ export default class HumeAIEVIModel extends ChatWebSocketWorker {
 							this.write();
 					}
 				},
+				onHeaders(s, h) {
+					status = s;
+					json = h.get("content-type")?.includes("json") ?? false;
+				},
 				onReadable(count) {
 					if (buffer)
 						buffer = buffer.concat(this.read(count));
@@ -71,24 +77,24 @@ export default class HumeAIEVIModel extends ChatWebSocketWorker {
 				},
 				onDone(error) {
 					if (buffer)
-						buffer = JSON.parse(String.fromArrayBuffer(buffer));
-					callback(buffer);
+						buffer = json ? JSON.parse(String.fromArrayBuffer(buffer)) : null;
+					callback(buffer, error ? 0 : status);
 				}
 			})
 		};
 		let state = -1;
-		const callback = json => {
+		const callback = (json, status) => {
+			if ((state >= 0) && ((status < 200) || (status > 299))) {
+				this.postMessage({ id:"failed", string:json?.message ?? json?.fault?.faultstring ?? (status ? `HTTP ${status}` : "network error") });
+				return void client.close();
+			}
 			for (;;) {
 				state++;
 				switch (state) {
-				case 0: 
+				case 0:
 					request("GET", "/v0/evi/configs?name=Moddable", null);
 					return;
-				case 1: 
-					if (json?.fault) {
-						this.postMessage({ id:"failed", string:json.fault.faultstring });
-						return void client.close();
-					}
+				case 1:
 					if (json && json.configs_page && (json.configs_page.length > 0)) {
 						request("DELETE", `/v0/evi/configs/${json.configs_page[0].id}`, null);
 						return;

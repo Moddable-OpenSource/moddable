@@ -1112,6 +1112,7 @@ extern void fxBreakContinueNodeCode(void* it, void* param);
 extern void fxCallNodeCode(void* it, void* param); 
 extern void fxCatchNodeCode(void* it, void* param); 
 extern void fxChainNodeCode(void* it, void* param); 
+extern void fxChainNodeCodeDelete(void* it, void* param);
 extern txFlag fxChainNodeCodeThis(void* it, void* param, txFlag flag);
 extern void fxClassNodeCode(void* it, void* param);
 extern void fxCoalesceExpressionNodeCode(void* it, void* param);

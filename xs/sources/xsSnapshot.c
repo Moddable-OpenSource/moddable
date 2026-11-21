@@ -1452,7 +1452,7 @@ void fxReadMapSet(txMachine* the, txSlot* table, txBoolean paired)
 {
 	txSlot* list = table->next;
 	txSlot* key = list->value.list.first;
-	while (key) {
+	while (key != list->value.list.last) {
 		txU4 sum = fxSumEntry(the, key);
 		txU4 index = sum & (table->value.table.length - 1);
 		txSlot*  entry = fxNewSlot(the);

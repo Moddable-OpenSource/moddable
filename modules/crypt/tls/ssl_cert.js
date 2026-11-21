@@ -83,11 +83,46 @@ function isCA(cert) {		// basicConstraints cA (RFC 5280 section 4.2.1.9): SEQUEN
 	return 0 !== ber.getc();
 }
 
+function namesHost(cert, tls_server_name) {		// the leaf certificate names the host: a dNSName (one wildcard, in place of the leftmost label) or an IPv4 iPAddress
+	const names = X509.decodeSAN(cert);
+	let match = false;
+	for (let j = 0; j < names?.length; j++) {
+		let name = names[j];
+		if (2 === name.tag) {			// dNSName
+			name = name.value.toLowerCase();
+			if (42 === name.charCodeAt(0)) {		// wildcard ("*")
+				if (name.indexOf("*", 1) > 0)	// only one wild card
+					continue;
+				let position = tls_server_name.indexOf(".");
+				if (position < 0) continue;
+				match = name.slice(1) === tls_server_name.slice(position);
+			}
+			else
+				match = name === tls_server_name;
+		}
+		else if (7 === name.tag) {		// iPAddress
+			name = name.value;
+			if (4 !== name.byteLength) continue;		// only handling IPv4 for now
+			name = (new Uint8Array(name)).join(".");
+			match = name === tls_server_name;
+		}
+		if (match) break;
+	}
+	return match;
+}
+
+function mayIssue(cert, issuer, algorithm) {		// cert is the subject issuer names, encoded the same (RFC 5280 section 4.1.2.6), is a CA, and has a key of the signature's type (EC for ECDSA, else RSA)
+	if (Bin.comp(X509.decodeTBS(X509.decode(cert).tbs).subject, issuer) || !isCA(cert))
+		return false;
+	return ("1,2,840,10045,2,1" === X509.getSPK(cert).algo.toString()) === (10045 === algorithm[3]);
+}
+
 class CertificateManager {
 	#verify;
 	#registeredCerts = [];
 	#clientCertificates;
 	#clientKey;
+	#missing;
 
 	constructor(options) {
 		this.#verify = options.verify ?? true;
@@ -134,25 +169,37 @@ class CertificateManager {
 		}
 		return -1;
 	}
-	findCert(fname, target) {
-		let data = this.getIndex(fname, target);
-		if (data < 0)
-			return;	// undefined
-		data = getResource("ca" + data + ".der");
-		if (this.#verify) {
-			const validity = X509.decodeTBS(X509.decode(new Uint8Array(data)).tbs).validity;
-			const now = Date.now();
-			if (!((validity.from < now) && (now < validity.to))) {
-				trace("date validation failed on certificate resource\n");
-				return;
+	get missing() {		// after verify() fails: a bundled root the chain may end at that this build does not include, as "caN.der"
+		return this.#missing;
+	}
+	findCert(fname, target) {		// the bundled root with key identifier target: the first in the index that this build includes and that is within its validity period
+		if (!target)
+			return;
+		const index = new Resource(fname);
+		for (let i = 0, byteLength = index.byteLength; i < byteLength; i += 20) {
+			if (Bin.comp(index.slice(i, i + 20, false), target))
+				continue;
+			const name = "ca" + (i / 20) + ".der";
+			if (!Resource.exists(name)) {		// in the index, not in this build: the path may still reach a root that is (a cross-signed certificate)
+				this.#missing = name;
+				continue;
 			}
+			const data = getResource(name);
+			if (this.#verify) {
+				const validity = X509.decodeTBS(X509.decode(new Uint8Array(data)).tbs).validity;
+				const now = Date.now();
+				if (!((validity.from < now) && (now < validity.to))) {
+					trace("date validation failed on certificate resource\n");
+					continue;
+				}
+			}
+			return data;
 		}
-
-		return data;
 	}
 	verify(certs, options) {
 		if (!this.#verify)
 			return true;
+		this.#missing = undefined;
 
 		const length = certs.length;
 		const tls_server_name = options.tls_server_name?.toLowerCase();
@@ -160,54 +207,33 @@ class CertificateManager {
 			trace(`certificate and tls_server_name required\n`);
 			return false;
 		}
-
-		// the leaf certificate names the host: a dNSName (one wildcard, in place of the leftmost label) or an IPv4 iPAddress
-		const names = X509.decodeSAN(certs[0]);
-		let match = false;
-		for (let j = 0; j < names?.length; j++) {
-			let name = names[j];
-			if (2 === name.tag) {			// dNSName
-				name = name.value.toLowerCase();
-				if (42 === name.charCodeAt(0)) {		// wildcard ("*")
-					if (name.indexOf("*", 1) > 0)	// only one wild card
-						continue;
-					let position = tls_server_name.indexOf(".");
-					if (position < 0) continue;
-					match = name.slice(1) === tls_server_name.slice(position);
-				}
-				else
-					match = name === tls_server_name;
-			}
-			else if (7 === name.tag) {		// iPAddress
-				name = name.value;
-				if (4 !== name.byteLength) continue;		// only handling IPv4 for now
-				name = (new Uint8Array(name)).join(".");
-				match = name === tls_server_name;
-			}
-			if (match) break;
-		}
-		if (!match) {
+		if (!namesHost(certs[0], tls_server_name)) {
 			trace(`subjectAltName match failed for ${tls_server_name}\n`);
 			return false;
 		}
 
-		// every certificate is within its validity period and is signed either by a trusted certificate, which ends the chain,
-		// or by the certificate that follows it, which must be a CA (RFC 5280 sections 6.1 and 4.2.1.9). The trusted certificates
-		// are those registered (the certificate option) and the bundled roots, both found by the key identifier they sign with.
+		// The path starts at the leaf. Every certificate on it is within its validity period and is signed either by a trusted
+		// certificate, which ends the path, or by a received certificate that names it as issuer and is a CA (RFC 5280 sections
+		// 6.1 and 4.2.1.9). The trusted certificates are those registered (the certificate option) and the bundled roots, both
+		// found by the key identifier they sign with. The certificates after the leaf may be in any order and include extraneous
+		// ones (RFC 8446 section 4.4.2): the issuer is looked for starting with the certificate that follows, each certificate is
+		// on the path at most once, and those not on it are not otherwise examined.
 		const registeredCerts = this.#registeredCerts.concat(globalCerts);
+		const onPath = new Uint8Array(length);
 		const now = Date.now();
-		let x509, validity, issuer, aki;
-		for (let i = 0; i < length; i++) {
-			x509 = X509.decode(certs[i]);
-			validity = X509.decodeTBS(x509.tbs).validity;
-			if (!((validity.from < now) && (now < validity.to))) {
+		let current = 0, x509, tbs, issuer, aki, next, j;
+		onPath[0] = 1;
+		while (true) {
+			x509 = X509.decode(certs[current]);
+			tbs = X509.decodeTBS(x509.tbs);
+			if (!((tbs.validity.from < now) && (now < tbs.validity.to))) {
 				trace("date validation failed on received certificate\n");
 				return false;
 			}
 
-			aki = X509.decodeAKI(certs[i]);
+			aki = X509.decodeAKI(certs[current]);
 			if (aki) {
-				for (let j = 0; j < registeredCerts.length; j++) {
+				for (j = 0; j < registeredCerts.length; j++) {
 					if (0 === Bin.comp(X509.decodeSKI(registeredCerts[j]), aki)) {
 						issuer = registeredCerts[j];
 						break;
@@ -221,23 +247,21 @@ class CertificateManager {
 				return true;		// signed by a trusted certificate
 			issuer = undefined;
 
-			if ((i + 1) < length) {
-				if (!isCA(certs[i + 1])) {
-					trace("issuer is not a certificate authority\n");
-					return false;
-				}
-				if (!this._verify(new Key(this.keyOptions(certs[i + 1])), x509)) {
-					trace("certificate not signed by its issuer\n");
-					return false;
-				}
-				continue;
+			for (j = 1; j < length; j++) {
+				next = (current + j) % length;
+				if (!onPath[next] && mayIssue(certs[next], tbs.issuer, x509.algo) && this._verify(new Key(this.keyOptions(certs[next])), x509))
+					break;
 			}
+			if (j === length)
+				break;		// no received certificate issued it
+			onPath[next] = 1;
+			current = next;
+		}
 
-			// the last certificate: a registered certificate may have signed it, or be it, without a key identifier to find it by
-			for (let j = 0; j < registeredCerts.length; j++) {
-				if (this._verify(new Key(this.keyOptions(registeredCerts[j])), x509))
-					return true;
-			}
+		// the end of the received path: a registered certificate may have signed it, or be it, without a key identifier to find it by
+		for (j = 0; j < registeredCerts.length; j++) {
+			if (this._verify(new Key(this.keyOptions(registeredCerts[j])), x509))
+				return true;
 		}
 
 		trace("certificate chain does not end at a trusted certificate\n");
