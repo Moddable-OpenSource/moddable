@@ -168,6 +168,8 @@ C_DEFINES = \
 	-Dgecko2=1 \
 	-D$(GECKO2_PART) \
 	-DmxUseDefaultSharedChunks=1 \
+	-DkCommodettoBitmapFormat=$(COMMODETTOBITMAPFORMAT) \
+	-DkPocoRotation=$(POCOROTATION) \
 	$(GECKO2_CPU) \
 	-std=gnu11 \
 	-ffunction-sections \
@@ -256,6 +258,7 @@ SDK_OBJ = \
 	$(LIB_DIR)/em_system.c.o \
 	$(LIB_DIR)/em_usart.c.o \
 	$(LIB_DIR)/em_eusart.c.o \
+	$(LIB_DIR)/em_ldma.c.o \
 	$(LIB_DIR)/em_timer.c.o \
 	$(LIB_DIR)/em_iadc.c.o \
 	$(LIB_DIR)/em_msc.c.o \
