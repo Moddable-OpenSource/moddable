@@ -146,6 +146,7 @@ typedef struct ServerRecord {
 	uint8_t indicating;
 	uint8_t connectionCount;
 	uint16_t mtu;
+	uint16_t gapService;		// GATT database handle of the GAP service, 0 if none
 } ServerRecord;
 
 typedef struct ServerRecord *BLEServer;
@@ -519,6 +520,7 @@ static sl_status_t addGapService(uint16_t session, BLEServer server)
 	status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, sizeof(gapUUID), gapUUID, &service);
 	if (status)
 		return status;
+	server->gapService = service;
 	if (server->name) {
 		uuid.data[0] = 0x00;
 		uuid.data[1] = 0x2a;
@@ -1069,6 +1071,32 @@ static void xs_gattserver_mark(xsMachine *the, void *it, xsMarkRoot markRoot)
 	}
 }
 
+/* Remove this server's services from the GATT database, so a GATTServer
+   created later does not find them. commitDatabase only adds. */
+static void removeDatabase(BLEServer server)
+{
+	ServiceRecord *service;
+	uint16_t session;
+	sl_status_t status;
+
+	if (!server->ready)
+		return;
+	if (sl_bt_gattdb_new_session(&session))
+		return;
+	status = SL_STATUS_OK;
+	if (server->gapService)
+		status = sl_bt_gattdb_remove_service(session, server->gapService);
+	for (service = server->services; (SL_STATUS_OK == status) && service; service = service->next) {
+		if (service->handle)
+			status = sl_bt_gattdb_remove_service(session, service->handle);
+	}
+	if (SL_STATUS_OK == status)
+		sl_bt_gattdb_commit(session);
+	else
+		sl_bt_gattdb_abort(session);
+	server->ready = 0;
+}
+
 void xs_gattserver_destructor(void *data);
 
 static const xsHostHooks xsBLEServerHooks = {
@@ -1087,15 +1115,28 @@ void xs_gattserver_destructor(void *data)
 		return;
 	if (gServer == server)
 		gServer = C_NULL;
-	if (server->haveSet)
+
+	// a new GATTServer creates its own advertising set
+	if (server->haveSet) {
 		sl_bt_advertiser_stop(server->advSet);
+		sl_bt_advertiser_delete_set(server->advSet);
+		server->haveSet = 0;
+	}
+
+	// end the connections. The JavaScript connection objects own the records and free them.
+	for (connection = server->connections; connection; connection = connection->next) {
+		sl_bt_connection_close(connection->handle);
+		connection->server = C_NULL;
+	}
+	server->connections = C_NULL;
+	server->connectionCount = 0;
+
+	removeDatabase(server);
 	while (server->services) {
 		ServiceRecord *next = server->services->next;
 		freeService(server->services);
 		server->services = next;
 	}
-	for (connection = server->connections; connection; connection = connection->next)
-		connection->server = C_NULL;
 	while (server->indications) {
 		note = server->indications;
 		server->indications = note->next;
@@ -1110,6 +1151,14 @@ void xs_gattserver_destructor(void *data)
 	if (server->scanResponse)
 		c_free(server->scanResponse);
 	c_free(server);
+}
+
+static void deferredCommit(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
+{
+	BLEServer server = refcon;
+
+	if ((server == gServer) && !server->ready)		// not closed in the meantime
+		commitDatabase(server);
 }
 
 void xs_gattserver_build(xsMachine *the)
@@ -1182,8 +1231,11 @@ void xs_gattserver_build(xsMachine *the)
 	server->immediate = immediate;
 	gServer = server;
 
+	// The constructor adds services after build returns. When the stack has
+	// already booted (a GATTServer created later, or re-opened), commit on the
+	// next turn, as the boot event does for the first one.
 	if (gBooted)
-		commitDatabase(server);
+		modMessagePostToMachine(the, C_NULL, 0, deferredCommit, server);
 }
 
 void xs_gattserver_close(xsMachine *the)

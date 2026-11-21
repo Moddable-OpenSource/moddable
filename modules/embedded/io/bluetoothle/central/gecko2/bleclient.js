@@ -37,13 +37,21 @@ class Advertisement extends ArrayBuffer {
 		if (s) {
 			s = new Uint8Array(s);
 			for (let j = 0; j < s.byteLength; j += 4)
-				services.push((s[j] + (s[j + 1] << 8) + (s[j + 2] << 16) + (s[j + 3] << 24)).toString(16).padStart(8, "0"));
+				services.push(((s[j] + (s[j + 1] << 8) + (s[j + 2] << 16) + (s[j + 3] << 24)) >>> 0).toString(16).padStart(8, "0"));
 		}
 
 		s = this.get(7) ?? this.get(6);			// 128
 		if (s) {
 			s = new Uint8Array(s);
-			//@@
+			for (let j = 0; (j + 16) <= s.byteLength; j += 16) {
+				let uuid = "";
+				for (let k = 15; k >= 0; k--) {
+					uuid += s[j + k].toString(16).padStart(2, "0");
+					if ((12 === k) || (10 === k) || (8 === k) || (6 === k))
+						uuid += "-";
+				}
+				services.push(uuid);
+			}
 		}
 
 		return services.length ? services : undefined;
@@ -76,7 +84,7 @@ const features = Object.freeze({
 	getDescriptors(request, characteristic, uuids) { return native("xs_gattclient_getDescriptors").call(this, request, characteristic, uuids); },
 	read(request, what, options) { return native("xs_gattclient_read").call(this, request, what, options); },
 	readValue(what) { return native("xs_gattclient_readValue").call(this, what); },
-	write(request, what, options) { return native("xs_gattclient_write").call(this, request, what, options); },
+	write(request, what, value, options) { return native("xs_gattclient_write").call(this, request, what, value, options); },
 	restore(item) { return native("xs_gattclient_restore").call(this, item); },
 	getCCCD(item) { return native("xs_gattclient_getCCCD").call(this, item); }
 });
@@ -135,7 +143,7 @@ class GATTClient extends Native("xs_gattclient_destructor") {
 	constructor(options) {
 		super();
 
-		if (options.target)
+		if ("target" in options)
 			this.target = options.target;
 
 		features.constructor.call(this, options);
@@ -222,7 +230,8 @@ class GATTClient extends Native("xs_gattclient_destructor") {
 		read: (1 << 1),
 		reliableWrite: (1 << 7),
 		write: (1 << 3),
-		writeWithOutResponse: (1 << 2),
+		writeWithOutResponse: (1 << 2),		// obsolete
+		writeWithoutResponse: (1 << 2),
 	});
 
 	static {
