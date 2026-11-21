@@ -58,7 +58,7 @@
 		},
 		"gecko2": {
 			"modules": {
-				"setup/piu": "$(BUILD)/devices/gecko/setup/piu"
+				"setup/piu": "$(BUILD)/devices/gecko2/setup/piu"
 			},
 			"preload": "setup/piu"
 		},
