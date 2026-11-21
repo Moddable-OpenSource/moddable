@@ -138,6 +138,11 @@ static volatile uint8_t gXferSlot;
 static volatile uint8_t gDMABusy;
 static uint8_t gTxPending;					// DMA sent data and TXC has not been seen
 
+/* Each configuration has its own bit rate (an SD card starts at 400 kHz, a
+   display runs at 20 MHz). SDIV changes only while the EUSART is disabled. */
+static uint32_t gClockFreq;
+static int16_t gSDiv = -1;
+
 static int eusartFindFree(void)
 {
 	uint8_t pass, index;
@@ -290,6 +295,25 @@ void modSPIFlush(void)
 	}
 }
 
+// Round toward slower: emlib rounds toward faster, so 20 MHz from 78 MHz became 26 MHz.
+static void spiSetHz(uint32_t hz)
+{
+	uint32_t sdiv;
+
+	if ((0 == hz) || (hz > kMaxHz))
+		hz = kMaxHz;
+	sdiv = ((gClockFreq + hz - 1) / hz) - 1;
+	if (sdiv > 255)
+		sdiv = 255;
+	if ((int16_t)sdiv == gSDiv)
+		return;
+
+	EUSART_Enable(gEusart, eusartDisable);		// waits until disabled
+	gEusart->CFG2 = (gEusart->CFG2 & ~_EUSART_CFG2_SDIV_MASK) | (sdiv << _EUSART_CFG2_SDIV_SHIFT);
+	EUSART_Enable(gEusart, eusartEnable);
+	gSDiv = (int16_t)sdiv;
+}
+
 void modSPIActivateConfiguration(modSPIConfiguration config)
 {
 	modSPIFlush();
@@ -301,8 +325,10 @@ void modSPIActivateConfiguration(modSPIConfiguration config)
 		(gConfig->doChipSelect)(0, gConfig);
 
 	gConfig = config;
-	if (gConfig)
+	if (gConfig) {
+		spiSetHz(gConfig->hz);
 		(gConfig->doChipSelect)(1, gConfig);
+	}
 }
 
 void modSPIInit(modSPIConfiguration config)
@@ -357,9 +383,19 @@ void modSPIInit(modSPIConfiguration config)
 		GPIO->EUSARTROUTE[index].ROUTEEN |= GPIO_EUSART_ROUTEEN_TXPEN;
 	}
 	if (miso >= 0) {
-		GPIO_PinModeSet((GPIO_Port_TypeDef)geckoPort(miso), geckoIndex(miso), gpioModeInput, 0);
+		GPIO_PinModeSet((GPIO_Port_TypeDef)geckoPort(miso), geckoIndex(miso), gpioModeInputPull, 1);		// SD data out idles high
 		GPIO->EUSARTROUTE[index].RXROUTE = routePin(miso, _GPIO_EUSART_RXROUTE_PORT_SHIFT, _GPIO_EUSART_RXROUTE_PIN_SHIFT);
 		GPIO->EUSARTROUTE[index].ROUTEEN |= GPIO_EUSART_ROUTEEN_RXPEN;
+	}
+
+	/* emlib computes SDIV = (freq / bitRate) - 1, rounding toward faster. Pass
+	   the rate of the slower-rounded divider, so the EUSART needs no
+	   reprogramming before its first transfer. */
+	{
+		uint32_t sdiv = ((freq + hz - 1) / hz) - 1;
+		if (sdiv > 255)
+			sdiv = 255;
+		hz = freq / (sdiv + 1);
 	}
 
 	advanced.msbFirst = true;
@@ -369,6 +405,8 @@ void modSPIInit(modSPIConfiguration config)
 	init.advancedSettings = &advanced;
 	EUSART_SpiInit(gEusart, &init);
 	geckoClaimEusart((uint8_t)index);
+	gClockFreq = freq;
+	gSDiv = (int16_t)((gEusart->CFG2 & _EUSART_CFG2_SDIV_MASK) >> _EUSART_CFG2_SDIV_SHIFT);
 
 	/* LDMA_Init disables every channel. Nothing else in this port uses LDMA. */
 	ldmaInit.ldmaInitIrqPriority = kSPIDMAPriority;
@@ -402,6 +440,7 @@ void modSPIUninit(modSPIConfiguration config)
 		gSPITxBuffer = NULL;
 	}
 	gEusart = NULL;
+	gSDiv = -1;
 	gSPIInited = 0;
 }
 
