@@ -20,6 +20,7 @@
 
 #include "xs.h"
 #include "xsHost.h"
+#include "xsHosts.h"
 #include "mc.defines.h"
 #include "em_device.h"
 #include "geckoPins.h"
@@ -39,7 +40,6 @@ uint32_t gDeviceUnique;
 	uint8_t gSoftReset;
 #endif
 
-extern void mc_setup(xsMachine *the);
 
 /* The BLE image supplies the real functions. A digital-only image keeps these. */
 __attribute__((weak)) void sl_bt_step(void)
@@ -64,8 +64,8 @@ static void xs_setup(void)
 	geckoSetupClocks();
 	sl_memory_init();
 	setupDebugger();
-	gThe = ESP_cloneMachine(0, 0, 0, 0);
-	mc_setup(gThe);
+	gThe = modCloneMachine(NULL, NULL);
+	modRunMachineSetup(gThe);
 }
 
 static void xs_loop(void)
@@ -99,10 +99,10 @@ int main(void)
 		xsMachine *the;
 
 		gSoftReset = 0;
-		gThe = ESP_cloneMachine(0, 0, 0, 0);
+		gThe = modCloneMachine(NULL, NULL);
 		if (!gThe)
 			continue;
-		mc_setup(gThe);
+		modRunMachineSetup(gThe);
 		the = gThe;
 		while (!gSoftReset)
 			xs_loop();

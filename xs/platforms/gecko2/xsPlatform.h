@@ -118,6 +118,7 @@ typedef struct DebugFragmentRecord *DebugFragment;
 	txBoolean inPrintf; \
 	txBoolean debugNotifyOutstanding; \
 	uint8_t debugConnectionVerified; \
+	uint8_t DEBUG_LOOP; \
 	DebugFragment debugFragments; \
 	uint8_t *heap; \
 	uint8_t *heap_ptr; \

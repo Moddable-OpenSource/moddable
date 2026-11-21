@@ -149,13 +149,9 @@ void modSetDaylightSavingsOffset(int32_t daylightSavings);	// seconds
     VM
 */
 
+// creating and setting up a VM is shared code: modCloneMachine, modRunMachineSetup in xs/platforms/mc/xsHosts.h
 #ifdef __XS__
-    extern xsMachine *gThe;     // the one XS6 virtual machine running
-	extern xsMachine *ESP_cloneMachine(uint32_t allocation, uint32_t stack, uint32_t slotCount, const char *name);
-
-	uint8_t modRunPromiseJobs(xsMachine *the);		// returns true if promises still pending
-#else
-	extern void *ESP_cloneMachine(uint32_t allocation, uint32_t stack, uint32_t slotCount, const char *name);
+    extern xsMachine *gThe;     // the main XS virtual machine
 #endif
 
 extern uint8_t gSoftReset;
@@ -215,18 +211,6 @@ uint8_t modSPIErase(uint32_t offset, uint32_t size);
 */
 
 void setupDebugger(void);
-
-/*
-	instrumentation
-*/
-
-#if defined(mxInstrument) && defined(__XS__)
-	#include "modTimer.h"
-
-	void espInstrumentMachineBegin(xsMachine *the, modTimerCallback instrumentationCallback, int count, char **names, char **units);
-	void espInstrumentMachineEnd(xsMachine *the);
-	void espInstrumentMachineReset(xsMachine *the);
-#endif
 
 /*
 	c libraries
