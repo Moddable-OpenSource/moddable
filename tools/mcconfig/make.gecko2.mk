@@ -203,8 +203,9 @@ LD_FLAGS = \
 	--specs=nosys.specs
 
 XS_OBJ = \
-	$(LIB_DIR)/xsHost.c.o \
-	$(LIB_DIR)/xsPlatform.c.o \
+	$(TMP_DIR)/xsHost.c.o \
+	$(TMP_DIR)/xsHosts.c.o \
+	$(TMP_DIR)/xsPlatform.c.o \
 	$(LIB_DIR)/xsAll.c.o \
 	$(LIB_DIR)/xsAPI.c.o \
 	$(LIB_DIR)/xsArguments.c.o \
@@ -266,9 +267,9 @@ SDK_OBJ = \
 	$(LIB_DIR)/gpiointerrupt.c.o
 
 BASE_OBJ = \
-	$(LIB_DIR)/main.c.o \
+	$(TMP_DIR)/main.c.o \
 	$(LIB_DIR)/clock.c.o \
-	$(LIB_DIR)/debugger.c.o \
+	$(TMP_DIR)/debugger.c.o \
 	$(LIB_DIR)/geckoRoute.c.o \
 	$(LIB_DIR)/assert.c.o
 
@@ -460,13 +461,25 @@ $(LIB_DIR)/xs%.c.o: $(XS_DIR)/sources/xs%.c $(XS_HEADERS) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/xsHost.c.o: $(XS_DIR)/platforms/gecko2/xsHost.c $(XS_HEADERS) | $(LIB_DIR)
+$(TMP_DIR)/xsHost.c.o: $(XS_DIR)/platforms/gecko2/xsHost.c $(XS_HEADERS) $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
 	@echo "\# cc" $(<F)
-	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
+	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/xsPlatform.c.o: $(XS_DIR)/platforms/gecko2/xsPlatform.c $(XS_HEADERS) | $(LIB_DIR)
+$(TMP_DIR)/xsHosts.c.o: $(XS_DIR)/platforms/mc/xsHosts.c $(XS_HEADERS) $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
 	@echo "\# cc" $(<F)
-	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
+	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
+
+$(TMP_DIR)/xsPlatform.c.o: $(XS_DIR)/platforms/gecko2/xsPlatform.c $(XS_HEADERS) $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
+	@echo "\# cc" $(<F)
+	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
+
+$(TMP_DIR)/main.c.o: $(GECKO2_BASE)/main.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
+	@echo "\# cc" $(<F)
+	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
+
+$(TMP_DIR)/debugger.c.o: $(GECKO2_BASE)/debugger.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
+	@echo "\# cc" $(<F)
+	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/mc.xs.c: $(MODULES) $(MANIFEST)
 	@echo "\# xsl modules"
