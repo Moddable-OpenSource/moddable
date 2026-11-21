@@ -1625,7 +1625,7 @@ void fxEchoInstance(txMachine* the, txSlot* theInstance, txInspectorNameList* th
 			aProperty = aProperty->next;
 			anIndex = 0;
 			aSlot = aProperty->value.list.first;
-			while (aSlot) {
+			while (aSlot != aProperty->value.list.last) {
 				if (!(aSlot->flag & XS_DONT_ENUM_FLAG)) {
 					fxEchoProperty(the, aSlot, theList, "(", anIndex, ".0)");
 					fxEchoProperty(the, aSlot->next, theList, "(", anIndex, ".1)");
@@ -1668,7 +1668,7 @@ void fxEchoInstance(txMachine* the, txSlot* theInstance, txInspectorNameList* th
 			aProperty = aProperty->next;
 			anIndex = 0;
 			aSlot = aProperty->value.list.first;
-			while (aSlot) {
+			while (aSlot != aProperty->value.list.last) {
 				if (!(aSlot->flag & XS_DONT_ENUM_FLAG))
 					fxEchoProperty(the, aSlot, theList, "(", anIndex, ")");
 				anIndex++;

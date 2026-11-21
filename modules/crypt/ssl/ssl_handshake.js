@@ -502,7 +502,7 @@ const handshakeProtocol = {
 				ttlSize -= size + 3;
 			}
 			if (!session.certificateManager.verify(certs, session.options))
-				throw new TLSError("certificate: auth err");
+				throw new TLSError(session.certificateManager.missing ? `certificate: auth err (Resource not found: ${session.certificateManager.missing})` : "certificate: auth err");
 
 			session.peerCert = certs[0].slice(0).buffer;		// could we store only the key?
 			return session.certificateManager.register(session.peerCert);	// tail call optimization

@@ -66,6 +66,7 @@ class CertificateManager {
 	#registeredCerts = [];
 	#clientCertificates;
 	#clientKey;
+	#missing;
 
 	constructor(options) {
 		this.#verify = options.verify ?? true;
@@ -108,25 +109,37 @@ class CertificateManager {
 		}
 		return -1;
 	}
-	findCert(fname, target) {
-		let data = this.getIndex(fname, target);
-		if (data < 0)
-			return;	// undefined
-		data = getResource("ca" + data + ".der");
-		if (this.#verify) {
-			const validity = X509.decodeTBS(X509.decode(new Uint8Array(data)).tbs).validity;
-			const now = Date.now();
-			if (!((validity.from < now) && (now < validity.to))) {
-				trace("date validation failed on certificate resource\n");
-				return;
+	get missing() {		// after verify() fails: a bundled root the chain may end at that this build does not include, as "caN.der"
+		return this.#missing;
+	}
+	findCert(fname, target) {		// the bundled root with key identifier target: the first in the index that this build includes and that is within its validity period
+		if (!target)
+			return;
+		const index = new Resource(fname);
+		for (let i = 0, byteLength = index.byteLength; i < byteLength; i += 20) {
+			if (Bin.comp(index.slice(i, i + 20, false), target))
+				continue;
+			const name = "ca" + (i / 20) + ".der";
+			if (!Resource.exists(name)) {		// in the index, not in this build: the path may still reach a root that is (a cross-signed certificate)
+				this.#missing = name;
+				continue;
 			}
+			const data = getResource(name);
+			if (this.#verify) {
+				const validity = X509.decodeTBS(X509.decode(new Uint8Array(data)).tbs).validity;
+				const now = Date.now();
+				if (!((validity.from < now) && (now < validity.to))) {
+					trace("date validation failed on certificate resource\n");
+					continue;
+				}
+			}
+			return X509.decodeSPKI(data);
 		}
-
-		return X509.decodeSPKI(data);
 	}
 	verify(certs, options) {
 		if (!this.#verify)
 			return true;
+		this.#missing = undefined;
 
 		const length = certs.length;
 		const tls_server_name = options.tls_server_name?.toLowerCase();

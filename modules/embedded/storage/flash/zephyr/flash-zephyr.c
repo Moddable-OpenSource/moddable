@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025  Moddable Tech, Inc.
+ * Copyright (c) 2025-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  *
@@ -26,6 +26,11 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/flash.h>
 #include <zephyr/storage/flash_map.h>
+#if defined(CONFIG_IMG_MANAGER)
+	#include <zephyr/dfu/flash_img.h>
+#endif
+
+#include "flash-zephyr.h"
 
 struct xsPartitionInfo {
 	uint8_t		id;
@@ -38,8 +43,17 @@ struct xsPartitionInfo {
 		.label = DT_PROP(node_id, label), \
 	},
 
+#define MAPPED_PARTITION_INFO(node_id) \
+	{ \
+		.id = DT_MAPPED_PARTITION_ID(node_id), \
+		.label = DT_PROP_OR(node_id, label, ""), \
+	},
+
 static const struct xsPartitionInfo gPartitions[] = {
 	DT_FOREACH_STATUS_OKAY_VARGS(fixed_partitions, DT_FOREACH_CHILD, PARTITION_INFO)
+#if defined(DT_MAPPED_PARTITION_ID)
+	DT_FOREACH_STATUS_OKAY(zephyr_mapped_partition, MAPPED_PARTITION_INFO)
+#endif
 };
 
 struct xsFlashIteratorRecord {
@@ -132,6 +146,18 @@ void xs_flashstorage_open(xsMachine *the)
 	xsFlashRecord flash = {0};
 
 	int i;
+#if defined(CONFIG_IMG_MANAGER)
+	if (0 == c_strcmp(partitionName, "nextota")) {
+		uint8_t id = flash_img_get_upload_slot();
+		for (i = 0; i < ARRAY_SIZE(gPartitions); i++) {
+			if (id == gPartitions[i].id) {
+				flash.partition = &gPartitions[i];
+				break;
+			}
+		}
+	}
+	else
+#endif
 	for (i = 0; i < ARRAY_SIZE(gPartitions); i++) {
 		if (0 == c_strcmp(partitionName, gPartitions[i].label)) {
 			flash.partition = &gPartitions[i];
@@ -249,4 +275,11 @@ void xs_flashstorage_status(xsMachine *the)
 
 	xsmcSetInteger(tmp, flash_area_erased_val(fa));
 	xsmcSet(xsResult, xsID_eraseValue, tmp);
+}
+
+const struct flash_area *getZephyrFlashPartition(xsMachine *the, xsSlot *from, uint8_t *writable)
+{
+	xsFlash flash = xsmcGetHostChunkValidate(*from, xs_flashstorage_destructor);
+	*writable = !flash->readOnly;
+	return flash->fa;
 }

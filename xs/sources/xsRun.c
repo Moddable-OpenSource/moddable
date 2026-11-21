@@ -1346,7 +1346,9 @@ XS_CODE_JUMP:
 			mxNextCode(1);
 			mxBreak;
 		mxCase(XS_CODE_SET_RESULT)
-			*mxFrameResult = *(mxStack++);
+			slot = mxFrameResult;
+			if (!(slot->flag & XS_DONT_SET_FLAG))
+				*slot = *(mxStack++);
 			mxNextCode(1);
 			mxBreak;
 		mxCase(XS_CODE_TARGET)
@@ -2685,7 +2687,9 @@ XS_CODE_JUMP:
 				slot = mxStack + 1;
 				mxInitSlotKind(slot++, XS_UNINITIALIZED_KIND);
 				slot->value = mxStack->value;
-				mxInitSlotKind(slot++, mxStack->kind);
+				mxInitSlotKind(slot, mxStack->kind);
+				slot->flag |= XS_DONT_SET_FLAG;
+				slot++;
 				slot->value.reference = variable;
 				mxInitSlotKind(slot++, XS_REFERENCE_KIND);
 				offset = 1;

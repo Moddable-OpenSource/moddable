@@ -46,6 +46,10 @@ export default class CO5300 extends Native("xs_co5300_destructor") {
 	command(id, data) { return native("xs_co5300_command").call(this, id, data); }
 	set brightness(value) { native("xs_co5300_set_brightness").call(this, value); }
 	get brightness() { return native("xs_co5300_get_brightness").call(this); }
+	set syncFrames(value) { native("xs_co5300_set_syncFrames").call(this, value); }
+	get syncFrames() { return native("xs_co5300_get_syncFrames").call(this); }
+	set frameRate(value) { native("xs_co5300_set_frameRate").call(this, value); }		// a divisor of the panel's refresh: 60, 30, 20...
+	get frameRate() { return native("xs_co5300_get_frameRate").call(this); }
 
 	close() { return native("xs_co5300_close").call(this); }
 

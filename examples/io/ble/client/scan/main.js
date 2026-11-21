@@ -31,8 +31,8 @@ const scan = new GAPClient({
 				trace(`  manufacturer: ${manufacturer.toString(16).padStart(4, "0")}\n`);
 		}
 	},
-	onError() {
-		trace("scan failed\n");
+	onError(e) {
+		trace(`scan failed: ${e}\n`);
 	}
 });
 scan.advertisements = 0;

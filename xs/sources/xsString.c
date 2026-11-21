@@ -1714,15 +1714,35 @@ void fx_String_prototype_startsWith(txMachine* the)
 void fx_String_prototype_substr(txMachine* the)
 {
 	txString string = fxCoerceToString(the, mxThis);
-	txInteger size = fxCacheUnicodeLength(the, string);
-	txInteger start = fxArgToIndexInteger(the, 0, 0, size);
-	txInteger stop = size;
+	txInteger length = fxCacheUnicodeLength(the, string);
+	txInteger start = 0;
+	txInteger stop = length;
+	if ((mxArgc > 0) && (mxArgv(0)->kind != XS_UNDEFINED_KIND)) {
+		txNumber aNumber = fxToNumber(the, mxArgv(0));
+		if (c_isnan(aNumber) || (aNumber == 0) || (aNumber < -length))
+			start = 0;
+		else if (aNumber > length)
+			start = length;
+		else {
+			start = c_trunc(aNumber);
+			if (start < 0) {
+				start += length;
+				if (start < 0)
+					start = 0;
+			}
+		}
+	}
 	if ((mxArgc > 1) && (mxArgv(1)->kind != XS_UNDEFINED_KIND)) {
-		txInteger length = fxToInteger(the, mxArgv(1));
-		if (length > size - start)
-			stop = size;
-		else
-			stop = start + length;
+		txNumber aNumber = fxToNumber(the, mxArgv(1));
+		if (c_isnan(aNumber) || (aNumber <= 0))
+			stop = start;
+		else if (aNumber > length)
+			stop = length;
+		else {
+			stop = start + (txInteger)c_trunc(aNumber);
+			if (stop > length)
+				stop = length;
+		}
 	}	
 	if (start < stop) {
 		txInteger length;

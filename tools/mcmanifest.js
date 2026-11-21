@@ -2980,11 +2980,17 @@ export class Tool extends TOOL {
 						credentials = JSON.parse(this.readFileString(path)).credentials;
 				}
 
+				const disabledFlows = new Set(flows.filter(node => ("tab" === node.type) && node.disabled).map(node => node.id));
 				flows.forEach((node, i) => {
+					if (disabledFlows.has(node.z))		// skip disabled nodes, as nodered2mcu does: their manifests may not support this platform
+						return;
+
 					let manifest;
 					if(("comment" === node.type)&&(node.name?.startsWith("moddable_manifest"))&&(node.info?.startsWith("{"))){
 						manifest = JSON.parse(node.info);
 					}
+					else if (node.d)
+						return;
 					else if (node.moddable_manifest)
 						manifest = {...node.moddable_manifest};
 					else if (nodeTypes[node.type])
@@ -3001,6 +3007,10 @@ export class Tool extends TOOL {
 							if (node.key || credentials?.[node.id]?.keydata)
 								this.nodeRedExtracts.set(`${node.id}-key.der`, source)
 							break;
+						case "mqtt-broker":
+							if (node.broker?.startsWith("ws://") || node.broker?.startsWith("wss://"))		// MQTT over WebSocket
+								manifest.include = [manifest.include ?? [], "$(MODDABLE)/modules/embedded/network/ws/client"].flat();
+							break;
 					}
 
 					manifest.directory = this.currentDirectory; 
@@ -3011,6 +3021,15 @@ export class Tool extends TOOL {
 				});
 			}
 		});
+
+		// if manifest sets "network": true, include manifest_net.json (as does mcpack)
+		const net = this.resolveFilePath(this.resolveVariable("$(MODDABLE)/examples/manifest_net.json"));
+		if (!manifests.already[net] && manifests.some(manifest => true === manifest.network)) {
+			this.report("# mcconfig include: $(MODDABLE)/examples/manifest_net.json");
+			const save = this.currentDirectory;
+			this.includeManifestPath(net);
+			this.currentDirectory = save;
+		}
 	}
 	mergePlatform(all, platform) {
 		this.mergeProperties(all.config, platform.config);

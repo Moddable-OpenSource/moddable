@@ -1021,7 +1021,10 @@ void fxArrayLengthSetter(txMachine* the)
 		else
 			return;
 	}
-	fxSetArrayLength(the, array, length);
+	if (!fxSetArrayLength(the, array, length)) {
+		if (the->frame->next->flag & XS_STRICT_FLAG)
+			mxTypeError("set length: cannot delete items");
+	}
 }
 
 txBoolean fxArrayDefineOwnProperty(txMachine* the, txSlot* instance, txID id, txIndex index, txSlot* descriptor, txFlag mask) 
@@ -1590,7 +1593,7 @@ void fx_Array_prototype_at(txMachine* the)
 	if (c_isnan(index) || (index == 0))
 		index = 0;
 	if (index < 0)
-		index = length + index;
+		index += length;
 	if ((0 <= index) && (index < length)) {
 		mxPushSlot(mxThis);
 		mxPushNumber(index);

@@ -250,8 +250,6 @@
 	"data": {
 		"*": [
 			"$(MODDABLE)/examples/assets/images/image-info",
-			"$(MODULES)/crypt/data/ca34",
-			"$(MODULES)/crypt/data/ca35",
 			"$(MODULES)/crypt/data/ca109",
 			"$(MODULES)/crypt/data/ca170",
 			"$(MODULES)/crypt/data/ca179",

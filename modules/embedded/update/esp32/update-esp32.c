@@ -1,3 +1,23 @@
+/*
+ * Copyright (c) 2025-2026  Moddable Tech, Inc.
+ *
+ *   This file is part of the Moddable SDK Runtime.
+ *
+ *   The Moddable SDK Runtime is free software: you can redistribute it and/or modify
+ *   it under the terms of the GNU Lesser General Public License as published by
+ *   the Free Software Foundation, either version 3 of the License, or
+ *   (at your option) any later version.
+ *
+ *   The Moddable SDK Runtime is distributed in the hope that it will be useful,
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *   GNU Lesser General Public License for more details.
+ *
+ *   You should have received a copy of the GNU Lesser General Public License
+ *   along with the Moddable SDK Runtime.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "xsmc.h"
 #include "xsHost.h"
 #include "mc.xs.h"      // for xsID_ values
@@ -9,7 +29,7 @@
 
 struct xsUpdateRecord {
 	esp_ota_handle_t			ota;
-	const esp_partition_t		*partition;
+	const esp_partition_t	*partition;
 	uint8_t						append;
 };
 typedef struct xsUpdateRecord xsUpdateRecord;
@@ -64,12 +84,8 @@ void xs_update_open(xsMachine *the)
 		xsRangeError("unsupported");
 
 	uint32_t byteLength = OTA_SIZE_UNKNOWN;
-	if (xsmcGet(xsResult, xsArg(0), xsID_byteLength)) {
-		xsNumberValue tmp = xsmcToNumber(xsResult);
-		if (c_isnan(tmp) || (tmp < 0) || (tmp > 0xffffffff) || (tmp > update.partition->size))
-			xsRangeError("invalid byteLength");
-		byteLength = (uint32_t)tmp;
-	}
+	if (xsmcGet(xsResult, xsArg(0), xsID_byteLength))
+		byteLength = xsmcToUnsigned(xsResult);
 
 	if (update.append)
 		byteLength = OTA_WITH_SEQUENTIAL_WRITES;
@@ -100,11 +116,9 @@ void xs_update_write(xsMachine *the)
 		err = esp_ota_write(ota, data, size);
 	}
 	else {
-		xsNumberValue offset = xsmcToNumber(xsArg(1));
-		if ((offset < 0) || (offset > 0xffffffff))
-			xsRangeError("invalid offset");
+		uint32_t offset = xsmcToUnsigned(xsArg(1));
 		xsmcGetBufferReadable(xsArg(0), &data, &size);
-		err = esp_ota_write_with_offset(ota, data, size, (uint32_t)offset);
+		err = esp_ota_write_with_offset(ota, data, size, offset);
 	}
 	if (ESP_OK != err)
 		xsUnknownError("write failed");

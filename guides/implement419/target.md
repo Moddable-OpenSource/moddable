@@ -1,7 +1,7 @@
 ---
 name: Constructor Sets target
 SPDX-FileCopyrightText: Copyright (c) 2026 Moddable Tech, Inc.
-updated: 2026-08-07
+updated: 2026-11-16
 ---
 
 The [Base Class Pattern ](https://419.ecma-international.org/#base-class-pattern) defines the first argument of every constructor as an options object. If the options object has a `target` property, the constructor must assign that to the instance. Using `target` avoids [`this` aliasing warnings of static analyzers](https://typescript-eslint.io/rules/no-this-alias/).
@@ -19,7 +19,9 @@ class Base {
 
 ---
 
-`target` may be of any type, and the ECMA-419 implementation never accesses it after initialization in the constructor. The `target` property is useful for getting back to a context from a [callback](./callbacks.md).
+The `target` property is useful for getting back to a context from a [callback](./callbacks.md).
+
+`target` may be of any type, and the ECMA-419 implementation never uses its value or accesses it after initialization in the constructor.
 
 ```js
 new Digital({

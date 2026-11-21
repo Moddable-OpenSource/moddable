@@ -78,7 +78,7 @@ declare module "embedded:io/bluetoothle/peripheral" {
             write: 8;
             writeAuthenticated: 8200;
             writeEncrypted: 4104;
-            writeWithOutResponse: 4;
+            writeWithoutResponse: 4;
         };
         static readonly advertise: {
             limitedDiscoverable: 1;

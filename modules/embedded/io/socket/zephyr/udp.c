@@ -22,7 +22,6 @@
 	UDP socket - uing zephyr native API
 
 		try with CONFIG_NET_CONTEXT_SYNC_RECV set to n
-		multicast group net_ipv4_igmp_join & net_ipv4_igmp_leave
 */
 
 #include "xsmc.h"			// xs bindings for microcontroller
@@ -33,6 +32,7 @@
 #include "builtinCommon.h"
 
 #include <zephyr/net/udp.h>
+#include <zephyr/net/igmp.h>
 
 struct UDPPacketRecord {
 	struct UDPPacketRecord	*next;
@@ -78,6 +78,13 @@ void xs_udp_constructor(xsMachine *the)
 			xsRangeError("invalid port");
 	}
 
+	int ttl = -1;
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_timeToLive)) {
+		ttl = xsmcToInteger(xsVar(0));
+		if ((ttl <= 0) || (ttl > 255))
+			xsRangeError("invalid timeToLive");
+	}
+
 	builtinInitializeTarget(the);
 	if (kIOFormatBuffer != builtinInitializeFormat(the, kIOFormatBuffer))
 		xsRangeError("invalid format");
@@ -95,6 +102,11 @@ void xs_udp_constructor(xsMachine *the)
 	if (result < 0) {
 		net_context_put(context);
 		xsUnknownError("bind failed %d", result);
+	}
+
+	if (ttl > 0) {
+		net_context_set_option(context, NET_OPT_TTL, &ttl, sizeof(ttl));
+		net_context_set_option(context, NET_OPT_MCAST_TTL, &ttl, sizeof(ttl));
 	}
 
 	UDP udp = c_calloc(1, sizeof(UDPRecord));
@@ -206,6 +218,66 @@ void xs_udp_write(xsMachine *the)
 		xsUnknownError("UDP send failed");
 
 	modInstrumentationAdjust(NetworkBytesWritten, byteLength);
+}
+
+struct UDPMembershipRecord {
+	struct net_in_addr	address;
+	uint8_t				leave;
+	int					changed;		// interfaces joined or left
+	int					error;
+};
+typedef struct UDPMembershipRecord UDPMembershipRecord;
+
+static void udpMembership(struct net_if *iface, void *user_data)
+{
+	UDPMembershipRecord *membership = user_data;
+	if (!net_if_flag_is_set(iface, NET_IF_IPV4))
+		return;
+
+	int result;
+	if (membership->leave) {
+		result = net_ipv4_igmp_leave(iface, &membership->address);
+		if (-ENOENT == result)		// not a member
+			result = 0;
+	}
+	else
+		result = net_ipv4_igmp_join(iface, &membership->address, NULL);
+	if (result < 0)
+		membership->error = result;
+	else
+		membership->changed += 1;
+}
+
+static void udpChangeMembership(xsMachine *the, uint8_t leave)
+{
+	UDP udp = xsmcGetHostDataValidate(xsThis, (void *)&xsUDPHooks);
+	UDPMembershipRecord membership = {.leave = leave};
+
+	if (net_addr_pton(AF_INET, xsmcToString(xsArg(0)), &membership.address) < 0)
+		xsRangeError("invalid address");
+	if (!net_ipv4_is_addr_mcast(&membership.address))
+		xsRangeError("not multicast");
+
+	if (!leave) {
+		int loop = 0;
+		net_context_set_option(udp->context, NET_OPT_IPV4_MCAST_LOOP, &loop, sizeof(loop));
+	}
+
+	net_if_foreach(udpMembership, &membership);
+	if (-ENOSYS == membership.error)
+		xsUnknownError("multicast unavailable (CONFIG_NET_IPV4_IGMP)");
+	if (!membership.changed)
+		xsUnknownError("multicast %s failed %d", leave ? "leave" : "join", membership.error);
+}
+
+void xs_udp_add(xsMachine *the)
+{
+	udpChangeMembership(the, 0);
+}
+
+void xs_udp_remove(xsMachine *the)
+{
+	udpChangeMembership(the, 1);
 }
 
 static void udpReceive(struct net_context *context, struct net_pkt *pkt, union net_ip_header *ip_hdr, union net_proto_header *proto_hdr, int status, void *user_data)

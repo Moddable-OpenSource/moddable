@@ -12,7 +12,6 @@
 	],
 	"data": { 
 		"*": [
-			"$(MODULES)/crypt/data/ca35",
 			"$(MODULES)/crypt/data/ca109",
 			"$(MODULES)/crypt/data/ca222",
 			"$(MODULES)/crypt/data/ca233",

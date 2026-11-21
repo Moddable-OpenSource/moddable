@@ -1,6 +1,6 @@
 # TLS (SecureSocket)
-Copyright 2017-2022 Moddable Tech, Inc.<BR>
-Revised: November 11, 2022
+Copyright 2017-2026 Moddable Tech, Inc.<BR>
+Revised: November 20, 2026
 
 ## Table of Contents
 
@@ -127,7 +127,7 @@ The certificate store is located in the [`modules/crypt/data` directory](../../m
 ```json
 "data": {
     "*": [
-        "$(MODULES)/crypt/data/ca9",
+        "$(MODULES)/crypt/data/ca109",
     ]
 }
 ```

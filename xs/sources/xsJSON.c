@@ -922,8 +922,10 @@ void fxStringifyJSONName(txMachine* the, txJSONStringifier* theStringifier, txIn
 		fxStringifyJSONChars(the, theStringifier, ",", 1);
 		fxStringifyJSONIndent(the, theStringifier);
 	}
-	else
+	else if (theStringifier->offset > 0) {
 		*theFlag |= 1;
+		fxStringifyJSONIndent(the, theStringifier);
+	}
 	if (*theFlag & 2) {
 		if (aSlot->kind == XS_INTEGER_KIND) {
 			fxStringifyJSONChars(the, theStringifier, "\"", 1);
@@ -1062,7 +1064,6 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 				aLength = fxToInteger(the, the->stack);
 				if (aLength > 0) {
 					theStringifier->level++;
-					fxStringifyJSONIndent(the, theStringifier);
 					aFlag = 4;
 					mxPop();
 					for (anIndex = 0; anIndex < aLength; anIndex++) {
@@ -1072,7 +1073,8 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 						fxStringifyJSONProperty(the, theStringifier, &aFlag);
 					}
 					theStringifier->level--;
-					fxStringifyJSONIndent(the, theStringifier);
+					if (aFlag & 1)
+						fxStringifyJSONIndent(the, theStringifier);
 				}
 				fxStringifyJSONChars(the, theStringifier, "]", 1);
 			}
@@ -1091,7 +1093,6 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 					}
 					if (at->next) {
 						theStringifier->level++;
-						fxStringifyJSONIndent(the, theStringifier);
 						aFlag = 2;
 						mxPushUndefined();
 						property = the->stack;
@@ -1110,7 +1111,8 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 						mxPop();
 						mxPop();
 						theStringifier->level--;
-						fxStringifyJSONIndent(the, theStringifier);
+						if (aFlag & 1)
+							fxStringifyJSONIndent(the, theStringifier);
 					}
 					mxPop();
 				}
@@ -1130,8 +1132,10 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 				fxStringifyJSONChars(the, theStringifier, ",", 1);
 				fxStringifyJSONIndent(the, theStringifier);
 			}
-			else
+			else {
 				*theFlag |= 1;
+				fxStringifyJSONIndent(the, theStringifier);
+			}
 			fxStringifyJSONChars(the, theStringifier, "null", 4);
 		}
 	}

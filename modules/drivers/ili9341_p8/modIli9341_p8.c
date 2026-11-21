@@ -54,6 +54,9 @@
 #ifndef MODDEF_ILI9341P8_FLIPY
 	#define MODDEF_ILI9341P8_FLIPY (false)
 #endif
+#ifndef MODDEF_ILI9341P8_ILI9488
+	#define MODDEF_ILI9341P8_ILI9488 (0)
+#endif
 #ifndef MODDEF_ILI9341P8_BACKLIGHT_ON
 	#define MODDEF_ILI9341P8_BACKLIGHT_ON (0)
 #endif
@@ -475,7 +478,43 @@ void ili9341Send(PocoPixel *pixels, int byteLength, void *refcon)
 // delay of 0 is end of commands
 #define kDelayMS (255)
 
-#if 0
+#if MODDEF_ILI9341P8_ILI9488
+	static const uint8_t gInit[] ICACHE_RODATA_ATTR = {
+		0x01, 0,							// Software Reset - the vendor sequence starts from a hardware
+		kDelayMS, 120,						// reset, which does not 
+
+		// ---- Power setting ----
+		0xc0, 2, 0x0f, 0x0f,				// VREG1OUT, VREG2OUT
+		0xc1, 1, 0x47,						// VGH = 5 * VCI, VGL = -3 * VCI
+		0xc5, 3, 0x00, 0x4d, 0x80,			// VCOM control
+
+		// ---- Frame rate setting ----
+		0xb1, 1, 0xa0,						// frame rate, normal mode
+		0xb4, 1, 0x02,						// display inversion control: 2 dot inversion
+
+		// ---- display and color format setting ----
+		0x36, 1, (0x48 ^ (MODDEF_ILI9341P8_FLIPY ? 0x80 : 0)) ^ (MODDEF_ILI9341P8_FLIPX ? 0x40 : 0),	// MX, BGR
+		0x3a, 1, 0x55,						// Pixel Format - DPI 18-bit (unused), DBI 16-bit (vendor uses 18-bit, which Poco does not generate)
+		0x21, 0,							// pixel invert (IPS)
+#ifdef MODDEF_ILI9341P8_TEARINGEFFECT_PIN
+		0x35, 1, 0x00,						// tearing effect pin on (v-blanking only)
+#endif
+		0xe9, 1, 0x00,						// set image function - 24 bit data bus off
+		0xf7, 4, 0xa9, 0x51, 0x2c, 0x82,	// adjust control 3
+
+		// ---- Gamma setting ----
+		0xe0, 15, 0x00, 0x07, 0x0b, 0x03, 0x0f, 0x05, 0x30, 0x56, 0x47, 0x04, 0x0b, 0x0a, 0x2d, 0x37, 0x0f,
+		0xe1, 15, 0x00, 0x0e, 0x13, 0x04, 0x11, 0x07, 0x39, 0x45, 0x50, 0x07, 0x10, 0x0d, 0x32, 0x36, 0x0f,
+
+		0x11, 0,
+		kDelayMS, 120,
+		0x29, 0,
+		kDelayMS, 20,
+		0x29, 0,
+		kDelayMS, 20,
+		kDelayMS, 0
+	};
+#elif 0
 	// HX8357
 	static const uint8_t gInit[] ICACHE_RODATA_ATTR = {
 			0x01, 0,

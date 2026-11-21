@@ -44,7 +44,8 @@
 #include "esp_nimble_hci.h"
 #include "ble.h"
 #include "ble_hs_hci_priv.h"
-#include "esp_timer.h"
+#include "nimble/nimble_port.h"
+#include "modTimer.h"
 #include "sdkconfig.h"
 #include "esp_event.h"
 #if CONFIG_ESP_HOSTED_ENABLE_BT_NIMBLE
@@ -199,7 +200,6 @@ typedef struct BLEGATTServerServiceRecord *BLEGATTServerService;
 struct BLEServerRecord {
 	xsMachine	*the;
 	xsSlot		obj;
-	SemaphoreHandle_t 	mutex;
 
 	BLEGATTServerService	services;
 
@@ -220,50 +220,88 @@ struct BLEServerRecord {
 	uint8_t		advertising:1;
 	uint8_t		secure:1;
 	uint8_t		immediate:1;
+	uint8_t		closed:1;
 	uint8_t		addressType;
 	uint8_t		connectionCount;
+	uint8_t		generation;
 	uint16_t	mtu;
 
-	esp_timer_handle_t	advertisingRetryTimer;
+	modTimer	advertisingRetryTimer;
+	modTimer	readyRetryTimer;
+
+	struct ble_npl_event	releaseEvent;
 };
 typedef struct BLEServerRecord BLEServerRecord;
 typedef struct BLEServerRecord *BLEServer;
 
+static uint8_t gGeneration = 0;		// to distinguish instances
 static BLEServer gServer = C_NULL;
 
 static int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_gatt_access_ctxt *ctxt, void *arg);
 static int handleGAPEvent(struct ble_gap_event *event, void *arg);
+
+static void freeService(BLEGATTServerService service)
+{
+	for (int i = 0; i < service->characteristicsLength; i++) {
+		BLEGATTServerCharacteristic gsc = &service->characteristics[i];
+		if (gsc->byteLength > sizeof(gsc->bytes))
+			c_free(gsc->bytesPtr);
+		for (int j = 0; j < gsc->descriptorsLength; j++) {
+			BLEGATTServerDescriptor gsd = &gsc->descriptors[j];
+			if (gsd->byteLength > sizeof(gsd->bytes))
+				c_free(gsd->bytesPtr);
+		}
+		c_free(gsc->descriptors);
+	}
+	c_free((void *)service->svc.characteristics);
+	c_free(service);
+}
 
 void xs_gattserver_destructor(void *data)
 {
 	BLEServer server = data;
 	if (!server) return;
 
+	if (gServer == server)
+		gServer = C_NULL;
+
 	while (server->services) {
-		BLEGATTServerService service = server->services;
-		BLEGATTServerService next = service->next;
-
-		if (service->svc.characteristics) {
-			//@@ descriptors
-			//@@ dataPtr of characteristics and descriptors
-			c_free((void *)service->svc.characteristics);
-		}
-
-		//@@
-		c_free(service);
+		BLEGATTServerService next = server->services->next;
+		freeService(server->services);
 		server->services = next;
 	}
 
-	//@@ notifications
-	//@@ connections
-
-	if (server->advertisingRetryTimer) {
-		esp_timer_stop(server->advertisingRetryTimer);
-		esp_timer_delete(server->advertisingRetryTimer);
+	while (server->notifications) {
+		BLEGATTServerNotification next = server->notifications->next;
+		if (server->notifications->om)
+			os_mbuf_free_chain(server->notifications->om);
+		c_free(server->notifications);
+		server->notifications = next;
 	}
 
-//@@
+	while (server->connections) {
+		BLEGATTServerConnection next = server->connections->next;
+		c_free(server->connections);
+		server->connections = next;
+	}
+
+	if (server->advertisingRetryTimer)
+		modTimerRemove(server->advertisingRetryTimer);
+	if (server->readyRetryTimer)
+		modTimerRemove(server->readyRetryTimer);
+
 	c_free(server);
+}
+
+static void disposeServer(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
+{
+	xs_gattserver_destructor(refcon);
+}
+
+static void releaseServer(struct ble_npl_event *event)
+{
+	BLEServer server = ble_npl_event_get_arg(event);
+	modMessagePostToMachine(server->the, C_NULL, 0, disposeServer, server);
 }
 
 static void xs_gattserver_mark(xsMachine* the, void* it, xsMarkRoot markRoot)
@@ -392,7 +430,6 @@ void xs_gattserver_build(xsMachine *the)
 	server->obj = xsThis;
 	server->the = the;
 	xsRemember(server->obj);
-	server->mutex = xSemaphoreCreateMutex();
 	server->onReady = onReady;
 	server->onConnect = onConnect;
 	server->onDisconnect = onDisconnect;
@@ -401,6 +438,7 @@ void xs_gattserver_build(xsMachine *the)
 	server->connectionPrototype = xsmcToReference(xsArg(1));
 	server->characteristicPrototype = xsmcToReference(xsArg(2));
 	server->mtu = (uint16_t)mtu;
+	server->generation = ++gGeneration;
 	server->secure = secure;
 	server->immediate = immediate;
 
@@ -428,10 +466,10 @@ void xs_gattserver_build(xsMachine *the)
 	if (0 == gNimBLEInititalized)
 		hostedBLEController(the);
 #endif
+	ble_hs_cfg.gatts_register_arg = server;
 	if (0 == gNimBLEInititalized++) {
 		ble_hs_cfg.sync_cb = xs_ble_ready;
 		ble_hs_cfg.gatts_register_cb = nimble_on_register;
-		ble_hs_cfg.gatts_register_arg = server;
 		ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
 		ble_hs_cfg.reset_cb = nimble_on_reset;
 
@@ -439,20 +477,57 @@ void xs_gattserver_build(xsMachine *the)
 		ble_store_config_init();
 		nimble_port_freertos_init(xs_ble_nimble_task);
 	}
-	else {
+	else if (ble_hs_synced())		// otherwise, sync_cb calls xs_ble_ready
 		xs_ble_ready();
-	}
 }
 
 void xs_gattserver_close(xsMachine *the)
 {
 	BLEServer server = xsmcGetHostData(xsThis);
-	if (server && xsmcGetHostDataValidate(xsThis, (void *)&xsBLEServerHooks)) {
-		xsForget(server->obj);
-		xs_gattserver_destructor(server);
-		xsmcSetHostData(xsThis, NULL);
-		xsmcSetHostDestructor(xsThis, NULL);
+	if (!server || !xsmcGetHostDataValidate(xsThis, (void *)&xsBLEServerHooks))
+		return;
+
+	xsmcVars(1);
+
+	gServer = C_NULL;
+	server->closed = 1;
+
+	if (server->advertising) {
+		server->advertising = 0;
+		ble_gap_adv_stop();		// no new connections
 	}
+	if (server->advertisingRetryTimer) {
+		modTimerRemove(server->advertisingRetryTimer);
+		server->advertisingRetryTimer = C_NULL;
+	}
+	if (server->readyRetryTimer) {
+		modTimerRemove(server->readyRetryTimer);
+		server->readyRetryTimer = C_NULL;
+	}
+
+	for (BLEGATTServerConnection connection = server->connections; connection; connection = connection->next) {
+		ble_gap_terminate(connection->conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+		xsVar(0) = xsReference(connection->obj);
+		xsmcSetHostData(xsVar(0), C_NULL);
+		xsmcSetHostDestructor(xsVar(0), C_NULL);
+	}
+	for (BLEGATTServerService service = server->services; service; service = service->next) {
+		for (int i = 0; i < service->characteristicsLength; i++) {
+			BLEGATTServerCharacteristic gsc = &service->characteristics[i];
+			if ((0 == gsc->byteLength) && gsc->callbacks.obj) {
+				xsVar(0) = xsReference(gsc->callbacks.obj);
+				xsmcSetHostData(xsVar(0), C_NULL);
+				xsmcSetHostDestructor(xsVar(0), C_NULL);
+			}
+		}
+	}
+
+	xsForget(server->obj);
+	xsmcSetHostData(xsThis, NULL);
+	xsmcSetHostDestructor(xsThis, NULL);
+
+	ble_npl_event_init(&server->releaseEvent, releaseServer, server);
+	ble_npl_eventq_put(nimble_port_get_dflt_eventq(), &server->releaseEvent);
 }
 
 void xs_gattserver_configure(xsMachine *the)
@@ -646,8 +721,7 @@ void xs_gattserver_addService(xsMachine *the)
 		}
 	}
 	xsCatch {
-		//@@ fully dispose service
-		c_free(service);
+		freeService(service);
 		xsThrow(xsException);
 	}
 
@@ -667,9 +741,9 @@ void xs_gattserver_deleteService(xsMachine *the)
 	//@@
 }
 
-static void retryAdvertising(void *arg);
+static void retryAdvertising(modTimer timer, void *refcon, int refconSize);
 
-static void ensureAdvertising(BLEServer server)
+static void ensureAdvertising(BLEServer server)		// machine's thread
 {
 	if (!server->advertising || ble_gap_adv_active())
 		return;
@@ -680,22 +754,24 @@ static void ensureAdvertising(BLEServer server)
 	struct ble_gap_adv_params advp = {0};
 	advp.conn_mode = BLE_GAP_CONN_MODE_UND;
 	advp.disc_mode = BLE_GAP_DISC_MODE_GEN;
-	if (0 == ble_gap_adv_start(server->addressType, NULL, BLE_HS_FOREVER, &advp, handleGAPEvent, server))
+	if (0 == ble_gap_adv_start(server->addressType, NULL, BLE_HS_FOREVER, &advp, handleGAPEvent, (void *)(uintptr_t)server->generation))
 		return;
 
 	// work around NimBLE failure with deferred retry
-	if (!gServer->advertisingRetryTimer) {
-		const esp_timer_create_args_t args = {.callback = retryAdvertising, .name = "advertisingRetryTimer"};
-		esp_timer_create(&args, &gServer->advertisingRetryTimer);
-	}
-	esp_timer_stop(gServer->advertisingRetryTimer);
-	esp_timer_start_once(gServer->advertisingRetryTimer, 250000); // 250ms
+	if (!server->advertisingRetryTimer)
+		server->advertisingRetryTimer = modTimerAdd(250, 0, retryAdvertising, &server, sizeof(server));
 }
 
-void retryAdvertising(void *arg)
+void retryAdvertising(modTimer timer, void *refcon, int refconSize)
 {
-	if (gServer)
-		ensureAdvertising(gServer);
+	BLEServer server = *(BLEServer *)refcon;
+	server->advertisingRetryTimer = C_NULL;		// one shot
+	ensureAdvertising(server);
+}
+
+static void deliverAdvertising(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
+{
+	ensureAdvertising(refcon);
 }
 
 
@@ -734,6 +810,9 @@ void xs_gattserver_stopAdvertising(xsMachine *the)
 
 static BLEGATTServerCharacteristic findCharacteristic(BLEServer server, uint16_t attr_handle)
 {
+	if (server->closed)
+		return C_NULL;
+
 	for (BLEGATTServerService service = server->services; service; service = service->next) {
 		for (int i = 0; i < service->characteristicsLength; i++) {
 			BLEGATTServerCharacteristic characteristic = &service->characteristics[i];
@@ -747,6 +826,9 @@ static BLEGATTServerCharacteristic findCharacteristic(BLEServer server, uint16_t
 
 static BLEGATTServerConnection findConnection(BLEServer server, uint16_t conn_handle)
 {
+	if (server->closed)
+		return C_NULL;
+
 	for (BLEGATTServerConnection connection = server->connections; connection; connection = connection->next) {
 		if (connection->conn_handle == conn_handle)
 			return connection;
@@ -756,6 +838,7 @@ static BLEGATTServerConnection findConnection(BLEServer server, uint16_t conn_ha
 }
 
 typedef struct {
+	BLEServer	server;
 	xsSlot	*callback;
 	xsSlot	*receiver;
 	xsSlot	*connection;
@@ -768,7 +851,12 @@ static void readCharacteristic(void *the, void *refcon, uint8_t *message, uint16
 {
 	BLEAccessCharacteristic ac = refcon;
 
-	xsBeginHost(the);	
+	if (ac->server->closed) {
+		ac->done = 1;
+		return;
+	}
+
+	xsBeginHost(the);
 		xsResult = xsCallFunction1(xsReference(ac->callback), ac->receiver ? xsReference(ac->receiver) : xsGlobal, xsReference(ac->connection));
 
 		void *data;
@@ -785,6 +873,11 @@ static void writeCharacteristic(void *the, void *refcon, uint8_t *message, uint1
 {
 	BLEAccessCharacteristic ac = refcon;
 
+	if (ac->server->closed) {
+		ac->done = 1;
+		return;
+	}
+
 	xsBeginHost(the);
 		int length = OS_MBUF_PKTLEN(ac->om);
 		void *buffer = xsmcSetArrayBuffer(xsResult, C_NULL, length);
@@ -800,7 +893,10 @@ static void writeCharacteristic(void *the, void *refcon, uint8_t *message, uint1
 
 int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
-	BLEGATTServerConnection connection = findConnection(gServer, conn_handle);		//@@ gServer
+	BLEServer server = gServer;
+	if (C_NULL == server)
+		return BLE_ATT_ERR_UNLIKELY;
+	BLEGATTServerConnection connection = findConnection(server, conn_handle);
 	if (C_NULL == connection)
 		return BLE_ATT_ERR_UNLIKELY;
 
@@ -812,6 +908,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 				return os_mbuf_append(ctxt->om, (gsc->byteLength <= sizeof(gsc->bytes)) ? gsc->bytes : gsc->bytesPtr, gsc->byteLength) ? BLE_ATT_ERR_INSUFFICIENT_RES : 0;
 
 			BLEAccessCharacteristicRecord ac = {
+				.server = server,
 				.callback = gsc->callbacks.onRead,
 				.receiver = gsc->callbacks.obj,
 				.connection = connection->obj,
@@ -819,7 +916,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 				.failed = 1,
 				.done = 0
 			};
-			modMessagePostToMachine(gServer->the, C_NULL, 0, readCharacteristic, &ac);		//@@ the
+			modMessagePostToMachine(server->the, C_NULL, 0, readCharacteristic, &ac);
 
 			while (!ac.done)
 				modDelayMilliseconds(1);		//@@ mutex?
@@ -831,6 +928,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 			BLEGATTServerCharacteristic gsc = arg;
 
 			BLEAccessCharacteristicRecord ac = {
+				.server = server,
 				.callback = gsc->callbacks.onWrite,
 				.receiver = gsc->callbacks.obj,
 				.connection = connection->obj,
@@ -838,7 +936,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 				.failed = 1,
 				.done = 0
 			};
-			modMessagePostToMachine(gServer->the, C_NULL, 0, writeCharacteristic, &ac);		//@@ the
+			modMessagePostToMachine(server->the, C_NULL, 0, writeCharacteristic, &ac);
 
 			while (!ac.done)
 				modDelayMilliseconds(1);		//@@ mutex?
@@ -857,6 +955,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 				return os_mbuf_append(ctxt->om, (gsd->byteLength <= sizeof(gsd->bytes)) ? gsd->bytes : gsd->bytesPtr, gsd->byteLength) ? BLE_ATT_ERR_INSUFFICIENT_RES : 0;
 
 			BLEAccessCharacteristicRecord ac = {
+				.server = server,
 				.callback = gsd->callbacks.onRead,
 				.receiver = C_NULL,
 				.connection = connection->obj,
@@ -864,7 +963,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 				.failed = 1,
 				.done = 0
 			};
-			modMessagePostToMachine(gServer->the, C_NULL, 0, readCharacteristic, &ac);		//@@ the
+			modMessagePostToMachine(server->the, C_NULL, 0, readCharacteristic, &ac);
 
 			while (!ac.done)
 				modDelayMilliseconds(1);		//@@ mutex?
@@ -880,6 +979,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 				gsd++;
 
 			BLEAccessCharacteristicRecord ac = {
+				.server = server,
 				.callback = gsd->callbacks.onWrite,
 				.receiver = C_NULL,
 				.connection = connection->obj,
@@ -887,7 +987,7 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 				.failed = 1,
 				.done = 0
 			};
-			modMessagePostToMachine(gServer->the, C_NULL, 0, writeCharacteristic, &ac);		//@@ the
+			modMessagePostToMachine(server->the, C_NULL, 0, writeCharacteristic, &ac);
 
 			while (!ac.done)
 				modDelayMilliseconds(1);		//@@ mutex?
@@ -899,13 +999,29 @@ int accessCharacteristic(uint16_t conn_handle, uint16_t attr_handle, struct ble_
 	return 0;
 }
 
+static void deliverReady(void *the, void *refcon, uint8_t *message, uint16_t messageLength);
+
+static void retryReady(modTimer timer, void *refcon, int refconSize)
+{
+	BLEServer server = *(BLEServer *)refcon;
+	server->readyRetryTimer = C_NULL;		// one shot
+	deliverReady(server->the, server, C_NULL, 0);
+}
+
 static void deliverReady(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
 {
 	BLEServer server = refcon;
+	if (server->closed)
+		return;
+
+	if (BLE_HS_EBUSY == ble_gatts_reset()) {		// connected or scanning (e.g. connections of a closed GATTServer that are ending)
+		if (!server->readyRetryTimer)
+			server->readyRetryTimer = modTimerAdd(100, 0, retryReady, &server, sizeof(server));
+		return;
+	}
 
 	server->ready = 1;
 
-	ble_gatts_reset();
 	ble_svc_gap_init();
 
 	int err = 0;
@@ -935,6 +1051,11 @@ static void deliverConnect(void *the, void *refcon, uint8_t *message, uint16_t m
 {
 	BLEServer server = refcon;
 	uint16_t conn_handle = *(uint16_t *)message;
+
+	if (server->closed) {
+		ble_gap_terminate(conn_handle, BLE_ERR_REM_USER_CONN_TERM);		// connected as GATTServer closed
+		return;
+	}
 
 	xsBeginHost(the);
 		xsResult = xsNewHostInstance(xsReference(server->connectionPrototype));
@@ -997,6 +1118,7 @@ static void deliverDisconnect(void *theIn, void *refcon, uint8_t *message, uint1
 
 	the->scratch = xsReference(connection->obj);
 	xsmcSetHostData(the->scratch, C_NULL);
+	xsmcSetHostDestructor(the->scratch, C_NULL);
 	c_free(connection);
 	server->connectionCount -= 1;
 
@@ -1115,6 +1237,8 @@ static void deliverNotificationComplete(void *the, void *refcon, uint8_t *messag
 {
 	BLEGATTServerNotification gsn = refcon;
 	BLEServer server = gsn->server;
+	if (server->closed)
+		return;		// disposeServer frees gsn
 
 	if (gsn->callback) {
 		xsBeginHost(the);
@@ -1131,14 +1255,22 @@ static void deliverNotificationComplete(void *the, void *refcon, uint8_t *messag
 
 int handleGAPEvent(struct ble_gap_event *event, void *arg)
 {
-	BLEServer server = arg;
+	BLEServer server = gServer;
+
+	if ((C_NULL == server) || (server->generation != (uint8_t)(uintptr_t)arg)) {		// connection of closed GATTServer
+		if ((BLE_GAP_EVENT_CONNECT == event->type) && (0 == event->connect.status))
+			ble_gap_terminate(event->connect.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+		else if (BLE_GAP_EVENT_TERM_FAILURE == event->type)
+			ble_gap_terminate(event->term_failure.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+		return 0;
+	}
 
 	switch (event->type) {
 		case BLE_GAP_EVENT_CONNECT:
 			if (0 == event->connect.status)
 				modMessagePostToMachine(server->the, (void *)&event->connect.conn_handle, sizeof(event->connect.conn_handle), deliverConnect, server);
 			else
-				ensureAdvertising(server);
+				modMessagePostToMachine(server->the, C_NULL, 0, deliverAdvertising, server);
 			break;
 
 		case BLE_GAP_EVENT_DISCONNECT:
@@ -1205,8 +1337,7 @@ int handleGAPEvent(struct ble_gap_event *event, void *arg)
 
 void xs_gattserverconnection_destructor(void *data)
 {
-	if (!data) return;
-	c_free(data);
+	// nothing to do: host data is owned by server
 }
 
 uint16_t xs_ble_server_get_conn_handle(xsMachine *the, xsSlot *slot)
@@ -1218,6 +1349,8 @@ uint16_t xs_ble_server_get_conn_handle(xsMachine *the, xsSlot *slot)
 void doNotification(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
 {
 	BLEGATTServerNotification gsn = refcon;
+	if (gsn->server->closed)
+		return;
 	BLEGATTServerCharacteristic gsc = gsn->gsc;
 	if (gsc->indicate)
 		gsn->error = ble_gatts_indicate_custom(gsn->conn_handle, gsc->valueHandle, gsn->om);
@@ -1276,6 +1409,7 @@ void xs_gattserverconnection_close(xsMachine *the)
 	ble_gap_terminate(connection->conn_handle, BLE_ERR_REM_USER_CONN_TERM);
 
 	xsmcSetHostData(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 
 	if (connection == server->connections)
 		server->connections = connection->next;
@@ -1393,8 +1527,11 @@ void nimble_on_register(struct ble_gatt_register_ctxt *ctxt, void *arg)
 
 void xs_ble_ready(void)
 {
-	ble_hs_id_infer_auto(0, &gServer->addressType);
-	if (gServer->mtu)
-		ble_att_set_preferred_mtu(gServer->mtu);
-	modMessagePostToMachine(gServer->the, C_NULL, 0, deliverReady, gServer);
+	BLEServer server = gServer;
+	if (C_NULL == server)
+		return;		// closed before NimBLE synced
+	ble_hs_id_infer_auto(0, &server->addressType);
+	if (server->mtu)
+		ble_att_set_preferred_mtu(server->mtu);
+	modMessagePostToMachine(server->the, C_NULL, 0, deliverReady, server);
 }

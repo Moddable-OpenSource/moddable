@@ -263,8 +263,10 @@ void xs_gapclient_build(xsMachine *the)
 		ble_store_config_init();		
 		nimble_port_freertos_init(xs_ble_nimble_task);
 	}
-	else
+	else {
+		gScanner = scan;		// xs_ble_ready starts the scan of gScanner
 		xs_ble_ready();
+	}
 }
 
 void xs_gapclient_close(xsMachine *the)
@@ -525,6 +527,7 @@ typedef struct {
 
 	BLEGATTCharacteristicValue		values;
 	uint8_t							onReadableInFlight;
+	SemaphoreHandle_t				mutex;
 } GATTClientRecord, *GATTClient;
 
 typedef struct {
@@ -544,10 +547,15 @@ void xs_gattclient_destructor(void *data)
 	if (!gc)
 		return;
 
-	while (gc->values) {
-		BLEGATTCharacteristicValue next = gc->values->next;
-		c_free(gc->values);
-		gc->values = next;
+	if (gc->mutex) {
+		xSemaphoreTake(gc->mutex, portMAX_DELAY);
+			while (gc->values) {
+				BLEGATTCharacteristicValue next = gc->values->next;
+				c_free(gc->values);
+				gc->values = next;
+			}
+		xSemaphoreGive(gc->mutex);
+		vSemaphoreDelete(gc->mutex);
 	}
 
 	c_free(gc);
@@ -602,13 +610,17 @@ void xs_gattclient_constructor(xsMachine *the)
 		attached = 1;
 	}
 	else {
+		unsigned int values[7];		// not %hhx: newlib nano format (CONFIG_LIBC_NEWLIB_NANO_FORMAT) does not support the hh length modifier
 		xsmcGet(xsVar(0), xsArg(0), xsID_address);
 	    if (sscanf(xsmcToString(xsVar(0)),
-	               "%2hhx:%2hhx:%2hhx:%2hhx:%2hhx:%2hhx/%2hhx",
-	               &address.val[5], &address.val[4], &address.val[3],
-	               &address.val[2], &address.val[1], &address.val[0],
-	               &address.type) != 7)
+	               "%2x:%2x:%2x:%2x:%2x:%2x/%2x",
+	               &values[5], &values[4], &values[3],
+	               &values[2], &values[1], &values[0],
+	               &values[6]) != 7)
 			xsUnknownError("invalid address");
+		for (int i = 0; i < 6; i++)
+			address.val[i] = (uint8_t)values[i];
+		address.type = (uint8_t)values[6];
 	}
 
 	xsSlot *onReadable = builtinGetCallback(the, xsID_onReadable);
@@ -650,6 +662,11 @@ void xs_gattclient_constructor(xsMachine *the)
 	GATTClient gc = c_calloc(1, sizeof(GATTClientRecord));
 	if (C_NULL == gc)
 		xsUnknownError("no memory");
+	gc->mutex = xSemaphoreCreateMutex();
+	if (C_NULL == gc->mutex) {
+		c_free(gc);
+		xsUnknownError("no memory");
+	}
 
 	gc->the = the;
 	gc->obj = xsThis;
@@ -844,10 +861,12 @@ static void deliverOnReadable(void *the, void *refcon, uint8_t *message, uint16_
 	GATTClient gc = refcon;
 	int count = 0;
 	
-	for (BLEGATTCharacteristicValue value = gc->values; C_NULL != value; value = value->next)
-		count += 1;
+	xSemaphoreTake(gc->mutex, portMAX_DELAY);
+		for (BLEGATTCharacteristicValue value = gc->values; C_NULL != value; value = value->next)
+			count += 1;
 
-	gc->onReadableInFlight = 0; 
+		gc->onReadableInFlight = 0;
+	xSemaphoreGive(gc->mutex);
 
 	xsBeginHost(the);
 		xsmcSetInteger(xsResult, count);
@@ -1014,22 +1033,26 @@ int onGATTConnectionEvent(struct ble_gap_event *event, void *arg)
 			
 			value->val_handle = event->notify_rx.attr_handle;
 			
-			BLEGATTCharacteristicValue walker = gc->values;
-			if (C_NULL == walker)
-				gc->values = value;
-			else {
-				for (; C_NULL != walker; walker = walker->next) {
-					if (C_NULL == walker->next) {
-						walker->next = value;
-						break;
+			xSemaphoreTake(gc->mutex, portMAX_DELAY);
+				BLEGATTCharacteristicValue walker = gc->values;
+				if (C_NULL == walker)
+					gc->values = value;
+				else {
+					for (; C_NULL != walker; walker = walker->next) {
+						if (C_NULL == walker->next) {
+							walker->next = value;
+							break;
+						}
 					}
 				}
-			}
 
-			if (!gc->onReadableInFlight && gc->onReadable) {
-				gc->onReadableInFlight = 1;
+				uint8_t post = !gc->onReadableInFlight && gc->onReadable;
+				if (post)
+					gc->onReadableInFlight = 1;
+			xSemaphoreGive(gc->mutex);
+
+			if (post)
 				modMessagePostToMachine(gc->the, C_NULL, 0, deliverOnReadable, gc);
-			}
 			} break;
 	}
 
@@ -1055,9 +1078,13 @@ void xs_gattclient_connect(xsMachine *the)
 		.max_ce_len = 0,
 	};
 
-	ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &gc->address,
+	int rc = ble_gap_connect(BLE_OWN_ADDR_PUBLIC, &gc->address,
 		 BLE_HS_FOREVER, &conn_params,
 		 onGATTConnectionEvent, gc);
+	if (rc) {
+		gattClientExecuted(gc, rc);
+		return;
+	}
 
 	gc->connecting = 1;
 }
@@ -1272,12 +1299,16 @@ void xs_gattclient_read(xsMachine *the)
 }
 
 
-//@@ mutex on queue
 void xs_gattclient_readValue(xsMachine *the)
 {
 	GATTClient gc = (GATTClient)xsmcGetHostDataValidate(xsThis, (void *)&xsGATTClientHooks);
-	BLEGATTCharacteristicValue value = gc->values;
-	gc->values = value->next;
+	xSemaphoreTake(gc->mutex, portMAX_DELAY);
+		BLEGATTCharacteristicValue value = gc->values;
+		if (value)
+			gc->values = value->next;
+	xSemaphoreGive(gc->mutex);
+	if (!value)
+		return;
 
 	xsmcSetArrayBuffer(xsResult, value->payload, value->byteLength);
 	xsSlot tmp;
@@ -1306,7 +1337,7 @@ void xs_gattclient_write(xsMachine *the)
 		GATTClientCharacteristic gcc = (GATTClientCharacteristic)xsmcGetHostChunk(xsArg(1)); 
 		handle = gcc->chr.val_handle;
 		xsSlot tmp;
-		if ((gcc->chr.properties & BLE_GATT_CHR_PROP_WRITE_NO_RSP) && xsmcGet(tmp, xsArg(3), xsID_response))
+		if ((gcc->chr.properties & BLE_GATT_CHR_PROP_WRITE_NO_RSP) && xsmcTest(xsArg(3)) && xsmcGet(tmp, xsArg(3), xsID_response))
 			withResponse = xsmcTest(tmp);		// options.response false for no-response request (default is true)
 	}
 	else if (destructor == xs_gattclientdescriptor_destructor)
