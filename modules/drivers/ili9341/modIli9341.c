@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2021  Moddable Tech, Inc.
+ * Copyright (c) 2016-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  * 
@@ -551,6 +551,9 @@ void ili9341Init(spiDisplay sd)
 	modDelayMilliseconds(10);
 	SCREEN_RST_DEACTIVE;
 	modDelayMilliseconds(1);
+#elif MODDEF_ILI9341_SOFTWARE_RESET
+	ili9341Command(sd, 0x01, NULL, 0);
+	modDelayMilliseconds(120);
 #endif
 
 	cmds = gInit;
