@@ -25,6 +25,7 @@
 #include "em_cmu.h"
 #include "em_eusart.h"
 #include "em_gpio.h"
+#include "em_ldma.h"
 #include "geckoPins.h"
 
 #define SPI_CHUNKSIZE	(480)
@@ -44,6 +45,19 @@
 #endif
 
 #define kMaxHz	20000000
+
+/* Transfers this short are written by the CPU. Setting up DMA costs more. */
+#define kSPIPolledMax	(32)
+
+/* Last channel, so other users are free to take the low channels. */
+#define kSPIDMAChannel	(DMA_CHAN_COUNT - 1)
+#define kSPIDMAMask		(1UL << kSPIDMAChannel)
+
+/* One descriptor moves at most 2048 units (XFERCNT is 11 bits, count - 1). */
+#define kSPIDMAMaxBytes	(2048)
+
+/* Below the radio (4) and link layer (5). The handler loads the next chunk. */
+#define kSPIDMAPriority	(7)
 
 typedef uint16_t (*modSPIBufferLoader)(uint8_t *data, uint16_t bytes, uint16_t *bitsOut);
 
@@ -80,11 +94,49 @@ static const CMU_Clock_TypeDef gEusartClock[EUSART_COUNT] = {
 #endif
 };
 
+static const LDMA_PeripheralSignal_t gEusartTxSignal[EUSART_COUNT] = {
+	ldmaPeripheralSignal_EUSART0_TXFL,
+#if EUSART_COUNT > 1
+	ldmaPeripheralSignal_EUSART1_TXFL,
+#endif
+#if EUSART_COUNT > 2
+	ldmaPeripheralSignal_EUSART2_TXFL,
+#endif
+#if EUSART_COUNT > 3
+	ldmaPeripheralSignal_EUSART3_TXFL,
+#endif
+};
+
 static modSPIConfiguration gConfig;
 static EUSART_TypeDef *gEusart;
 static uint8_t gEusartIndex;
 static uint8_t gSPIInited;
-static uint32_t *gSPITxBuffer;
+static uint32_t *gSPITxBuffer;		// two slots of MODDEF_SPI_BUFFERSIZE
+static uint32_t *gSPILoad;			// slot the loader writes into
+
+/*
+	Bulk transmit state, shared with LDMA_IRQHandler.
+
+	The caller's buffer is converted a chunk at a time into one of two slots.
+	While DMA sends one slot, the other is loaded. The handler starts the
+	loaded slot and then refills the one that just finished. Data that needs
+	no conversion is not copied: a slot then points into the caller's buffer,
+	which the caller leaves alone until the next flush.
+
+	gDMABusy clears when the last slot has been handed to the EUSART, which
+	is before the last byte is on the wire. modSPIFlush waits for gDMABusy
+	and then for TXC, so CS and D/C may change once it returns.
+*/
+static LDMA_TransferCfg_t gTransferCfg;
+static LDMA_Descriptor_t gDescriptor;
+static modSPIBufferLoader gSPILoader;
+static uint8_t *gSPIData;
+static volatile int32_t gSPIDataCount;
+static volatile uint16_t gSlotBytes[2];		// 0 when the slot is empty
+static const uint8_t *gSlotSource[2];		// slot buffer, or the caller's buffer for as-is data
+static volatile uint8_t gXferSlot;
+static volatile uint8_t gDMABusy;
+static uint8_t gTxPending;					// DMA sent data and TXC has not been seen
 
 static int eusartFindFree(void)
 {
@@ -115,26 +167,133 @@ static uint32_t routePin(int pin, uint32_t portShift, uint32_t pinShift)
 	return ((uint32_t)geckoPort(pin) << portShift) | ((uint32_t)geckoIndex(pin) << pinShift);
 }
 
+static void spiFlushRx(EUSART_TypeDef *eusart)
+{
+	while (eusart->STATUS & EUSART_STATUS_RXFL)
+		(void)eusart->RXDATA;
+}
+
+/* Keep the TX FIFO full instead of a TX/RX round trip per byte. RX is left
+   to overflow and flushed at the end. (RXBLOCKEN looks like the better
+   choice, but after RXBLOCKDIS the receiver stops delivering frames.)
+   TXC is set when the FIFO and shift register are empty, so the caller may
+   change D/C or CS on return. A single byte keeps the round trip, since TXC
+   may still read as set right after the write. */
 static void spiWrite(const uint8_t *data, uint32_t count)
 {
-	while (count--)
-		EUSART_Spi_TxRx(gEusart, *data++);
+	EUSART_TypeDef *eusart = gEusart;
+
+	if (count < 2) {
+		if (count) {
+			spiFlushRx(eusart);
+			EUSART_Spi_TxRx(eusart, *data);
+		}
+		return;
+	}
+
+	while (count--) {
+		while (!(eusart->STATUS & EUSART_STATUS_TXFL))
+			;
+		eusart->TXDATA = *data++;
+	}
+	while (!(eusart->STATUS & EUSART_STATUS_TXC))
+		;
+	spiFlushRx(eusart);
 }
 
 static void spiRead(uint8_t *data, uint32_t count)
 {
+	spiFlushRx(gEusart);
 	while (count--) {
 		uint8_t out = *data;
 		*data++ = (uint8_t)EUSART_Spi_TxRx(gEusart, out);
 	}
 }
 
+static void loadSlot(uint8_t slot)
+{
+	uint16_t loaded, bitsOut;
+
+	if (gSPIDataCount <= 0)
+		return;
+
+	if (modSpiLoadBufferAsIs == gSPILoader) {
+		/* No conversion: DMA from the caller's buffer, which stays valid
+		   until the next flush. */
+		uint16_t bytes = (gSPIDataCount <= kSPIDMAMaxBytes) ? (uint16_t)gSPIDataCount : kSPIDMAMaxBytes;
+		gSlotSource[slot] = gSPIData;
+		gSPIData += bytes;
+		gSPIDataCount -= bytes;
+		gSlotBytes[slot] = bytes;
+		return;
+	}
+
+	gSPILoad = (uint32_t *)((uint8_t *)gSPITxBuffer + (slot * MODDEF_SPI_BUFFERSIZE));
+	gSlotSource[slot] = (const uint8_t *)gSPILoad;
+	loaded = (gSPILoader)(gSPIData, (gSPIDataCount <= SPI_CHUNKSIZE) ? (uint16_t)gSPIDataCount : SPI_CHUNKSIZE, &bitsOut);
+	if (!loaded) {
+		gSPIDataCount = 0;
+		return;
+	}
+	gSPIData += loaded;
+	gSPIDataCount -= loaded;
+	gSlotBytes[slot] = (uint16_t)((bitsOut + 7) >> 3);
+}
+
+static void startSlot(uint8_t slot)
+{
+	gXferSlot = slot;
+	gDescriptor = (LDMA_Descriptor_t)LDMA_DESCRIPTOR_SINGLE_M2P_BYTE(gSlotSource[slot], &gEusart->TXDATA, gSlotBytes[slot]);
+	LDMA_StartTransfer(kSPIDMAChannel, &gTransferCfg, &gDescriptor);
+}
+
+void LDMA_IRQHandler(void)
+{
+	uint32_t pending = LDMA->IF & LDMA->IEN;
+
+	if (pending & kSPIDMAMask) {
+		uint8_t done = gXferSlot, next = !done;
+
+		LDMA->IF_CLR = kSPIDMAMask;
+		gSlotBytes[done] = 0;
+		if (gSlotBytes[next]) {
+			startSlot(next);
+			loadSlot(done);
+		}
+		else
+			gDMABusy = 0;
+	}
+
+	if (pending & LDMA_IF_ERROR) {
+		/* Bus error. Stop rather than leave modSPIFlush waiting forever. */
+		LDMA->IF_CLR = LDMA_IF_ERROR;
+		LDMA_StopTransfer(kSPIDMAChannel);
+		gSlotBytes[0] = gSlotBytes[1] = 0;
+		gSPIDataCount = 0;
+		gDMABusy = 0;
+	}
+}
+
 void modSPIFlush(void)
 {
+	if (!gEusart)
+		return;
+
+	while (gDMABusy)
+		;
+
+	if (gTxPending) {
+		while (!(gEusart->STATUS & EUSART_STATUS_TXC))
+			;
+		spiFlushRx(gEusart);
+		gTxPending = 0;
+	}
 }
 
 void modSPIActivateConfiguration(modSPIConfiguration config)
 {
+	modSPIFlush();
+
 	if (config == gConfig)
 		return;
 
@@ -152,6 +311,7 @@ void modSPIInit(modSPIConfiguration config)
 	uint32_t hz, freq, clkdiv;
 	EUSART_SpiAdvancedInit_TypeDef advanced = EUSART_SPI_ADVANCED_INIT_DEFAULT;
 	EUSART_SpiInit_TypeDef init = EUSART_SPI_MASTER_INIT_DEFAULT_HF;
+	LDMA_Init_t ldmaInit = LDMA_INIT_DEFAULT;
 
 	if (gSPIInited)
 		return;
@@ -168,6 +328,12 @@ void modSPIInit(modSPIConfiguration config)
 	freq = CMU_ClockFreqGet(gEusartClock[index]);
 	clkdiv = freq / hz;
 	if (!freq || (hz > freq) || (clkdiv < 1) || ((clkdiv - 1) > 255)) {
+		CMU_ClockEnable(gEusartClock[index], false);
+		return;
+	}
+
+	gSPITxBuffer = c_malloc(MODDEF_SPI_BUFFERSIZE * 2);
+	if (!gSPITxBuffer) {
 		CMU_ClockEnable(gEusartClock[index], false);
 		return;
 	}
@@ -204,7 +370,15 @@ void modSPIInit(modSPIConfiguration config)
 	EUSART_SpiInit(gEusart, &init);
 	geckoClaimEusart((uint8_t)index);
 
-	gSPITxBuffer = c_malloc(MODDEF_SPI_BUFFERSIZE);
+	/* LDMA_Init disables every channel. Nothing else in this port uses LDMA. */
+	ldmaInit.ldmaInitIrqPriority = kSPIDMAPriority;
+	LDMA_Init(&ldmaInit);
+	gTransferCfg = (LDMA_TransferCfg_t)LDMA_TRANSFER_CFG_PERIPHERAL(gEusartTxSignal[index]);
+	gSlotBytes[0] = gSlotBytes[1] = 0;
+	gSPIDataCount = 0;
+	gDMABusy = 0;
+	gTxPending = 0;
+
 	gSPIInited = 1;
 	gConfig = config;
 	if (config->doChipSelect)
@@ -215,6 +389,8 @@ void modSPIUninit(modSPIConfiguration config)
 {
 	if (!gSPIInited)
 		return;
+	modSPIFlush();
+	LDMA_StopTransfer(kSPIDMAChannel);
 	if (config == gConfig)
 		gConfig = NULL;
 	EUSART_Reset(gEusart);
@@ -231,22 +407,41 @@ void modSPIUninit(modSPIConfiguration config)
 
 static void modSPITxCommon(modSPIConfiguration config, uint8_t *data, uint16_t count, modSPIBufferLoader loader)
 {
-	uint16_t bitsOut;
-
-	if (!gEusart || !gSPITxBuffer)
+	if (!gEusart || !gSPITxBuffer || !count)
 		return;
 
-	modSPIActivateConfiguration(config);
-	while (count > 0) {
-		uint16_t loaded = (loader)(data, (count <= SPI_CHUNKSIZE) ? count : SPI_CHUNKSIZE, &bitsOut);
-		uint32_t outBytes = ((uint32_t)bitsOut + 7) >> 3;
+	modSPIActivateConfiguration(config);		// waits for the previous transfer
 
-		if (!loaded)
-			break;
-		count -= loaded;
-		data += loaded;
-		spiWrite((const uint8_t *)gSPITxBuffer, outBytes);
+	if (count <= kSPIPolledMax) {
+		uint16_t bitsOut, loaded;
+
+		gSPILoad = gSPITxBuffer;
+		while (count > 0) {
+			loaded = (loader)(data, (count <= SPI_CHUNKSIZE) ? count : SPI_CHUNKSIZE, &bitsOut);
+			if (!loaded)
+				break;
+			count -= loaded;
+			data += loaded;
+			spiWrite((const uint8_t *)gSPITxBuffer, ((uint32_t)bitsOut + 7) >> 3);
+		}
+		return;
 	}
+
+	gSPILoader = loader;
+	gSPIData = data;
+	gSPIDataCount = count;
+	gSlotBytes[0] = gSlotBytes[1] = 0;
+	loadSlot(0);
+	loadSlot(1);
+	if (!gSlotBytes[0])
+		return;
+
+	gDMABusy = 1;
+	gTxPending = 1;
+	startSlot(0);
+
+	if (config->sync)
+		modSPIFlush();
 }
 
 void modSPITx(modSPIConfiguration config, uint8_t *data, uint16_t count)
@@ -291,13 +486,13 @@ void modSPITxRx(modSPIConfiguration config, uint8_t *data, uint16_t count)
 {
 	if (!gEusart)
 		return;
-	modSPIActivateConfiguration(config);
+	modSPIActivateConfiguration(config);		// waits for the previous transfer
 	spiRead(data, count);
 }
 
 uint16_t modSpiLoadBufferAsIs(uint8_t *data, uint16_t bytes, uint16_t *bitsOut)
 {
-	uint32_t *from = (uint32_t *)data, *to = (uint32_t *)gSPITxBuffer;
+	uint32_t *from = (uint32_t *)data, *to = gSPILoad;
 	uint16_t result = bytes;
 	uint8_t longs;
 
@@ -330,7 +525,7 @@ uint16_t modSpiLoadBufferAsIs(uint8_t *data, uint16_t bytes, uint16_t *bitsOut)
 uint16_t modSpiLoadBufferSwap16(uint8_t *data, uint16_t bytes, uint16_t *bitsOut)
 {
 	uint32_t *from = (uint32_t *)data;
-	uint32_t *to = (uint32_t *)gSPITxBuffer;
+	uint32_t *to = gSPILoad;
 	const uint32_t mask = 0x00ff00ff;
 	uint32_t twoPixels;
 	uint16_t result = bytes;
@@ -367,7 +562,7 @@ uint16_t modSpiLoadBufferSwap16(uint8_t *data, uint16_t bytes, uint16_t *bitsOut
 uint16_t modSpiLoadBufferRGB565LEtoRGB444(uint8_t *data, uint16_t bytes, uint16_t *bitsOut)
 {
 	uint16_t *from = (uint16_t *)data;
-	uint8_t *to = (uint8_t *)gSPITxBuffer;
+	uint8_t *to = (uint8_t *)gSPILoad;
 	uint16_t remain;
 
 	if (bytes > MODDEF_SPI_BUFFERSIZE)
@@ -398,7 +593,7 @@ uint16_t modSpiLoadBufferRGB565LEtoRGB444(uint8_t *data, uint16_t bytes, uint16_
 uint16_t modSpiLoadBufferRGB332To16BE(uint8_t *data, uint16_t bytes, uint16_t *bitsOut)
 {
 	uint8_t *from = data;
-	uint32_t *to = gSPITxBuffer;
+	uint32_t *to = gSPILoad;
 	uint16_t remain;
 
 	if (bytes > (MODDEF_SPI_BUFFERSIZE >> 1))
@@ -437,7 +632,7 @@ uint16_t modSpiLoadBufferRGB332To16BE(uint8_t *data, uint16_t bytes, uint16_t *b
 uint16_t modSpiLoadBufferGray256To16BE(uint8_t *data, uint16_t bytes, uint16_t *bitsOut)
 {
 	uint8_t *from = data;
-	uint32_t *to = gSPITxBuffer;
+	uint32_t *to = gSPILoad;
 	uint16_t remain;
 
 	if (bytes > (MODDEF_SPI_BUFFERSIZE >> 1))
@@ -469,7 +664,7 @@ uint16_t modSpiLoadBufferGray256To16BE(uint8_t *data, uint16_t bytes, uint16_t *
 uint16_t modSpiLoadBufferGray16To16BE(uint8_t *data, uint16_t bytes, uint16_t *bitsOut)
 {
 	uint8_t *from = data;
-	uint32_t *to = gSPITxBuffer;
+	uint32_t *to = gSPILoad;
 	uint16_t i;
 
 	if (bytes > (MODDEF_SPI_BUFFERSIZE >> 2))
