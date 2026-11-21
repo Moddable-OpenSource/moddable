@@ -35,6 +35,11 @@
 				"*": "$(MODULES)/base/worker/modWorker"
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"*": "$(MODULES)/base/worker/modWorker"
+			}
+		},
 		"qca4020": {
 			"modules": {
 				"*": "$(MODULES)/base/worker/modWorker"
