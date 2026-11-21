@@ -128,6 +128,12 @@ void gecko_delay(uint32_t ms)
 		EMU_EnterEM1();
 }
 
+/* Sleep until ms elapse or gecko_schedule is called: by a message post, the
+ * debugger UART, or the Bluetooth stack's host wakeup (lib/sisdk/sl_bluetooth.c).
+ * gSchedule is tested with interrupts masked by PRIMASK, and WFI still wakes
+ * on an interrupt pending under PRIMASK. A wakeup that arrives between the
+ * test and the sleep ends the sleep instead of waiting for the next SysTick.
+ */
 void gecko_pause(uint32_t ms)
 {
 	uint32_t end;
@@ -137,11 +143,14 @@ void gecko_pause(uint32_t ms)
 
 	end = gMilliseconds + ms;
 	while ((int32_t)(end - gMilliseconds) > 0) {
+		__disable_irq();
 		if (gSchedule) {
 			gSchedule = 0;
+			__enable_irq();
 			return;
 		}
 		EMU_EnterEM1();
+		__enable_irq();
 	}
 }
 

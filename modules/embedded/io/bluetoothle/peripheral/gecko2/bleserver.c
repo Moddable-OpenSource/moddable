@@ -905,12 +905,19 @@ static void onClosed(BLEServer server, sl_bt_evt_connection_closed_t *event)
 		xsBeginHost(server->the);
 			xsCallFunction1(xsReference(server->onDisconnect), server->obj, xsReference(connection->obj));
 		xsEndHost(server->the);
+
+		// onDisconnect may have called connection.close(), which unlinks and frees the record
+		connection = findConnection(server, event->connection);
 	}
-	unlinkConnection(connection);
-	xsBeginHost(server->the);
-		xsmcSetHostData(*connection->obj, C_NULL);
-	xsEndHost(server->the);
-	c_free(connection);
+	if (connection) {
+		unlinkConnection(connection);
+		xsBeginHost(server->the);
+			// connection->obj is the instance. xsmcSetHostData needs a slot that references it.
+			the->scratch = xsReference(connection->obj);
+			xsmcSetHostData(the->scratch, C_NULL);
+		xsEndHost(server->the);
+		c_free(connection);
+	}
 	ensureAdvertising(server);
 }
 

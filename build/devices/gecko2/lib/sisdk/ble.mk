@@ -317,9 +317,12 @@ $(LIB_DIR)/ble_010.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_externa
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/ble_011.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_host_adaptation.c $(BLE_CFG) | $(LIB_DIR)
+# Bare metal sets the host wakeup to NULL. Weaken it so sl_bluetooth.c can wake the run loop.
+# Depends on ble.mk so an object built before this rule existed is rebuilt weakened.
+$(LIB_DIR)/ble_011.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_host_adaptation.c $(GECKO2_LIB)/sisdk/ble.mk $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
+	$(OBJCOPY) --weaken-symbol=sli_bt_host_adaptation_host_wakeup $@
 
 $(LIB_DIR)/ble_012.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/sleeptimer/src/sl_sleeptimer.c $(BLE_CFG) | $(LIB_DIR)
 	@echo "\# cc" $(<F)
