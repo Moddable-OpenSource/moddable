@@ -37,11 +37,20 @@
 			"miso_pin": 4,
 			"mosi_pin": 5
 		},
+		"file": {
+			"fat": {
+				"sd": {
+					"cs_pin": 34,
+					"hz": 10000000
+				}
+			}
+		},
 		"ili9341": {
 			"cs_pin": 33,
 			"dc_pin": 35,
 			"backlight_pin": 38,
 			"backlight_on": 1,
+			"software_reset": 1,
 			"hz": 19500000,
 			"spi_port": 0
 		}
