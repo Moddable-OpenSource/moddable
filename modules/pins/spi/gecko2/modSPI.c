@@ -252,9 +252,17 @@ static void startSlot(uint8_t slot)
 	LDMA_StartTransfer(kSPIDMAChannel, &gTransferCfg, &gDescriptor);
 }
 
+/* This is the only LDMA handler when SPI is in the build. It replaces the
+   weak one in build/devices/gecko2/lib/sisdk/sl_bluetooth.c, which only
+   clears stray flags raised during radio startup, so do the same for
+   channels this module does not own. RAIL uses a channel only when given
+   one with sl_rail_use_dma(), which this port does not call. */
 void LDMA_IRQHandler(void)
 {
-	uint32_t pending = LDMA->IF & LDMA->IEN;
+	uint32_t all = LDMA->IF, pending = all & LDMA->IEN;
+
+	if (all & ~(kSPIDMAMask | LDMA_IF_ERROR))
+		LDMA->IF_CLR = all & ~(kSPIDMAMask | LDMA_IF_ERROR);
 
 	if (pending & kSPIDMAMask) {
 		uint8_t done = gXferSlot, next = !done;
@@ -408,7 +416,8 @@ void modSPIInit(modSPIConfiguration config)
 	gClockFreq = freq;
 	gSDiv = (int16_t)((gEusart->CFG2 & _EUSART_CFG2_SDIV_MASK) >> _EUSART_CFG2_SDIV_SHIFT);
 
-	/* LDMA_Init disables every channel. Nothing else in this port uses LDMA. */
+	/* LDMA_Init disables every channel. No other part of this port owns one:
+	   the BLE glue only clears stray flags, and RAIL is not given a channel. */
 	ldmaInit.ldmaInitIrqPriority = kSPIDMAPriority;
 	LDMA_Init(&ldmaInit);
 	gTransferCfg = (LDMA_TransferCfg_t)LDMA_TRANSFER_CFG_PERIPHERAL(gEusartTxSignal[index]);

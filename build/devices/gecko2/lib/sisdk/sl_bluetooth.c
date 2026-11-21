@@ -44,6 +44,7 @@
 #include "psa/crypto.h"
 #include "sl_rail_util_compatible_pa.h"
 #include "sl_rail_util_power_manager_init.h"
+#include "sli_bt_host_adaptation.h"
 
 /* The mask must exist before an IRQ uses RADIOAES. */
 extern void sli_aes_seed_mask(void);
@@ -52,6 +53,7 @@ extern void sli_aes_seed_mask(void);
 void gecko2_select_antenna(void);
 extern uint32_t sli_radioaes_mask;
 extern uint32_t gecko_milliseconds(void);
+extern void gecko_schedule(void);
 extern void modLog_transmit(const char *msg);
 
 /* USERDATA manufacturing token. Same address sl_device_init_lfxo reads. */
@@ -109,8 +111,10 @@ static sl_status_t gecko2_start_lfxo(void)
 
 /* The startup file aliases LDMA_IRQHandler to Default_Handler, which never
  * returns. Radio startup can raise LDMA. Clear the flags and leave.
+ * Weak: the gecko2 SPI driver (modules/pins/spi/gecko2/modSPI.c) defines the
+ * handler when it is in the build, and clears the flags it does not own.
  */
-void LDMA_IRQHandler(void)
+__attribute__((weak)) void LDMA_IRQHandler(void)
 {
 	uint32_t pending = LDMA->IF;
 
@@ -300,22 +304,47 @@ SL_WEAK bool sl_bt_can_process_event(uint32_t len)
 	return true;
 }
 
+/* Events handled per run loop turn. One per turn made GATT discovery slow:
+ * each request waited for a full turn (timers, messages) before its event ran.
+ */
+#define kEventsPerStep (8)
+
 void sl_bt_step(void)
 {
 	sl_bt_msg_t evt;
 	size_t eventLen;
 	sl_status_t status;
+	int count;
 
 	if (!gReady)
 		return;
 
 	sl_bt_run();
-	eventLen = sli_bgapi_device_peek_event_len(sli_bt_bgapi_device);
-	if ((0 == eventLen) || !sl_bt_can_process_event((uint32_t)eventLen))
-		return;
+	for (count = 0; count < kEventsPerStep; count++) {
+		eventLen = sli_bgapi_device_peek_event_len(sli_bt_bgapi_device);
+		if ((0 == eventLen) || !sl_bt_can_process_event((uint32_t)eventLen))
+			return;
 
-	status = sli_bgapi_device_pop_event(sli_bt_bgapi_device, sizeof(evt), &evt);
-	if (SL_STATUS_OK != status)
-		return;
-	sl_bt_process_event(&evt);
+		status = sli_bgapi_device_pop_event(sli_bt_bgapi_device, sizeof(evt), &evt);
+		if (SL_STATUS_OK != status)
+			return;
+		sl_bt_process_event(&evt);
+		sl_bt_run();
+	}
+
+	// events left for the next turn: the stack does not signal again for these
+	if (sli_bgapi_device_peek_event_len(sli_bt_bgapi_device))
+		gecko_schedule();
 }
+
+/* The stack calls the host wakeup, from thread or interrupt context, when
+ * sl_bt_run has work. The SDK's bare-metal value is NULL (it assumes a run
+ * loop that never sleeps). ble.mk weakens that definition so this one wakes
+ * gecko_pause, as the RTOS adaptation wakes its Bluetooth thread.
+ */
+static void gecko2HostWakeup(void)
+{
+	gecko_schedule();
+}
+
+sli_bt_host_wakeup_t *const sli_bt_host_adaptation_host_wakeup = gecko2HostWakeup;
