@@ -496,3 +496,7 @@ $(TMP_DIR)/mc.resources.c: $(DATA) $(RESOURCES) $(MANIFEST)
 $(TMP_DIR)/mc.resources.c.o: $(TMP_DIR)/mc.resources.c
 	@echo "\# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
+
+ifneq ($(VERBOSE),1)
+MAKEFLAGS += --silent
+endif
