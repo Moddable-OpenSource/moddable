@@ -331,7 +331,7 @@ LINK_OBJ := $(filter-out $(LIB_DIR)/gpiointerrupt.c.o,$(LINK_OBJ))
 LINK_OBJ += $(TMP_DIR)/antenna.c.o
 
 $(TMP_DIR)/antenna.c.o: $(GECKO2_BASE)/antenna.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 else
 BLE_LINK =
@@ -390,7 +390,7 @@ deploy: $(BIN_DIR)/xs_gecko2.hex
 	$(DO_FLASH)
 
 build: $(BIN_DIR)/xs_gecko2.hex
-	@echo "\# Target built: $(BIN_DIR)/xs_gecko2.hex"
+	@echo "# Target built: $(BIN_DIR)/xs_gecko2.hex"
 
 xsbug:
 	$(KILL_SERIAL2XSBUG)
@@ -406,15 +406,15 @@ DO_FLASH = @test -x "$(COMMANDER)" || (echo "commander not found at $(COMMANDER)
 endif
 
 clean:
-	@echo "\# Clean project"
+	@echo "# Clean project"
 	-rm -rf $(BIN_DIR) $(TMP_DIR) $(LIB_DIR)
 
 $(BIN_DIR)/xs_gecko2.hex: $(BIN_DIR)/xs_gecko2.elf
-	@echo "\# objcopy" $@
+	@echo "# objcopy" $@
 	$(OBJCOPY) -O ihex $< $@
 
 $(BIN_DIR)/xs_gecko2.elf: $(LINK_OBJ) | $(BIN_DIR)
-	@echo "\# link" $@
+	@echo "# link" $@
 	$(CC) $(LD_FLAGS) -o $@ $(LINK_OBJ) $(BLE_LINK) -lgcc -lc -lm -lnosys
 	$(OBJDUMP) -h $@ > $(BIN_DIR)/xs_gecko2.dis
 	$(OBJDUMP) -d $@ >> $(BIN_DIR)/xs_gecko2.dis
@@ -429,23 +429,23 @@ $(TMP_DIR):
 	mkdir -p $(TMP_DIR)
 
 $(LIB_DIR)/startup_gecko2.c.o: $(GECKO2_STARTUP) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) -DSL_LEGACY_LINKER $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/system_gecko2.c.o: $(GECKO2_SYSTEM) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/em_%.c.o: $(GECKO2_EMLIB)/em_%.c | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/sl_core_cortexm.c.o: $(GECKO2_CORE) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/%.c.o: $(GECKO2_BASE)/%.c | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 # Date calls c_gettimeofday and c_localtime. Those are macros in xsHost.h.
@@ -454,47 +454,47 @@ XS_HEADERS = \
 	$(XS_DIR)/platforms/gecko2/xsHost.h
 
 $(LIB_DIR)/xsBigInt.c.o: $(XS_DIR)/sources/xsBigInt.c $(XS_HEADERS) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) -Wno-incompatible-pointer-types $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/xs%.c.o: $(XS_DIR)/sources/xs%.c $(XS_HEADERS) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/xsHost.c.o: $(XS_DIR)/platforms/gecko2/xsHost.c $(XS_HEADERS) $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/xsHosts.c.o: $(XS_DIR)/platforms/mc/xsHosts.c $(XS_HEADERS) $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/xsPlatform.c.o: $(XS_DIR)/platforms/gecko2/xsPlatform.c $(XS_HEADERS) $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/main.c.o: $(GECKO2_BASE)/main.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/debugger.c.o: $(GECKO2_BASE)/debugger.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/mc.xs.c: $(MODULES) $(MANIFEST)
-	@echo "\# xsl modules"
+	@echo "# xsl modules"
 	$(XSL) -b $(MODULES_DIR) -o $(TMP_DIR) $(PRELOADS) $(STRIPS) $(CREATION) $(MODULES)
 
 $(TMP_DIR)/mc.xs.c.o: $(TMP_DIR)/mc.xs.c
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/mc.resources.c: $(DATA) $(RESOURCES) $(MANIFEST)
-	@echo "\# mcrez resources"
+	@echo "# mcrez resources"
 	$(MCREZ) $(DATA) $(RESOURCES) -o $(TMP_DIR) -p gecko2 -r mc.resources.c
 
 $(TMP_DIR)/mc.resources.c.o: $(TMP_DIR)/mc.resources.c
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 ifneq ($(VERBOSE),1)

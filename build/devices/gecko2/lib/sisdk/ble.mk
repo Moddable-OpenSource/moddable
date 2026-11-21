@@ -274,512 +274,512 @@ BLE_LINK = -Wl,--start-group $(BLE_LIBS) -Wl,--end-group \
 	-Wl,--wrap=sli_bt_register_bgapi_device -Wl,--wrap=sli_bt_init_bgapi_device
 
 $(LIB_DIR)/ble_000.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sl_bt_stack_init.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_001.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_hci_event_table.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_002.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/src/sl_btctrl_init.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_003.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/src/sl_btctrl_init_tasklets.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_004.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_advertiser_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_005.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_connection_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_006.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_dynamic_gattdb_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_007.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_l2cap_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_008.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_sync_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_009.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_accept_list_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_010.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_external_bondingdb_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 # Bare metal sets the host wakeup to NULL. Weaken it so sl_bluetooth.c can wake the run loop.
 # Depends on ble.mk so an object built before this rule existed is rebuilt weakened.
 $(LIB_DIR)/ble_011.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_host_adaptation.c $(GECKO2_LIB)/sisdk/ble.mk $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 	$(OBJCOPY) --weaken-symbol=sli_bt_host_adaptation_host_wakeup $@
 
 $(LIB_DIR)/ble_012.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/sleeptimer/src/sl_sleeptimer.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_013.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/common/src/sl_slist.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_014.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/common/src/sl_assert.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_015.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src/sl_memory_manager.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_016.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src/sl_memory_manager_dynamic_reservation.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_017.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src/sli_memory_manager_common.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_018.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src/sl_memory_manager_retarget.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_019.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/profiler/src/sli_memory_profiler_stubs.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_020.o: $(SIMPLICITY_SDK_DIR)/bluetooth_common/src/sli_bgcommon_debug_efr32.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_021.o: $(SIMPLICITY_SDK_DIR)/bluetooth_common/src/sli_bluetooth_common_config.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_022.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/peripheral/src/sl_hal_system.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_023.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/driver/gpio/src/sl_gpio.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_024.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/sl_rail_util_built_in_phys.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_025.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ble_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_026.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ieee802154_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_027.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_rfsense_ook_config_38M4Hz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_028.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ble_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_029.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ieee802154_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_030.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_rfsense_ook_config_39MHz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_031.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ble_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_032.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_ieee802154_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_033.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_built_in_phys/efr32$(GECKO2_RADIO)/sl_rail_rfsense_ook_config_40MHz.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_034.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_sequencer/sl_rail_util_sequencer.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_035.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_power_manager_init/sl_rail_util_power_manager_init.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_036.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/peripheral/src/sl_hal_ldma.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_037.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/power_manager/src/common/sl_power_manager_em4.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_038.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src/sl_memory_manager_region.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_039.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src/sl_memory_manager_pool.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_040.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/src/sl_psa_crypto.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_041.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/src/sli_psa_crypto.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_042.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/peripheral/src/sl_hal_syscfg.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_043.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/peripheral/src/sl_hal_gpio.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_044.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/clock_manager/src/sl_clock_manager.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_045.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/src/sl_device_gpio.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_046.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_init/src/sl_device_init_hfxo_s2.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_047.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/power_manager/src/sleep_loop/sl_power_manager_hal_s2.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_048.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/power_manager/src/common/sl_power_manager_common.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_049.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src/sl_memory_manager_pool_common.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_050.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_trng.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_051.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/cipher.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_052.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/cipher_wrap.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_053.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_054.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_aead.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_055.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_cipher.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_056.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_driver_wrappers_no_static.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_057.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_slot_management.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_058.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_storage.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_059.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_ecp.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_060.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_ffdh.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_061.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_hash.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_062.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_mac.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_063.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_pake.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_064.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_rsa.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_065.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_se.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_066.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_conversions/sl_rail_util_pa_conversions.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_067.o: $(SIMPLICITY_SDK_DIR)/rail_library/plugin/sl_rail_util_pa_conversions/sl_rail_util_pa_tables.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_068.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sli_crypto/src/sl_crypto_s2.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_069.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/interrupt_manager/src/sl_interrupt_manager_cortexm.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_070.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/clock_manager/src/sl_clock_manager_hal_s2.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_071.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/src/sl_device_clock.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_072.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/udelay/src/sl_udelay.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_073.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/power_manager/src/sleep_loop/sl_power_manager.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_074.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/power_manager/src/sleep_loop/sl_power_manager_debug.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_075.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/constant_time.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_076.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/memory_buffer_alloc.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_077.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/platform.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_078.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/platform_util.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_079.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_util.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_080.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/threading.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_081.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/src/sl_mbedtls.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_082.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_client.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_083.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_driver_init.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_084.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_driver_common.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_085.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_version_dependencies.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_086.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/clocks/sl_device_clock_efr32$(GECKO2_RADIO).c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_087.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/sha3.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_088.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/src/sl_device_dma.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_089.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/dma/sl_device_dma_s2.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_090.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/src/sl_device_peripheral.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_091.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/devices/sl_device_peripheral_hal_efr32$(GECKO2_RADIO).c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_092.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/peripheral/src/sl_hal_sysrtc_subsystem.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_093.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/peripheral/src/sl_hal_sysrtc.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_094.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_aead.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_095.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_builtin_keys.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_096.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_cipher.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_097.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_key_derivation.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_098.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_key_management.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_099.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_mac.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_100.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_signature.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_101.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_aead.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_102.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_cipher.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_103.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_mac.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_104.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_key_derivation.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_105.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_aead.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_106.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_cipher.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_107.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_hash.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_108.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_mac.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_109.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_key_derivation.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_110.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_111.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_util.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_112.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_attestation.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_113.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_cipher.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_114.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_entropy.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_115.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_hash.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_116.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_key_derivation.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_117.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_key_handling.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_118.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_signature.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_119.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sli_se_manager_mailbox.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_120.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/sleeptimer/src/sl_sleeptimer_hal_sysrtc.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_121.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_protocol_crypto/src/sli_protocol_crypto_radioaes.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_122.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_protocol_crypto/src/sli_radioaes_management.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/ble_s_000.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/udelay/src/sl_udelay_armv6m_gcc.S | $(LIB_DIR)
-	@echo "\# as" $(<F)
+	@echo "# as" $(<F)
 	$(CC) $(GECKO2_CPU) -c -x assembler-with-cpp $< -o $@
 
 $(LIB_DIR)/sl_bluetooth.c.o: $(GECKO2_LIB)/sisdk/sl_bluetooth.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/sl_power_manager_handler.c.o: $(GECKO2_LIB)/sisdk/sl_power_manager_handler.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/gpiointerrupt_sl.c.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/emdrv/gpiointerrupt/src/gpiointerrupt.c $(BLE_CFG) | $(LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
