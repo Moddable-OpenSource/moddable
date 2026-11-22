@@ -293,13 +293,27 @@ C_INCLUDES_LIB := $(C_INCLUDES)
 # mcconfig runs make with no goal. A rule above `all` would otherwise become the goal.
 .DEFAULT_GOAL := all
 
+# PSA Crypto for the Bluetooth stack, psa_ble.mk (generated with its headers in $(GECKO2_LIB)/sisdk/psa_ble).
+# It builds into its own PSA_LIB_DIR, as do the Bluetooth objects that compile against it.
+# Before ble.mk, which builds its objects against the same configuration (PSA_CFG).
+ifeq ($(GECKO2_BLE),1)
+PSA_CONFIG = ble
+endif
+ifdef PSA_CONFIG
+include $(GECKO2_LIB)/sisdk/psa_$(PSA_CONFIG).mk
+C_INCLUDES += $(PSA_INCLUDES)
+C_DEFINES += $(PSA_DEFINES)
+LINK_OBJ += $(PSA_OBJ)
+endif
+
 ifeq ($(GECKO2_BLE),1)
 BLE_CFG_DIR = $(TMP_DIR)/blecfg
 BLE_CFG = \
 	$(BLE_CFG_DIR)/sl_bluetooth_config.h \
 	$(BLE_CFG_DIR)/sl_bluetooth_connection_config.h \
 	$(BLE_CFG_DIR)/sl_bt_dynamic_gattdb_config.h \
-	$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h
+	$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h \
+	$(PSA_CFG)
 
 $(BLE_CFG_DIR):
 	mkdir -p $(BLE_CFG_DIR)
@@ -345,7 +359,8 @@ else
 GECKO2_SERIAL_FLAGS =
 endif
 
-KILL_SERIAL2XSBUG = $(shell pkill -f serial2xsbug >/dev/null 2>&1 || true)
+# Only the instance on this board's port, so other boards can share one xsdb session.
+KILL_SERIAL2XSBUG = $(shell pkill -f "serial2xsbug $(GECKO_SERIAL)" >/dev/null 2>&1 || true)
 
 CONNECT_XSBUG =
 START_XSBUG =
