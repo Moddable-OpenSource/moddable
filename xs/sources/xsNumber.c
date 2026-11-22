@@ -173,6 +173,8 @@ void fx_parseInt(txMachine* the)
 		aRadix = 10;
 	if (aRadix == 10) {
 		aResult = fxStringToNumber(the, s, 0);
+		if (!c_isfinite(aResult))
+			aResult = C_NAN;
 	}
 	else {
 		aResult = 0;
