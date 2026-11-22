@@ -3160,11 +3160,11 @@ void fx_Array_prototype_with(txMachine* the)
 {
 	txNumber LENGTH = fxGetArrayLength(the, mxThis), INDEX;
 	txIndex length, index, i;
-	if (LENGTH > 0xFFFFFFFF)
-		mxRangeError("array overflow");
 	INDEX = fxArgToRelativeIndex(the, 0, 0, LENGTH);
 	if ((INDEX < 0) || (LENGTH <= INDEX))
 		mxRangeError("invalid index");
+	if (LENGTH > 0xFFFFFFFF)
+		mxRangeError("array overflow");
 	length = (txIndex)LENGTH;
 	fxNewArray(the, length);
 	mxPullSlot(mxResult);
