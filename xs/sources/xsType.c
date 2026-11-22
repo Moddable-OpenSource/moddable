@@ -484,6 +484,9 @@ txBoolean fxOrdinaryDefineOwnProperty(txMachine* the, txSlot* instance, txID id,
 				}
 			}
 		}
+		else if (property->kind == XS_ACCESSOR_KIND) {
+			property->kind = XS_UNDEFINED_KIND;
+		}
 	}
 	return 1;
 }
