@@ -5,6 +5,11 @@
 				"CRYPT_BACKEND ?=": "psa"
 			}
 		},
+		"gecko2": {
+			"build": {
+				"CRYPT_BACKEND ?=": "psa"
+			}
+		},
 		"mac": {
 			"build": {
 				"CRYPT_BACKEND ?=": "mac"

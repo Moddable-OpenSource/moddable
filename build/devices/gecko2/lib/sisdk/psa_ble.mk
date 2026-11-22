@@ -122,245 +122,245 @@ $(PSA_LIB_DIR):
 	mkdir -p $(PSA_LIB_DIR)
 
 $(PSA_LIB_DIR)/cipher.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/cipher.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/cipher_wrap.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/cipher_wrap.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/constant_time.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/constant_time.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/memory_buffer_alloc.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/memory_buffer_alloc.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/platform.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/platform.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/platform_util.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/platform_util.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_aead.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_aead.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_cipher.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_cipher.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_client.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_client.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_driver_wrappers_no_static.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_driver_wrappers_no_static.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_ecp.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_ecp.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_ffdh.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_ffdh.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_hash.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_hash.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_mac.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_mac.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_pake.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_pake.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_rsa.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_rsa.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_se.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_se.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_slot_management.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_slot_management.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_storage.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_storage.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_util.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_util.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sha3.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/sha3.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/threading.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/threading.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_attestation.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_attestation.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_cipher.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_cipher.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_entropy.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_entropy.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_hash.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_hash.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_key_derivation.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_key_derivation.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_key_handling.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_key_handling.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_signature.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_signature.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_se_manager_util.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_util.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_manager_mailbox.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/se_manager/src/sli_se_manager_mailbox.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_mbedtls.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/src/sl_mbedtls.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_psa_crypto.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/src/sl_psa_crypto.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_psa_crypto.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/src/sli_psa_crypto.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_psa_driver_common.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_driver_common.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_psa_driver_init.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_driver_init.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_psa_trng.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_trng.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_driver_aead.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_aead.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_driver_builtin_keys.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_builtin_keys.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_driver_cipher.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_cipher.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_driver_key_derivation.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_key_derivation.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_driver_key_management.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_key_management.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_driver_mac.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_mac.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_driver_signature.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_signature.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_opaque_driver_aead.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_aead.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_opaque_driver_cipher.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_cipher.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_opaque_driver_mac.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_mac.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_opaque_key_derivation.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_key_derivation.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_transparent_driver_aead.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_aead.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_transparent_driver_cipher.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_cipher.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_transparent_driver_hash.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_hash.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_transparent_driver_mac.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_mac.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_transparent_key_derivation.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_key_derivation.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sli_se_version_dependencies.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_version_dependencies.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_assert.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/common/src/sl_assert.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_clock_manager.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/clock_manager/src/sl_clock_manager.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_clock_manager_hal_s2.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/clock_manager/src/sl_clock_manager_hal_s2.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_device_clock_efr32$(GECKO2_RADIO).o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/clocks/sl_device_clock_efr32$(GECKO2_RADIO).c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/sl_device_clock.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/src/sl_device_clock.c $(PSA_CFG) | $(PSA_LIB_DIR)
-	@echo "\# cc" $(<F)
+	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@

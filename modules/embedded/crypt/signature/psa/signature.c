@@ -189,6 +189,16 @@ void xs_signature_verify(xsMachine *the)
 	xsmcSetTrue(xsResult);
 }
 
+// deterministic ECDSA is optional in a PSA build
+void xs_signature_deterministic(xsMachine *the)
+{
+#if defined(PSA_WANT_ALG_DETERMINISTIC_ECDSA)
+	xsmcSetTrue(xsResult);
+#else
+	xsmcSetFalse(xsResult);
+#endif
+}
+
 void xs_signature_get_size(xsMachine *the)
 {
 	Signature s = xsmcGetHostDataValidate(xsThis, xs_signature_destructor);
