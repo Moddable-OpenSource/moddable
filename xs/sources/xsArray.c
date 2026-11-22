@@ -994,18 +994,21 @@ void fxArrayLengthGetter(txMachine* the)
 void fxArrayLengthSetter(txMachine* the)
 {
 	txSlot* instance = fxToInstance(the, mxThis);
-	txSlot* array;
+	txSlot* array = C_NULL;
 	txIndex length;
-	while (instance) {
-		if (instance->flag & XS_EXOTIC_FLAG) {
-			array = instance->next;
-			if (array->ID == XS_ARRAY_BEHAVIOR)
-				break;
-		}
-		instance = fxGetPrototype(the, instance);
+	
+	if (instance->flag & XS_EXOTIC_FLAG) {
+		array = instance->next;
+		if (array->ID != XS_ARRAY_BEHAVIOR)
+			array = C_NULL;
 	}
-	if (!instance)
+	if (!array) {
+		txSlot* property = mxBehaviorSetProperty(the, instance, mxID(_length), 0, XS_OWN);
+		txSlot* value =  mxArgv(0);
+		property->kind = value->kind;
+		property->value = value->value;
 		return;
+	}
 #if mxAliasInstance
 	if (instance->ID) {
 		txSlot* alias = the->aliasArray[instance->ID];
