@@ -217,7 +217,7 @@ XS_OBJ = \
 	$(LIB_DIR)/xsCommon.c.o \
 	$(LIB_DIR)/xsDataView.c.o \
 	$(LIB_DIR)/xsDate.c.o \
-	$(LIB_DIR)/xsDebug.c.o \
+	$(TMP_DIR)/xsDebug.c.o \
 	$(LIB_DIR)/xsError.c.o \
 	$(LIB_DIR)/xsFunction.c.o \
 	$(LIB_DIR)/xsGenerator.c.o \
@@ -293,10 +293,16 @@ C_INCLUDES_LIB := $(C_INCLUDES)
 # mcconfig runs make with no goal. A rule above `all` would otherwise become the goal.
 .DEFAULT_GOAL := all
 
-# PSA Crypto for the Bluetooth stack, psa_ble.mk (generated with its headers in $(GECKO2_LIB)/sisdk/psa_ble).
-# It builds into its own PSA_LIB_DIR, as do the Bluetooth objects that compile against it.
+# PSA Crypto, in one of two configurations (generated with their headers in $(GECKO2_LIB)/sisdk):
+#   psa_crypt.mk: the psa backend of embedded:crypt (GECKO2_PSA, set by $(EMBEDDED)/crypt/psa), with or without Bluetooth
+#   psa_ble.mk: the Bluetooth stack's crypto only, the smallest; also embedded:crypt/random alone (GECKO2_PSA_RNG)
+# Each builds into its own PSA_LIB_DIR, as do the Bluetooth objects that compile against it.
 # Before ble.mk, which builds its objects against the same configuration (PSA_CFG).
-ifeq ($(GECKO2_BLE),1)
+ifeq ($(GECKO2_PSA),1)
+PSA_CONFIG = crypt
+else ifeq ($(GECKO2_BLE),1)
+PSA_CONFIG = ble
+else ifeq ($(GECKO2_PSA_RNG),1)
 PSA_CONFIG = ble
 endif
 ifdef PSA_CONFIG
@@ -304,6 +310,17 @@ include $(GECKO2_LIB)/sisdk/psa_$(PSA_CONFIG).mk
 C_INCLUDES += $(PSA_INCLUDES)
 C_DEFINES += $(PSA_DEFINES)
 LINK_OBJ += $(PSA_OBJ)
+ifneq ($(GECKO2_BLE),1)
+LINK_OBJ += $(PSA_SUPPORT_OBJ)
+endif
+endif
+ifeq ($(PSA_CONFIG),crypt)
+# the Secure Engine signature driver declines RSA keys so mbedTLS signs them (psa_fixups.c)
+LINK_OBJ += $(PSA_LIB_DIR)/psa_fixups.o
+LD_FLAGS += -Wl,--wrap=sli_se_transparent_sign_hash -Wl,--wrap=sli_se_transparent_verify_hash
+$(PSA_LIB_DIR)/psa_fixups.o: $(GECKO2_LIB)/sisdk/psa_fixups.c $(PSA_CFG) | $(PSA_LIB_DIR)
+	@echo "# cc" $(<F)
+	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 endif
 
 ifeq ($(GECKO2_BLE),1)
@@ -473,6 +490,11 @@ $(LIB_DIR)/xsBigInt.c.o: $(XS_DIR)/sources/xsBigInt.c $(XS_HEADERS) | $(LIB_DIR)
 	$(CC) -Wno-incompatible-pointer-types $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(LIB_DIR)/xs%.c.o: $(XS_DIR)/sources/xs%.c $(XS_HEADERS) | $(LIB_DIR)
+	@echo "# cc" $(<F)
+	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
+
+# xsDebug.c builds the xsbug test hooks when mc.defines.h sets MODDEF_XS_TEST, so it is per application.
+$(TMP_DIR)/xsDebug.c.o: $(XS_DIR)/sources/xsDebug.c $(XS_HEADERS) $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
