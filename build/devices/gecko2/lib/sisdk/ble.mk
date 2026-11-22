@@ -3,6 +3,8 @@
 # device_sdid_225, GCC, external bonding database, single-protocol RAIL,
 # legacy advertiser and scanner, dynamic GATT, PSA crypto, no kernel, no NVM3.
 # Phase 1 already builds em_cmu, em_emu, em_gpio, em_system, and sl_core_cortexm.
+# The PSA Crypto stack is psa_ble.mk, or psa_crypt.mk in an image that also uses embedded:crypt.
+# These objects compile against its configuration, so they build into its PSA_LIB_DIR as well.
 #
 
 BLE_EMLIB_OBJ = \
@@ -48,8 +50,6 @@ BLE_SRC = \
 	platform_core/platform/service/power_manager/src/common/sl_power_manager_em4.c \
 	platform_core/platform/service/memory_manager/src/sl_memory_manager_region.c \
 	platform_core/platform/service/memory_manager/src/sl_memory_manager_pool.c \
-	platform_core/platform/security/sl_component/sl_mbedtls_support/src/sl_psa_crypto.c \
-	platform_core/platform/security/sl_component/sl_mbedtls_support/src/sli_psa_crypto.c \
 	platform_core/platform/peripheral/src/sl_hal_syscfg.c \
 	platform_core/platform/peripheral/src/sl_hal_gpio.c \
 	platform_core/platform/service/clock_manager/src/sl_clock_manager.c \
@@ -58,22 +58,6 @@ BLE_SRC = \
 	platform_core/platform/service/power_manager/src/sleep_loop/sl_power_manager_hal_s2.c \
 	platform_core/platform/service/power_manager/src/common/sl_power_manager_common.c \
 	platform_core/platform/service/memory_manager/src/sl_memory_manager_pool_common.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_trng.c \
-	mbedtls/library/cipher.c \
-	mbedtls/library/cipher_wrap.c \
-	mbedtls/library/psa_crypto.c \
-	mbedtls/library/psa_crypto_aead.c \
-	mbedtls/library/psa_crypto_cipher.c \
-	mbedtls/library/psa_crypto_driver_wrappers_no_static.c \
-	mbedtls/library/psa_crypto_slot_management.c \
-	mbedtls/library/psa_crypto_storage.c \
-	mbedtls/library/psa_crypto_ecp.c \
-	mbedtls/library/psa_crypto_ffdh.c \
-	mbedtls/library/psa_crypto_hash.c \
-	mbedtls/library/psa_crypto_mac.c \
-	mbedtls/library/psa_crypto_pake.c \
-	mbedtls/library/psa_crypto_rsa.c \
-	mbedtls/library/psa_crypto_se.c \
 	rail_library/plugin/sl_rail_util_pa_conversions/sl_rail_util_pa_conversions.c \
 	rail_library/plugin/sl_rail_util_pa_conversions/sl_rail_util_pa_tables.c \
 	platform_core/platform/security/sl_component/sli_crypto/src/sl_crypto_s2.c \
@@ -83,63 +67,25 @@ BLE_SRC = \
 	platform_core/platform/service/udelay/src/sl_udelay.c \
 	platform_core/platform/service/power_manager/src/sleep_loop/sl_power_manager.c \
 	platform_core/platform/service/power_manager/src/sleep_loop/sl_power_manager_debug.c \
-	mbedtls/library/constant_time.c \
-	mbedtls/library/memory_buffer_alloc.c \
-	mbedtls/library/platform.c \
-	mbedtls/library/platform_util.c \
-	mbedtls/library/psa_util.c \
-	mbedtls/library/threading.c \
-	platform_core/platform/security/sl_component/sl_mbedtls_support/src/sl_mbedtls.c \
-	mbedtls/library/psa_crypto_client.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_driver_init.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_psa_driver_common.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_version_dependencies.c \
 	platform_core/platform/service/device_manager/clocks/sl_device_clock_efr32$(GECKO2_RADIO).c \
-	mbedtls/library/sha3.c \
 	platform_core/platform/service/device_manager/src/sl_device_dma.c \
 	platform_core/platform/service/device_manager/dma/sl_device_dma_s2.c \
 	platform_core/platform/service/device_manager/src/sl_device_peripheral.c \
 	platform_core/platform/service/device_manager/devices/sl_device_peripheral_hal_efr32$(GECKO2_RADIO).c \
 	platform_core/platform/peripheral/src/sl_hal_sysrtc_subsystem.c \
 	platform_core/platform/peripheral/src/sl_hal_sysrtc.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_aead.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_builtin_keys.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_cipher.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_key_derivation.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_key_management.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_mac.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_driver_signature.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_aead.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_cipher.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_driver_mac.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_opaque_key_derivation.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_aead.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_cipher.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_hash.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_driver_mac.c \
-	platform_core/platform/security/sl_component/sl_psa_driver/src/sli_se_transparent_key_derivation.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_util.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_attestation.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_cipher.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_entropy.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_hash.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_key_derivation.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_key_handling.c \
-	platform_core/platform/security/sl_component/se_manager/src/sl_se_manager_signature.c \
-	platform_core/platform/security/sl_component/se_manager/src/sli_se_manager_mailbox.c \
 	platform_core/platform/service/sleeptimer/src/sl_sleeptimer_hal_sysrtc.c \
 	platform_core/platform/security/sl_component/sl_protocol_crypto/src/sli_protocol_crypto_radioaes.c \
 	platform_core/platform/security/sl_component/sl_protocol_crypto/src/sli_radioaes_management.c
 
 BLE_OBJ = \
 	$(BLE_EMLIB_OBJ) \
-	$(LIB_DIR)/sl_bluetooth.c.o \
-	$(LIB_DIR)/sl_power_manager_handler.c.o \
-	$(LIB_DIR)/gpiointerrupt_sl.c.o \
-	$(addprefix $(LIB_DIR)/ble/,$(BLE_SRC:.c=.o)) \
-	$(LIB_DIR)/ble/bluetooth_le_host/src/sli_bt_host_adaptation.o \
-	$(LIB_DIR)/ble/platform_core/platform/service/udelay/src/sl_udelay_armv6m_gcc.o
+	$(PSA_LIB_DIR)/sl_bluetooth.c.o \
+	$(PSA_LIB_DIR)/sl_power_manager_handler.c.o \
+	$(PSA_LIB_DIR)/gpiointerrupt_sl.c.o \
+	$(addprefix $(PSA_LIB_DIR)/ble/,$(BLE_SRC:.c=.o)) \
+	$(PSA_LIB_DIR)/ble/bluetooth_le_host/src/sli_bt_host_adaptation.o \
+	$(PSA_LIB_DIR)/ble/platform_core/platform/service/udelay/src/sl_udelay_armv6m_gcc.o
 
 BLE_LIBS = \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/ble_bgapi/release/libble_bgapi_gatt_client.a \
@@ -279,7 +225,7 @@ BLE_LINK = -Wl,--start-group $(BLE_LIBS) -Wl,--end-group \
 # One recipe for every SDK C file. Apple's make 3.81 does not match a
 # pattern stem that contains a directory, so the rule is expanded per source.
 define BLE_C_RULE
-$(LIB_DIR)/ble/$(1:.c=.o): $(SIMPLICITY_SDK_DIR)/$(1) $(BLE_CFG) | $(LIB_DIR)
+$(PSA_LIB_DIR)/ble/$(1:.c=.o): $(SIMPLICITY_SDK_DIR)/$(1) $(BLE_CFG) | $(PSA_LIB_DIR)
 	@mkdir -p $$(dir $$@)
 	@printf '\043 cc %s\n' $$(<F)
 	$$(CC) $$(C_DEFINES) $$(BLE_DEFINES) $$(BLE_INCLUDES) $$(C_INCLUDES) $$(C_FLAGS) $$< -o $$@
@@ -288,25 +234,25 @@ $(foreach src,$(BLE_SRC),$(eval $(call BLE_C_RULE,$(src))))
 
 # Bare metal sets the host wakeup to NULL. Weaken it so sl_bluetooth.c can wake the run loop.
 # Depends on ble.mk so an object built before this rule existed is rebuilt weakened.
-$(LIB_DIR)/ble/bluetooth_le_host/src/sli_bt_host_adaptation.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_host_adaptation.c $(GECKO2_LIB)/sisdk/ble.mk $(BLE_CFG) | $(LIB_DIR)
+$(PSA_LIB_DIR)/ble/bluetooth_le_host/src/sli_bt_host_adaptation.o: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/src/sli_bt_host_adaptation.c $(GECKO2_LIB)/sisdk/ble.mk $(BLE_CFG) | $(PSA_LIB_DIR)
 	@mkdir -p $(dir $@)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 	$(OBJCOPY) --weaken-symbol=sli_bt_host_adaptation_host_wakeup $@
 
-$(LIB_DIR)/ble/platform_core/platform/service/udelay/src/sl_udelay_armv6m_gcc.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/udelay/src/sl_udelay_armv6m_gcc.S | $(LIB_DIR)
+$(PSA_LIB_DIR)/ble/platform_core/platform/service/udelay/src/sl_udelay_armv6m_gcc.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/service/udelay/src/sl_udelay_armv6m_gcc.S | $(PSA_LIB_DIR)
 	@mkdir -p $(dir $@)
 	@echo "# as" $(<F)
 	$(CC) $(GECKO2_CPU) -c -x assembler-with-cpp $< -o $@
 
-$(LIB_DIR)/sl_bluetooth.c.o: $(GECKO2_LIB)/sisdk/sl_bluetooth.c $(BLE_CFG) | $(LIB_DIR)
+$(PSA_LIB_DIR)/sl_bluetooth.c.o: $(GECKO2_LIB)/sisdk/sl_bluetooth.c $(BLE_CFG) | $(PSA_LIB_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/sl_power_manager_handler.c.o: $(GECKO2_LIB)/sisdk/sl_power_manager_handler.c $(BLE_CFG) | $(LIB_DIR)
+$(PSA_LIB_DIR)/sl_power_manager_handler.c.o: $(GECKO2_LIB)/sisdk/sl_power_manager_handler.c $(BLE_CFG) | $(PSA_LIB_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
-$(LIB_DIR)/gpiointerrupt_sl.c.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/emdrv/gpiointerrupt/src/gpiointerrupt.c $(BLE_CFG) | $(LIB_DIR)
+$(PSA_LIB_DIR)/gpiointerrupt_sl.c.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/emdrv/gpiointerrupt/src/gpiointerrupt.c $(BLE_CFG) | $(PSA_LIB_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(BLE_DEFINES) $(BLE_INCLUDES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
