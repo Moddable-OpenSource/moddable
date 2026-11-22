@@ -169,9 +169,43 @@ void fxAbort(txMachine* the, int status)
 		mxUnknownError("dead strip");
 #endif
 
-#if defined(mxDebug) || defined(mxInstrument)
+#if defined(mxDebug) || defined(mxInstrument) || defined(MODDEF_XS_ABORTHOOK)
 	{
 		const char *msg = fxAbortString(status);
+
+	#if MODDEF_XS_ABORTHOOK
+		// globalThis.abort(msg, exception) returning false continues execution (not on a stack overflow, where it isn't safe)
+		if ((XS_JAVASCRIPT_STACK_OVERFLOW_EXIT != status) && (XS_NATIVE_STACK_OVERFLOW_EXIT != status) && (XS_DEBUGGER_EXIT != status)) {
+			txBoolean ignore = false;
+
+			fxBeginHost(the);
+			{
+				mxPush(mxException);
+				txSlot *exception = the->stack;
+				mxException = mxUndefined;
+				mxTry(the) {
+					txID abortID = fxFindName(the, "abort");
+					mxOverflow(-8);
+					mxPush(mxGlobal);
+					if (fxHasID(the, abortID)) {
+						mxPush(mxGlobal);
+						fxCallID(the, abortID);
+						mxPushStringC((char *)msg);
+						mxPushSlot(exception);
+						fxRunCount(the, 2);
+						ignore = (XS_BOOLEAN_KIND == the->stack->kind) && !the->stack->value.boolean;
+						mxPop();
+					}
+				}
+				mxCatch(the) {
+				}
+			}
+			fxEndHost(the);
+			if (ignore)
+				return;
+		}
+	#endif
+
 		char *reason = "";
 		if (XS_UNHANDLED_EXCEPTION_EXIT == status) {
 			mxPush(mxException);
