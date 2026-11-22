@@ -912,9 +912,9 @@ void fxArrayNodeBind(void* it, void* param)
 	txArrayNode* self = it;
 	fxBinderPushVariables(param, 1);
 	if (self->flags & mxSpreadFlag) {
-		fxBinderPushVariables(param, 2);
+		fxBinderPushVariables(param, 3);
 		fxNodeListDistribute(self->items, fxNodeDispatchBind, param);
-		fxBinderPopVariables(param, 2);
+		fxBinderPopVariables(param, 3);
 	}
 	else
 		fxNodeListDistribute(self->items, fxNodeDispatchBind, param);
@@ -1308,9 +1308,9 @@ void fxProgramNodeBind(void* it, void* param)
 void fxSpreadNodeBind(void* it, void* param) 
 {
 	txSpreadNode* self = it;
-	fxBinderPushVariables(param, 1);
+	fxBinderPushVariables(param, 2);
 	fxNodeDispatchBind(self->expression, param);
-	fxBinderPopVariables(param, 1);
+	fxBinderPopVariables(param, 2);
 }
 
 void fxSuperNodeBind(void* it, void* param)
