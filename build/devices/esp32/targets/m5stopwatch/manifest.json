@@ -1,0 +1,96 @@
+{
+	"build": {
+		"ESP32_SUBCLASS": "esp32s3",
+		"USE_USB": "2",
+		"SDKCONFIGPATH": "./sdkconfig",
+		"PARTITIONS_FILE_FOR_TARGET": "./sdkconfig/partitions.csv",
+		"PROGRAMMING_MODE_MESSAGE": "INSTRUCTIONS: Hold the reset button about 2 seconds, until the green LED lights, then release.",
+		"BEFORE_DEBUGGING_MESSAGE": "Press and release the reset button."
+	},
+	"include": [
+		"$(IO)/i2c/manifest.json",
+		"$(IO)/digital/manifest.json",
+		"$(MODULES)/drivers/peripherals/button/manifest.json",
+		"$(MODULES)/drivers/sensors/bmi270/manifest.json",
+		"$(MODULES)/drivers/sensors/cst816s/manifest.json",
+		"$(MODULES)/drivers/peripherals/rx8130ce/manifest.json",
+		"$(MODULES)/drivers/co5300/manifest.json",
+		"$(MODULES)/embedded/io/audio/in"
+	],
+	"modules": {
+		"setup/target": "./setup-target",
+		"embedded:io/audio/out-original": "$(MODULES)/embedded/io/audio/out/esp32/audioout-esp32",
+		"embedded:io/audio/out": "./audioout"
+	},
+	"platforms": {
+		"esp32": {
+			"dependency": [
+				{ "idf": "esp_driver_i2s" }
+			]
+		}
+	},
+	"preload": [
+		"embedded:io/audio/out-original",
+		"setup/target"
+	],
+	"config": {
+		"screen": "co5300",
+		"format": "RGB565BE",
+		"corner": 234
+	},
+	"defines": {
+		"co5300": {
+			"width": 468,
+			"height": 468,
+			"hz": 40000000,
+			"column_offset": 6,
+			"row_offset": 0,
+			"cs_pin": 39,
+			"sck_pin": 40,
+			"data0_pin": 41,
+			"data1_pin": 42,
+			"data2_pin": 46,
+			"data3_pin": 45,
+			"spi_port": "SPI2_HOST"
+		},
+		"audioOut": {
+			"bitsPerSample": 16,
+			"numChannels": 1,
+			"sampleRate": 16000,
+			"i2s": {
+				"bitsPerSample": 16,
+				"bck_pin": 17,
+				"lr_pin": 15,
+				"mck_pin": 18,
+				"dataout_pin": 21,
+				"slot": "I2S_STD_SLOT_LEFT",
+				"format_i2s": 1
+			}
+		},
+		"audioIn": {
+			"sampleRate": 16000,
+			"bitsPerSample": 16,
+			"numChannels": 1,
+			"i2s": {
+				"bck_pin": 17,
+				"lr_pin": 15,
+				"mck_pin": 18,
+				"datain": 16,
+				"slot": "I2S_STD_SLOT_LEFT",
+				"format_i2s": 1
+			}
+		}
+	},
+	"creation": {
+		"static": 0,
+		"chunk": {
+			"initial": 78848,
+			"incremental": 0
+		},
+		"heap": {
+			"initial": 4928,
+			"incremental": 0
+		},
+		"stack": 512
+	}
+}
