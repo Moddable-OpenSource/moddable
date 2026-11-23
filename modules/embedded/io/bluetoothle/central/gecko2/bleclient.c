@@ -221,9 +221,13 @@ static void formatUUID(const uint8_t *bytes, uint8_t len, char *out)
 
 	if (len > 16)
 		len = 16;
-	for (i = 0; i < len; i++)
-		snprintf(out + (i * 2), 3, "%02x", bytes[len - 1 - i]);
-	out[len * 2] = 0;
+	for (i = 0; i < len; i++) {
+		if ((16 == len) && ((4 == i) || (6 == i) || (8 == i) || (10 == i)))
+			*out++ = '-';
+		snprintf(out, 3, "%02x", bytes[len - 1 - i]);
+		out += 2;
+	}
+	*out = 0;
 }
 
 static int sameUUID(const UUIDRecord *uuid, uint8_t len, const uint8_t *bytes)
@@ -1545,7 +1549,7 @@ void xs_gattclientservice_destructor(void *data)
 void xs_gattclientservice_get_uuid(xsMachine *the)
 {
 	ServiceChunk *svc = xsmcGetHostChunkValidate(xsThis, xs_gattclientservice_destructor);
-	char buffer[33];
+	char buffer[37];
 
 	formatUUID(svc->uuid, svc->uuidLen, buffer);
 	xsmcSetString(xsResult, buffer);
@@ -1559,7 +1563,7 @@ void xs_gattclientcharacteristic_destructor(void *data)
 void xs_gattclientcharacteristic_get_uuid(xsMachine *the)
 {
 	CharacteristicChunk *gcc = xsmcGetHostChunkValidate(xsThis, xs_gattclientcharacteristic_destructor);
-	char buffer[33];
+	char buffer[37];
 
 	formatUUID(gcc->uuid, gcc->uuidLen, buffer);
 	xsmcSetString(xsResult, buffer);
@@ -1585,7 +1589,7 @@ void xs_gattclientdescriptor_destructor(void *data)
 void xs_gattclientdescriptor_get_uuid(xsMachine *the)
 {
 	DescriptorChunk *dsc = xsmcGetHostChunkValidate(xsThis, xs_gattclientdescriptor_destructor);
-	char buffer[33];
+	char buffer[37];
 
 	formatUUID(dsc->uuid, dsc->uuidLen, buffer);
 	xsmcSetString(xsResult, buffer);
