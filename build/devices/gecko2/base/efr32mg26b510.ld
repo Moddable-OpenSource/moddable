@@ -139,8 +139,9 @@ SECTIONS
 
   ASSERT(__STACK_LIMIT >= __HeapLimit, "RAM overflowed: heap plus stack exceeds SRAM")
   /* Tail of flash, 8 KB pages: xs_test 32 KB, littlefs storage 128 KB, key-value 16 KB. */
-  PROVIDE(_XSTEST_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x2C000);
-  PROVIDE(_STORAGE_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x24000);
-  PROVIDE(_MODPREF_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x4000);
+  __FlashTop = ORIGIN(FLASH) + LENGTH(FLASH);
+  _XSTEST_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x2C000;
+  _STORAGE_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x24000;
+  _MODPREF_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x4000;
   ASSERT(__zero_table_end__ <= _XSTEST_start, "FLASH overflowed into xs_test pages")
 }
