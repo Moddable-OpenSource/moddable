@@ -1294,6 +1294,7 @@ void fxLoadVirtualModuleSource(txMachine* the, txSlot* record, txSlot* instance)
 	txSlot* slot;
 	txSlot* function;
 	txSlot* property;
+	txID status;
 	txSlot* transfers;
 	txSlot* transfer;
 	
@@ -1317,8 +1318,12 @@ void fxLoadVirtualModuleSource(txMachine* the, txSlot* record, txSlot* instance)
 	transfers = fxNewObjectInstance(the);
 	transfer = fxLastProperty(the, transfers);
 	
+	status = mxModuleInstanceStatus(instance);
 	mxPushSlot(record);
 	mxGetID(mxID(_bindings));
+	if (mxModuleInstanceStatus(instance) != status) {
+		mxTypeError("get bindings reentry");
+	}
 	if (!mxIsUndefined(the->stack)) {
 		txSlot* array;
 		txInteger length, index;
@@ -1635,8 +1640,12 @@ void fxLoadVirtualModuleSource(txMachine* the, txSlot* record, txSlot* instance)
 	
 	mxPullSlot(mxModuleInstanceTransfers(instance));
 
+	status = mxModuleInstanceStatus(instance);
 	mxPushSlot(record);
 	mxGetID(mxID(_needsImport));
+	if (mxModuleInstanceStatus(instance) != status) {
+		mxTypeError("get needsImport reentry");
+	}
 	if (!mxIsUndefined(the->stack)) {
 		if (fxToBoolean(the, the->stack)) {
 			txSlot* internal = mxModuleInstanceInternal(instance);
@@ -1645,8 +1654,16 @@ void fxLoadVirtualModuleSource(txMachine* the, txSlot* record, txSlot* instance)
 	}
 	mxPop(); // needsImport
 	
+	status = mxModuleInstanceStatus(instance);
 	mxPushSlot(record);
 	mxGetID(mxID(_needsImportMeta));
+	if (mxModuleInstanceStatus(instance) != status) {
+		mxTypeError("get needsImportMeta reentry");
+	}
+	if (mxModuleInstanceStatus(instance) > XS_MODULE_STATUS_NEW) {
+		mxPop();
+		return;
+	}
 	if (!mxIsUndefined(the->stack)) {
 		if (fxToBoolean(the, the->stack)) {
 			txSlot* internal = mxModuleInstanceInternal(instance);
