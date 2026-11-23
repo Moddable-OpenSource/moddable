@@ -84,6 +84,7 @@ endif
 CC = $(GECKO2_GCC)
 OBJCOPY = $(GECKO2_GCC:gcc=objcopy)
 OBJDUMP = $(GECKO2_GCC:gcc=objdump)
+NM = $(GECKO2_GCC:gcc=nm)
 
 ifeq ($(HOST_OS),Darwin)
 MODDABLE_TOOLS_DIR = $(BUILD_DIR)/bin/mac/release
@@ -441,7 +442,30 @@ clean:
 	@echo "# Clean project"
 	-rm -rf $(BIN_DIR) $(TMP_DIR) $(LIB_DIR)
 
+# Sizes from the linker script's symbols, so they follow GECKO2_LD. Each
+# region is listed in address order. Flash: the image, unused, then the
+# reserved pages at the top (xs_test, littlefs storage, key-value). RAM:
+# .data and .bss, the heap, unused, then the main stack at the top.
+MEM_USAGE = \
+  'while (<>) { $$s{$$2} = hex($$1) if /^([0-9a-fA-F]+) \S (\w+)/; } \
+	$$fi = $$s{__zero_table_end__} - $$s{__Vectors}; \
+	$$fa = $$s{_XSTEST_start} - $$s{__Vectors}; \
+	print "\# Memory usage\n"; \
+	printf("\#  Flash:     %7d bytes\n", $$s{__FlashTop} - $$s{__Vectors}); \
+	printf("\#   image     %7d bytes (%d%% of %d available)\n", $$fi, 100 * $$fi / $$fa, $$fa); \
+	printf("\#   unused    %7d bytes\n", $$fa - $$fi); \
+	printf("\#   xs_test   %7d bytes\n", $$s{_STORAGE_start} - $$s{_XSTEST_start}); \
+	printf("\#   storage   %7d bytes\n", $$s{_MODPREF_start} - $$s{_STORAGE_start}); \
+	printf("\#   key-value %7d bytes\n", $$s{__FlashTop} - $$s{_MODPREF_start}); \
+	printf("\#  RAM:       %7d bytes\n", $$s{__StackTop} - $$s{__data_start__}); \
+	printf("\#   static    %7d bytes (.data, .bss)\n", $$s{__bss_end__} - $$s{__data_start__}); \
+	printf("\#   heap      %7d bytes\n", $$s{__HeapLimit} - $$s{__HeapBase}); \
+	printf("\#   unused    %7d bytes\n", $$s{__StackLimit} - $$s{__HeapLimit}); \
+	printf("\#   stack     %7d bytes\n", $$s{__StackTop} - $$s{__StackLimit});'
+
 $(BIN_DIR)/xs_gecko2.hex: $(BIN_DIR)/xs_gecko2.elf
+	@$(NM) $< | perl -e $(MEM_USAGE)
+	@echo "#  Link map: $(BIN_DIR)/xs_gecko2.map"
 	@echo "# objcopy" $@
 	$(OBJCOPY) -O ihex $< $@
 
