@@ -2475,6 +2475,7 @@ XS_CODE_JUMP:
 					variable = slot->value.reference->next;
 					slot->value = variable->value;
 					mxInitSlotKind(slot, variable->kind);
+					primitive = 0;
 				}
 				offset = 0;
 				goto XS_CODE_RUN_ALL;
