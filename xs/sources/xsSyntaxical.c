@@ -3321,7 +3321,7 @@ void fxPropertyName(txParser* parser, txSymbol** theSymbol, txToken* theToken0, 
 	aToken0 = parser->states[0].token;
 	if ((gxTokenFlags[aToken0] & XS_TOKEN_IDENTIFIER_NAME)) {
 		aSymbol = parser->states[0].symbol;
-		if (parser->states[1].token == XS_TOKEN_COLON) {
+		if ((parser->states[1].token == XS_TOKEN_COLON) || (parser->states[1].token == XS_TOKEN_COMMA) || (parser->states[1].token == XS_TOKEN_RIGHT_BRACE)) {
 			fxPushSymbol(parser, aSymbol);
 			aToken1 = XS_TOKEN_PROPERTY;
 		}
