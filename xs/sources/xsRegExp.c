@@ -575,7 +575,7 @@ void fx_RegExp_prototype_exec(txMachine* the)
 				txID name = (txID)(regexp->value.regexp.code[5 + nameIndex]);
 				resultProperty = resultProperty->next = fxNewSlot(the);
 				resultProperty->ID = name;
-				captureIndex = regexp->value.regexp.data[(2 * captureCount) + nameIndex];
+				captureIndex = temporary->value.regexp.data[(2 * captureCount) + nameIndex];
 				if (captureIndex >= 0) {
 					mxPushReference(resultArray);
 					mxGetIndex(captureIndex);
@@ -612,7 +612,7 @@ void fx_RegExp_prototype_exec(txMachine* the)
 					txID name = (txID)(regexp->value.regexp.code[5 + nameIndex]);
 					indicesProperty = indicesProperty->next = fxNewSlot(the);
 					indicesProperty->ID = name;
-					captureIndex = regexp->value.regexp.data[(2 * captureCount) + nameIndex];
+					captureIndex = temporary->value.regexp.data[(2 * captureCount) + nameIndex];
 					if (captureIndex >= 0) {
 						mxPushReference(indicesArray);
 						mxGetIndex(captureIndex);
