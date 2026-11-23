@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2025  Moddable Tech, Inc.
+ * Copyright (c) 2016-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  * 
@@ -622,6 +622,9 @@ char* fxCStackLimit()
 		return 1024 + (char *)info.pxStackBase;
 	#elif defined(__ZEPHYR__) && defined(CONFIG_THREAD_STACK_INFO)
 		return 1024 + (char *)k_current_get()->stack_info.start;
+	#elif gecko2
+		extern char __StackLimit[];		// XS runs on the main stack (MSP), bounded by the linker script
+		return 1024 + __StackLimit;
 	#else
 		return C_NULL;
 	#endif
