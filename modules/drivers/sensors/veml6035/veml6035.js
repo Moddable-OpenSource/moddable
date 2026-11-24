@@ -117,21 +117,25 @@ class VEML6035 {
 			throw e;
 		}
 	}
-	configure(options) {
+	configure(options) {		// validate every option before changing anything
+		let gain = this.#gain, integrationTime = this.#integrationTime, changed = false;
 		if ("gain" in options) {
-			const gain = options.gain;
+			gain = options.gain;
 			if (gain !== 1 && gain !== 2 && gain !== 4)
 				throw new RangeError("invalid gain");
-			this.#gain = gain;
+			changed = true;
 		}
 		if ("integrationTime" in options) {
-			if (integrationBits(options.integrationTime) < 0)
+			integrationTime = options.integrationTime;
+			if (integrationBits(integrationTime) < 0)
 				throw new RangeError("invalid integrationTime");
-			this.#integrationTime = options.integrationTime;
+			changed = true;
 		}
-		if (("gain" in options) || ("integrationTime" in options)) {
+		if (changed) {
 			const current = this.#io.readUint16(Register.ALS_CONF);
-			this.#io.writeUint16(Register.ALS_CONF, (current & 0xE000) | confValue(this.#gain, this.#integrationTime));
+			this.#io.writeUint16(Register.ALS_CONF, (current & 0xE000) | confValue(gain, integrationTime));
+			this.#gain = gain;
+			this.#integrationTime = integrationTime;
 			this.#readyAt = Time.ticks;
 		}
 	}
@@ -139,10 +143,11 @@ class VEML6035 {
 		this.#io?.close();
 		this.#io = undefined;
 	}
-	sample() {
+	sample() {		// ALS updates once per integration: undefined until a new reading can exist
 		if (Time.delta(this.#readyAt) < this.#integrationTime)
 			return;
 		const counts = this.#io.readUint16(Register.ALS);
+		this.#readyAt = Time.ticks;
 		return {illuminance: counts * resolution(this.#gain, this.#integrationTime)};
 	}
 	get configuration() {
