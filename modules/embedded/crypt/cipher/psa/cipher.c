@@ -27,6 +27,8 @@
 	Every psa_*_update call except the last of an operation is kept 16-byte aligned: the ESP32 hardware GCM driver
 	produces wrong output for a non-final unaligned chunk. A driver may hold back the end of an unaligned update
 	until finish (the Silicon Labs Secure Engine's GCM releases whole blocks only); that output is collected from finish.
+	So a streaming AES-GCM decrypt also returns whole blocks: with a shortened tag, up to 15 bytes of plaintext wait
+	in held with the tag, and are returned by a later call.
 */
 
 #include "xsPlatform.h"
@@ -129,7 +131,7 @@ typedef struct {
 	psa_key_id_t key;
 	psa_algorithm_t psaAlg;	// without tag length
 	uint8_t iv[kMaxIV];
-	uint8_t held[16];
+	uint8_t held[32];		// the deferred trailer, plus up to 15 bytes that keep AES-GCM decrypt output whole blocks
 	uint8_t lastCt[16];		// CBC decrypt: last ciphertext block fed (the chaining value), for the padding peek
 	uint8_t *aad;
 	uint32_t aadLen;
@@ -257,12 +259,11 @@ static void feed(xsMachine *the, Cipher cipher, const uint8_t *in, uint32_t coun
 static void feedHeld(xsMachine *the, Cipher cipher, const uint8_t *data, uint32_t dataCount, Output output)
 {
 	uint8_t heldLen = cipher->heldLen;
+	uint8_t whole = heldLen & ~15;
+	if (whole)
+		feed(the, cipher, cipher->held, whole, output);
+	heldLen -= whole;
 	if (!heldLen) {
-		feed(the, cipher, data, dataCount, output);
-		return;
-	}
-	if (0 == (heldLen % 16)) {
-		feed(the, cipher, cipher->held, heldLen, output);
 		feed(the, cipher, data, dataCount, output);
 		return;
 	}
@@ -270,7 +271,7 @@ static void feedHeld(xsMachine *the, Cipher cipher, const uint8_t *data, uint32_
 	uint32_t take = 16 - heldLen;
 	if (take > dataCount)
 		take = dataCount;
-	c_memcpy(block, cipher->held, heldLen);
+	c_memcpy(block, cipher->held + whole, heldLen);
 	c_memcpy(block + heldLen, data, take);
 	feed(the, cipher, block, heldLen + take, output);
 	feed(the, cipher, data + take, dataCount - take, output);
@@ -620,6 +621,8 @@ static void cipherProcess(xsMachine *the, uint8_t method)
 		if (dataLen % blockSize)
 			xsRangeError("data length must be a multiple of blockSize");
 		emitMax = (total > trailerHold) ? (total - trailerHold) : 0;
+		if (trailerHold && (kAlgAESGCM == cipher->alg))
+			emitMax &= ~15;		// whole blocks: a shortened tag leaves the end of the body unaligned
 	}
 	else if (kDirectionEncrypt == direction) {
 		if (aead)
@@ -693,19 +696,14 @@ static void cipherProcess(xsMachine *the, uint8_t method)
 		else {
 			uint32_t fromHeld = (heldLen < emitMax) ? heldLen : emitMax;
 			uint32_t fromData = emitMax - fromHeld;
-			if (fromHeld < heldLen) {	// only part of held is emitted: shuffle so feedHeld sees exactly the emitted prefix
-				uint8_t keep[16];
-				c_memcpy(keep, cipher->held + fromHeld, heldLen - fromHeld);
-				cipher->heldLen = (uint8_t)fromHeld;
-				feedHeld(the, cipher, data, fromData, &output);
-				c_memcpy(cipher->held, keep, heldLen - fromHeld);
-				c_memcpy(cipher->held + (heldLen - fromHeld), data + fromData, dataLen - fromData);
-			}
-			else {
-				feedHeld(the, cipher, data, fromData, &output);
-				c_memcpy(cipher->held, data + fromData, dataLen - fromData);
-			}
-			cipher->heldLen = (uint8_t)trailerHold;
+			uint32_t keepLen = heldLen - fromHeld;
+			uint8_t keep[sizeof(cipher->held)];
+			c_memcpy(keep, cipher->held + fromHeld, keepLen);	// feedHeld sees exactly the emitted prefix of held
+			cipher->heldLen = (uint8_t)fromHeld;
+			feedHeld(the, cipher, data, fromData, &output);
+			c_memcpy(cipher->held, keep, keepLen);
+			c_memcpy(cipher->held + keepLen, data + fromData, dataLen - fromData);
+			cipher->heldLen = (uint8_t)(total - emitMax);		// trailerHold, plus the unaligned end of the body for AES-GCM
 		}
 		emitted = output.written;
 		if (emitted != emitMax) {		// a driver held back output that more: true has to return now
