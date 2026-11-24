@@ -40,7 +40,6 @@ typedef struct {
 	xsSlot			obj;
 	TIMER_TypeDef	*timer;
 	uint32_t		pin;
-	uint32_t		hz;
 	uint32_t		top;
 	uint16_t		duty;
 	uint8_t			resolution;
@@ -50,7 +49,8 @@ typedef struct {
 
 typedef struct {
 	uint8_t		channels;
-	uint32_t	hz;
+	uint32_t	hz;			// requested: channels share a timer only at the same requested hz
+	uint32_t	actualHz;	// what the prescaler and TOP produce, reported by the hz getter
 } TimerUse;
 
 static TimerUse gTimerUse[TIMER_COUNT];
@@ -143,7 +143,8 @@ static volatile uint32_t *pwmCcRoute(uint8_t timer, uint8_t channel)
 static void pwmLevel(PWM pwm, int value)
 {
 	uint32_t span = pwm->top + 1;
-	uint32_t level = ((uint32_t)value * span) >> pwm->resolution;
+	uint32_t max = (1u << pwm->resolution) - 1;
+	uint32_t level = (((uint32_t)value * span) + (max >> 1)) / max;		// 0 -> 0%, max -> span (compare above TOP: 100%)
 	if (level > span)
 		level = span;
 	TIMER_CompareBufSet(pwm->timer, pwm->channel, level);
@@ -245,6 +246,7 @@ void xs_pwm_constructor_(xsMachine *the)
 		init.prescale = gPrescale[prescale];
 		TIMER_Init(regs, &init);
 		TIMER_TopSet(regs, top - 1);
+		gTimerUse[timer].actualHz = (clock + ((actual * top) >> 1)) / (actual * top);
 	}
 
 	pwm = c_malloc(sizeof(PWMRecord));
@@ -253,7 +255,6 @@ void xs_pwm_constructor_(xsMachine *the)
 	pwm->obj = xsThis;
 	pwm->timer = regs;
 	pwm->pin = (uint32_t)pin;
-	pwm->hz = (uint32_t)hz;
 	pwm->top = TIMER_TopGet(regs);
 	pwm->duty = 0;
 	pwm->resolution = (uint8_t)resolution;
@@ -317,7 +318,7 @@ void xs_pwm_write_(xsMachine *the)
 void xs_pwm_get_hz_(xsMachine *the)
 {
 	PWM pwm = xsmcGetHostDataValidate(xsThis, xs_pwm_destructor_);
-	xsmcSetInteger(xsResult, (int)pwm->hz);
+	xsmcSetInteger(xsResult, (int)gTimerUse[pwm->index].actualHz);
 }
 
 void xs_pwm_get_resolution_(xsMachine *the)
