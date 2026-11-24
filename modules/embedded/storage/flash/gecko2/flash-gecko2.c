@@ -154,7 +154,7 @@ void xs_flashstorage_open(xsMachine *the)
 		else if (0 == c_strcmp(modeStr, "r+"))
 			;
 		else
-			xsRangeError("invalid mode");
+			xsUnknownError("invalid mode");		// as ESP32
 	}
 
 	if (kIOFormatBuffer != builtinInitializeFormat(the, kIOFormatBuffer))
@@ -237,16 +237,23 @@ void xs_flashstorage_write(xsMachine *the)
 void xs_flashstorage_status(xsMachine *the)
 {
 	xsFlash flash = xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
+	uint32_t byteLength = flash->byteLength;
 
 	xsmcSetNewObject(xsResult);
+	xsSlot tmp;
 
-	xsmcVars(1);
-	xsmcSetInteger(xsVar(0), flash->byteLength);
-	xsmcSet(xsResult, xsID_size, xsVar(0));
+	xsmcSetInteger(tmp, byteLength);
+	xsmcSet(xsResult, xsID_size, tmp);
 
-	xsmcSetInteger(xsVar(0), kFlashSectorSize);
-	xsmcSet(xsResult, xsID_blockLength, xsVar(0));
+	xsmcSetInteger(tmp, kFlashSectorSize);
+	xsmcSet(xsResult, xsID_blockLength, tmp);
 
-	xsmcSetInteger(xsVar(0), flash->byteLength / kFlashSectorSize);
-	xsmcSet(xsResult, xsID_blocks, xsVar(0));
+	xsmcSetInteger(tmp, byteLength / kFlashSectorSize);
+	xsmcSet(xsResult, xsID_blocks, tmp);
+
+	xsmcSetInteger(tmp, 0xFF);
+	xsmcSet(xsResult, xsID_eraseValue, tmp);
+
+	xsmcSetInteger(tmp, kFlashWriteAlign);
+	xsmcSet(xsResult, xsID_writeAlign, tmp);
 }

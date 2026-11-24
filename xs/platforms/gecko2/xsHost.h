@@ -199,6 +199,7 @@ uint32_t gecko_memory_remaining(void);
 
 #define kFlashStart ((uintptr_t)0x08000000)
 #define kFlashSectorSize (0x2000)
+#define kFlashWriteAlign (8)		// flash programs 64-bit double-words, each at most twice per erase
 
 extern uint8_t _MODPREF_start;
 
