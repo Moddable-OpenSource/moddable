@@ -87,10 +87,11 @@ extern uint8_t ESP_isReadable(void);
 
 extern uint32_t gecko_milliseconds();
 extern void gecko_delay(uint32_t ms);
+extern void gecko_delay_us(uint32_t us);
 
 #define modMilliseconds() gecko_milliseconds()
 #define modDelayMilliseconds(ms) gecko_delay(ms)
-#define modDelayMicroseconds(us) gecko_delay(((us) + 500) / 1000)
+#define modDelayMicroseconds(us) gecko_delay_us(us)
 
 extern void modTimersExecute(void);
 extern int modTimersNext(void);
