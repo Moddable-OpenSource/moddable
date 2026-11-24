@@ -359,7 +359,11 @@ int modMessagePostToMachine(xsMachine *the, uint8_t *message, uint16_t messageLe
 	return 0;
 }
 
-#define kMessagePoolCount (2)
+/* Messages for interrupt handlers, which cannot malloc. defines.task.messagePool sets the count. */
+#ifndef MODDEF_TASK_MESSAGEPOOL
+	#define MODDEF_TASK_MESSAGEPOOL (2)
+#endif
+#define kMessagePoolCount (MODDEF_TASK_MESSAGEPOOL)
 static modMessageRecord gMessagePool[kMessagePoolCount];
 
 int modMessagePostToMachineFromPool(xsMachine *the, modMessageDeliver callback, void *refcon)
