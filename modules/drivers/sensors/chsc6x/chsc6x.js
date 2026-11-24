@@ -44,11 +44,14 @@
 class CHSC6X {
 	#io;
 	#data = new Uint8Array(5);
+	#touched = false;
 
 	constructor(options) {
 		const {sensor, interrupt, onSample} = options;
 		if (!interrupt || !onSample)
 			throw new Error("interrupt and onSample required");
+		if ("target" in options)
+			this.target = options.target;
 
 		const io = this.#io = new sensor.io({
 			hz: 400_000,
@@ -73,13 +76,18 @@ class CHSC6X {
 		this.#io?.close();
 		this.#io = undefined;
 	}
-	configure(options) {
+	configure(/* options */) {
 	}
 	sample() {
 		const data = this.#data;
 		this.#io.read(data);
-		if ((1 !== data[0]) || (0x40 === (data[1] & 0xC0)))
+		if ((1 !== data[0]) || (0x40 === (data[1] & 0xC0))) {		// no touch: [] once to end the touch (as CST816S does), then undefined
+			if (!this.#touched)
+				return;
+			this.#touched = false;
 			return [];
+		}
+		this.#touched = true;
 		return [{x: data[2], y: data[4], id: 0}];
 	}
 	get configuration() {

@@ -148,6 +148,8 @@ class BMP384 {
 		this.#io?.close();
 		this.#io = undefined;
 	}
+	configure(/* options */) {
+	}
 	sample() {
 		const io = this.#io;
 		if ((io.readUint8(Register.STATUS) & DRDY) !== DRDY)
