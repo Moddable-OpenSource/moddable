@@ -248,7 +248,8 @@ typedef va_list c_va_list;
 #define c_snprintf snprintf
 #define c_fprintf fprintf
 
-#define c_exit exit
+extern void gecko_reset(void);
+#define c_exit(n) gecko_reset()		// reset, as other microcontroller ports do; newlib exit() spins forever in _exit
 
 #define MY_MALLOC 0
 #if MY_MALLOC
