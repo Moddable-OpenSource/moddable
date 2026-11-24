@@ -61,7 +61,7 @@ class Signature extends Native("xs_signature_destructor") {
 			hash = options.hash;
 			if ((undefined !== hash) && !(Hashes.includes(hash) && Digest.supports({algorithm: hash})))		// known here, and in this build
 				throw new RangeError("unsupported hash");
-			if ((undefined !== hash) && !deterministic())
+			if ((undefined !== hash) && ("private" === i.type) && !deterministic())		// verification is ordinary ECDSA
 				throw new RangeError("deterministic ECDSA not in build");
 			if (undefined !== options.saltLength)
 				throw new RangeError("saltLength not supported by algorithm");
