@@ -1004,9 +1004,13 @@ void fxArrayLengthSetter(txMachine* the)
 	}
 	if (!array) {
 		txSlot* property = mxBehaviorSetProperty(the, instance, mxID(_length), 0, XS_OWN);
-		txSlot* value =  mxArgv(0);
-		property->kind = value->kind;
-		property->value = value->value;
+		if (property) {
+			txSlot* value =  mxArgv(0);
+			property->kind = value->kind;
+			property->value = value->value;
+		}
+		else if (the->frame->next->flag & XS_STRICT_FLAG)
+			mxTypeError("set length: not extensible");
 		return;
 	}
 #if mxAliasInstance
