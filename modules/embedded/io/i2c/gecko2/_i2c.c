@@ -512,7 +512,12 @@ void _xs_i2c_read(xsMachine *the)
 		length = (xsUnsignedValue)xsmcToInteger(xsArg(0));
 		buffer = xsmcSetArrayBuffer(xsResult, NULL, length);
 	}
-	err = i2cTransfer(i2c, NULL, 0, buffer, (int)length, stop);
+	if (!length) {		// SMBus readQuick
+		uint8_t ignore;
+		err = i2cTransfer(i2c, NULL, 0, &ignore, 1, stop);
+	}
+	else
+		err = i2cTransfer(i2c, NULL, 0, buffer, (int)length, stop);
 	if (err)
 		i2cFail(the, err);
 }
