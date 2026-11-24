@@ -198,6 +198,16 @@ A pin number is `port * 16 + index`. PA0 is 0, PB0 is 16, PC0 is 32, and PD0 is 
 
 The host clock is the 39 MHz HFXO, multiplied by the DPLL to 78 MHz (`N` 3039, `M` 1519) and selected as `SYSCLK`. The HFXO load capacitance is the factory token, or 140 when that token is blank. The C heap is 494 KB and the C stack is 8 KB. The JavaScript `creation.static` block is 398 KB, which must stay smaller than that heap. On a Bluetooth image, libc `malloc` is the Silicon Labs memory manager, so the JavaScript block and the Bluetooth host share that heap.
 
+Interrupt handlers, such as the ones behind `embedded:io/digital` and `embedded:io/serial`, post their notifications from a fixed pool of messages because they cannot allocate memory. The pool holds 2 messages. When it is full, the runtime traces `message pool full` and the notification waits for the next interrupt. A full pool is a configuration error: applications with many instances that receive interrupts at the same time should make the pool larger with `defines.task.messagePool`:
+
+```json
+"defines": {
+	"task": {
+		"messagePool": 4
+	}
+}
+```
+
 The tail of internal flash is three regions of 8 KB pages. `xs_test` is 32 KB (`embedded:storage/flash`, include `$(MODDABLE)/modules/io/flash`). `storage` is the 128 KB littlefs volume (`embedded:storage/files`, include `$(MODDABLE)/modules/io/files`). Key-Value is the last 16 KB (`embedded:storage/key-value`, include `$(MODDABLE)/modules/io/storage`). It does not use nvm3.
 
 <a id="bluetooth"></a>
