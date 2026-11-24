@@ -437,6 +437,18 @@ void modMachineTaskUninit(xsMachine *the)
 	}
 }
 
+/*
+	reset
+*/
+
+/* c_exit. USART_Tx returns while the last bytes, such as the debugger's
+   "XS abort" message, are still in the FIFO. */
+void gecko_reset(void)
+{
+	gecko_delay_us(2000);
+	NVIC_SystemReset();
+}
+
 
 
 

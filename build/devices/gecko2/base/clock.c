@@ -158,7 +158,6 @@ void gecko_delay(uint32_t ms)
 		EMU_EnterEM1();
 	delayCycles(SysTick->LOAD - at);
 }
-}
 
 /* Sleep until ms elapse or gecko_schedule is called: by a message post, the
  * debugger UART, or the Bluetooth stack's host wakeup (lib/sisdk/sl_bluetooth.c).
