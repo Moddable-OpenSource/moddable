@@ -134,7 +134,6 @@ typedef struct {
 	uint8_t isClose;
 	uint8_t op;
 	uint8_t stopDescriptors;
-	uint8_t readableInFlight;
 	uint16_t mtu;
 	ServiceChunk *services;
 	int serviceCount;
@@ -153,6 +152,7 @@ typedef struct {
 static BLEScanner gScanner = C_NULL;
 static GATTClient gClient = C_NULL;
 static uint8_t gBooted = 0;
+static uint8_t gReadablePosted = 0;
 
 static void startScan(BLEScanner scan, int fromEvent);
 static void queueScanReadable(BLEScanner scan);
@@ -243,25 +243,34 @@ static int getUUIDList(xsMachine *the, xsSlot *items, UUIDRecord **uuids, int *c
 	int length;
 	int i;
 
-	if (!xsmcGet(tmp, *items, xsID_length))
-		return -1;
-	length = xsmcToInteger(tmp);
-	*count = length;
-	*uuids = C_NULL;
-	if (!length)
-		return 0;
-	*uuids = c_malloc(sizeof(UUIDRecord) * length);
-	if (!*uuids)
-		return -1;
-	for (i = 0; i < length; i++) {
-		xsmcGetIndex(tmp, *items, i);
-		if (parseUUID(xsmcToString(tmp), &(*uuids)[i])) {
-			c_free(*uuids);
-			*uuids = C_NULL;
+	xsTry {
+		*uuids = C_NULL;
+		if (!xsmcGet(tmp, *items, xsID_length))
+			goto done;
+		length = xsmcToInteger(tmp);
+		*count = length;
+		if (!length)
+			goto done;
+		*uuids = c_malloc(sizeof(UUIDRecord) * length);
+		if (!*uuids)
 			return -1;
+		for (i = 0; i < length; i++) {
+			xsmcGetIndex(tmp, *items, i);
+			if (parseUUID(xsmcToString(tmp), &(*uuids)[i])) {
+				c_free(*uuids);
+				*uuids = C_NULL;
+				goto done;
+			}
 		}
+		done:
+			;
 	}
-	return 0;
+	xsCatch {
+		if (*uuids)
+			c_free(*uuids);
+		*uuids = C_NULL;
+	}
+	return *uuids ? 0 : -1;
 }
 
 static int uuidInList(uint8_t len, const uint8_t *bytes, const UUIDRecord *uuids, int count)
@@ -382,11 +391,47 @@ static void appendRead(GATTClient gc, uint16_t offset, const uint8_t *data, uint
 		c_memmove(gc->readBytes + offset, data, length);
 }
 
+/* Call onReadable with the number of queued values. The caller is in host
+   scope (xsBeginHost or a host function). */
+static void callReadable(GATTClient gc)
+{
+	xsMachine *the = gc->the;
+	ValueRecord *walker;
+	int count = 0;
+
+	for (walker = gc->values; walker; walker = walker->next)
+		count++;
+	xsmcSetInteger(xsResult, count);
+	xsCallFunction1(xsReference(gc->onReadable), gc->obj, xsResult);
+}
+
+/* At most one client exists, so the message carries no pointer: the delivery
+   uses gClient, which may by then be gone or replaced. */
+static void deliverReadable(void *machine, void *refcon, uint8_t *message, uint16_t messageLength)
+{
+	GATTClient gc = gClient;
+
+	(void)machine;
+	(void)refcon;
+	(void)message;
+	(void)messageLength;
+	gReadablePosted = 0;
+	if (!gc || !gc->connected || !gc->values || !gc->onReadable)		// after a disconnect, onClosed delivers what remains
+		return;
+	xsBeginHost(gc->the);
+		callReadable(gc);
+	xsEndHost(gc->the);
+}
+
+/* Runs inside sl_bt_on_event. Copy the value and return, so the stack drains
+   its event queue while JavaScript runs. Queued events share the stack's
+   buffer pool with incoming data, and when that pool runs out the stack
+   discards queued events (system_resource_exhausted, num_buffers_discarded)
+   rather than holding off the peer. onReadable runs on the run loop. */
 static void queueValue(GATTClient gc, uint16_t handle, const uint8_t *data, uint16_t length)
 {
 	ValueRecord *value;
 	ValueRecord *walker;
-	int count = 0;
 
 	value = c_malloc(sizeof(ValueRecord) + length);
 	if (!value)
@@ -403,17 +448,11 @@ static void queueValue(GATTClient gc, uint16_t handle, const uint8_t *data, uint
 			;
 		walker->next = value;
 	}
-	if (gc->readableInFlight || !gc->onReadable)
+	if (gReadablePosted || !gc->onReadable)
 		return;
-	for (walker = gc->values; walker; walker = walker->next)
-		count++;
-	gc->readableInFlight = 1;
-	xsBeginHost(gc->the);
-		xsmcSetInteger(xsResult, count);
-		xsCallFunction1(xsReference(gc->onReadable), gc->obj, xsResult);
-	xsEndHost(gc->the);
-	if (gClient == gc)
-		gc->readableInFlight = 0;
+	gReadablePosted = 1;
+	if (modMessagePostToMachine(gc->the, C_NULL, 0, deliverReadable, C_NULL))
+		gReadablePosted = 0;
 }
 
 static void deliverScan(BLEScanner scan)
@@ -707,7 +746,7 @@ static void deliverSecured(GATTClient gc, uint8_t mode, uint8_t bonding)
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, bonding != 0xff);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, 16);
+		xsmcSetInteger(tmp, 16 * 8);		// bits
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction1(xsReference(gc->onSecured), gc->obj, xsResult);
 	xsEndHost(gc->the);
@@ -733,9 +772,19 @@ static void onClosed(GATTClient gc, uint16_t reason)
 	gc->connected = 0;
 	gc->connecting = 0;
 	gc->pendingConnect = 0;
-	if (gc->isClose)
+	if (gc->isClose) {
 		finish(gc, 0, 1);
-	else if (gc->request)
+		return;
+	}
+	if (gc->values && gc->onReadable) {
+		// values received before the disconnect are delivered before it is reported
+		xsBeginHost(gc->the);
+			callReadable(gc);
+		xsEndHost(gc->the);
+		if (gClient != gc)		// closed from onReadable
+			return;
+	}
+	if (gc->request)
 		finish(gc, (int)reason, 1);
 	else if (gc->onError) {
 		xsBeginHost(gc->the);
@@ -980,28 +1029,28 @@ static const xsHostHooks xsBLEScannerHooks = {
 
 void xs_gapclient_build(xsMachine *the)
 {
-	BLEScanner scan;
-	xsSlot *onReadable;
-	xsSlot *onError;
-
 	if (SL_STATUS_OK != gecko2_bt_ensure())
 		xsUnknownError("bluetooth init failed");
 	if (gScanner)
 		xsUnknownError("only one");
 
 	builtinInitializeTarget(the);
-	onReadable = builtinGetCallback(the, xsID_onReadable);
-	onError = builtinGetCallback(the, xsID_onError);
-	scan = c_calloc(1, sizeof(BLEScannerRecord));
-	if (!scan)
-		xsUnknownError("no memory");
+	xsSlot *onReadable = builtinGetCallback(the, xsID_onReadable);
+	xsSlot *onError = builtinGetCallback(the, xsID_onError);
 
+	UUIDRecord *filters = C_NULL;
+	int filterCount = 0;
 	xsmcVars(1);
 	if (xsmcGet(xsVar(0), xsArg(0), xsID_services)) {
-		if (getUUIDList(the, &xsVar(0), &scan->filters, &scan->filterCount)) {
-			c_free(scan);
+		if (getUUIDList(the, &xsVar(0), &filters, &filterCount))
 			xsUnknownError("invalid uuid");
-		}
+	}
+
+	BLEScanner scan = c_calloc(1, sizeof(BLEScannerRecord));
+	if (!scan) {
+		if (filters)
+			c_free(filters);
+		xsUnknownError("no memory");
 	}
 
 	xsmcSetHostData(xsThis, scan);
@@ -1012,6 +1061,8 @@ void xs_gapclient_build(xsMachine *the)
 	scan->onReadable = onReadable;
 	scan->onError = onError;
 	scan->advertisementConstructor = xsmcToReference(xsArg(1));
+	scan->filters = filters;
+	scan->filterCount = filterCount;
 	gScanner = scan;
 	if (gBooted)
 		startScan(scan, 0);
@@ -1336,7 +1387,7 @@ void xs_gattclient_getDescriptors(xsMachine *the)
 {
 	GATTClient gc = xsmcGetHostDataValidate(xsThis, (void *)&xsGATTClientHooks);
 	CharacteristicChunk *gcc = xsmcGetHostChunkValidate(xsArg(1), xs_gattclientcharacteristic_destructor);
-	sl_status_t status;
+	uint16_t handle = gcc->handle;
 
 	gc->request = xsmcToReference(xsArg(0));
 	gc->responsePrototype = xsmcToReference(xsArg(3));
@@ -1346,7 +1397,7 @@ void xs_gattclient_getDescriptors(xsMachine *the)
 		finish(gc, (int)SL_STATUS_INVALID_PARAMETER, 0);
 		return;
 	}
-	status = sl_bt_gatt_discover_descriptors(gc->conn, gcc->handle);
+	sl_status_t status = sl_bt_gatt_discover_descriptors(gc->conn, handle);
 	if (status)
 		finish(gc, (int)status, 0);
 }

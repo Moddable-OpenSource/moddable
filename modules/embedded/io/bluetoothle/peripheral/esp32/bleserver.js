@@ -40,29 +40,35 @@ class GATTServer extends Native("xs_gattserver_destructor") {
 	constructor(options) {
 		super();
 		native("xs_gattserver_build").call(this, options, GATTServerConnection.prototype, GATTServerCharacteristic.prototype);
-		const services = options.services;
-		for (let i = 0; i < services.length; i++) {
-			const service = services[i];
-			if ("1800" !== service.uuid) {
-				this.addService(service);
-				continue;
+		try {
+			const services = options.services;
+			for (let i = 0; i < services.length; i++) {
+				const service = services[i];
+				if ("1800" !== service.uuid) {
+					this.addService(service);
+					continue;
+				}
+				let name, appearance;
+				service.characteristics?.forEach(characteristic => {
+					if ("2a00" === characteristic.uuid) {
+						name = characteristic.value;
+						if (undefined === name)
+							options.onWarning?.(`service 1800, characteristic 2a00 must have static value with NimBLE`);
+					}
+					else if ("2a01" === characteristic.uuid) {
+						appearance = characteristic.value;
+						if (undefined === appearance)
+							options.onWarning?.(`service 1800, characteristic 2a01 must have static value with NimBLE`);
+					}
+					else
+						options.onWarning?.(`service 1800, characteristic ${characteristic} unsupported with NimBLE`);
+				});
+				native("xs_gattserver_configure").call(this, name, appearance);
 			}
-			let name, appearance;
-			service.characteristics?.forEach(characteristic => {
-				if ("2a00" === characteristic.uuid) {
-					name = characteristic.value;
-					if (undefined === name)
-						options.onWarning?.(`service 1800, characteristic 2a00 must have static value with NimBLE`);
-				}
-				else if ("2a01" === characteristic.uuid) {
-					appearance = characteristic.value;
-					if (undefined === appearance)
-						options.onWarning?.(`service 1800, characteristic 2a01 must have static value with NimBLE`);
-				}
-				else
-					options.onWarning?.(`service 1800, characteristic ${characteristic} unsupported with NimBLE`);
-			});
-			native("xs_gattserver_configure").call(this, name, appearance);
+		}
+		catch (e) {		// xs_gattserver_build registered the server: release it so a later constructor can succeed
+			this.close();
+			throw e;
 		}
 	}
 	close() { return native("xs_gattserver_close").call(this); }
