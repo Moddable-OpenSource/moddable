@@ -336,9 +336,16 @@ BLE_CFG = \
 $(BLE_CFG_DIR):
 	mkdir -p $(BLE_CFG_DIR)
 
+# Stack buffer memory. With the SDK's 3150 the pool is 2553 bytes, and about
+# 1650 are free once a central is connected. Four back-to-back notifications
+# (MTU 247) then exhaust it while JavaScript handles the first, and the stack
+# discards one (system_resource_exhausted). 8192 gives a 6693 byte pool.
+GECKO2_BT_BUFFER_SIZE ?= 8192
+
 $(BLE_CFG_DIR)/sl_bluetooth_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/config/sl_bluetooth_config.h | $(BLE_CFG_DIR)
 	sed -e 's/SL_BT_CONFIG_SET_CUSTOM_ADDRESS_FROM_NVM3  (1)/SL_BT_CONFIG_SET_CUSTOM_ADDRESS_FROM_NVM3  (0)/' \
-		-e 's/SL_BT_CONFIG_MAX_TX_POWER     (80)/SL_BT_CONFIG_MAX_TX_POWER     (100)/' $< > $@
+		-e 's/SL_BT_CONFIG_MAX_TX_POWER     (80)/SL_BT_CONFIG_MAX_TX_POWER     (100)/' \
+		-e 's/SL_BT_CONFIG_BUFFER_SIZE    (3150)/SL_BT_CONFIG_BUFFER_SIZE    ($(GECKO2_BT_BUFFER_SIZE))/' $< > $@
 
 $(BLE_CFG_DIR)/sl_bluetooth_connection_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/config/sl_bluetooth_connection_config.h | $(BLE_CFG_DIR)
 	sed -e 's/SL_BT_CONFIG_MAX_CONNECTIONS     (4)/SL_BT_CONFIG_MAX_CONNECTIONS     (1)/' $< > $@
