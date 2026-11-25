@@ -41,7 +41,7 @@ class GATTServer extends Native("xs_gattserver_destructor") {
 		super();
 		native("xs_gattserver_build").call(this, options, GATTServerConnection.prototype, GATTServerCharacteristic.prototype);
 		try {
-			const services = options.services;
+			const services = options.services ?? [];
 			for (let i = 0; i < services.length; i++) {
 				const service = services[i];
 				if ("1800" !== service.uuid) {
@@ -165,7 +165,7 @@ function convert(ad) {
 				if (ArrayBuffer.isView(value))
 					bytes.set(new Uint8Array(value.buffer, value.byteOffset, value.byteLength), offset);
 				else
-					bytes.set(new Uint8Array(value.buffer), offset);
+					bytes.set(new Uint8Array(value), offset);
 				break;
 
 			case "flags":
@@ -182,7 +182,7 @@ function convert(ad) {
 					buffer.resize(offset + value.byteLength + 2);
 					bytes[offset++] = value.byteLength + 1;
 					bytes[offset++] = name;
-					bytes.set(value, offset);
+					bytes.set(ArrayBuffer.isView(value) ? value : new Uint8Array(value), offset);
 				}
 				else
 					throw new Error("unrecognized " + name);

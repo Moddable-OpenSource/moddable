@@ -1182,18 +1182,21 @@ void xs_gattserver_build(xsMachine *the)
 		immediate = xsmcTest(xsVar(1));
 		xsmcGet(xsVar(1), xsVar(0), xsID_bond);
 		bond = xsmcTest(xsVar(1));
-		xsmcGet(xsVar(1), xsVar(0), xsID_display);
-		display = xsmcTest(xsVar(1));
-		xsmcGet(xsVar(1), xsVar(0), xsID_keyboard);
-		if (xsStringType == xsmcTypeOf(xsVar(1))) {
-			if (c_strcmp("yes/no", xsmcToString(xsVar(1))))
-				xsRangeError("bad value");
-			keyboard = 2;
-			if (0 == display)
-				xsUnknownError("missing display");
+		if (xsmcGet(xsVar(1), xsVar(0), xsID_ioCapabilities)) {
+			char *ioCap = xsmcToString(xsVar(1));
+			if (0 == c_strcmp(ioCap, "display"))
+				display = 1;
+			else if (0 == c_strcmp(ioCap, "numbers"))
+				keyboard = 1;
+			else if (0 == c_strcmp(ioCap, "display+numbers")) {
+				display = 1;
+				keyboard = 1;
+			}
+			else if (0 == c_strcmp(ioCap, "display+confirm")) {
+				display = 1;
+				keyboard = 2;
+			}
 		}
-		else
-			keyboard = xsmcTest(xsVar(1));
 		if (authenticate && !(keyboard || display))
 			xsUnknownError("authenticate requires keyboard and/or display");
 		secure = 1;
@@ -1313,11 +1316,13 @@ void xs_gattserver_addService(xsMachine *the)
 	xsmcGet(xsVar(0), xsArg(0), xsID_uuid);
 	if (parseUUID(xsmcToString(xsVar(0)), &uuid))
 		xsRangeError("bad uuid");
-	xsmcGet(xsVar(0), xsArg(0), xsID_characteristics);
-	xsmcGet(xsVar(1), xsVar(0), xsID_length);
-	characteristicsLength = xsmcToInteger(xsVar(1));
-	if (characteristicsLength <= 0)
-		xsRangeError("invalid characteristics");
+	characteristicsLength = 0;
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_characteristics)) {
+		xsmcGet(xsVar(1), xsVar(0), xsID_length);
+		characteristicsLength = xsmcToInteger(xsVar(1));
+		if (characteristicsLength < 0)
+			xsRangeError("invalid characteristics");
+	}
 
 	service = c_calloc(1, sizeof(ServiceRecord) + (characteristicsLength * sizeof(CharacteristicRecord)));
 	if (!service)
@@ -1332,10 +1337,8 @@ void xs_gattserver_addService(xsMachine *the)
 			xsmcGet(xsVar(2), xsVar(1), xsID_uuid);
 			if (parseUUID(xsmcToString(xsVar(2)), &gsc->uuid))
 				xsRangeError("bad uuid");
-			xsmcGet(xsVar(2), xsVar(1), xsID_properties);
-			if (!xsmcTest(xsVar(2)))
-				xsUnknownError("properties missing");
-			gsc->properties = xsmcToInteger(xsVar(2));
+			if (xsmcGet(xsVar(2), xsVar(1), xsID_properties))
+				gsc->properties = xsmcToInteger(xsVar(2));
 			if (xsmcGet(xsVar(2), xsVar(1), xsID_value))
 				gsc->bytes = takeBytes(the, &xsVar(2), &gsc->byteLength);
 			else {
