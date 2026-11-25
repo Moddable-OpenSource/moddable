@@ -1,6 +1,6 @@
 # Using the Moddable SDK with Gecko2
 Copyright 2026 Moddable Tech, Inc.<BR>
-Revised: November 12, 2026
+Revised: November 23, 2026
 
 This document is a guide to building apps for Silicon Labs Series 2 EFR32 parts using the Moddable SDK. Series 1 boards stay on the [gecko](../gecko/GeckoBuild.md) platform.
 
@@ -152,6 +152,8 @@ For issues that are common on macOS, Windows, and Linux, see the [Troubleshootin
 If Commander reports that it cannot connect to a J-Link, check the USB cable, leave the power switch on AEM, and confirm `commander adapter probe` lists the kit. Set `GECKO_SERIAL` to the VCOM device when the port name is not the first `/dev/cu.usbmodem*` or `/dev/cu.JLink*` match.
 
 The debugger UART is USART0, TX PA5, RX PA6, 115200 8N1, no flow control. There is no VCOM enable pin. In a debug or instrumented build those two pins and USART0 are reserved. This USART is not `serial.default`.
+
+The `port` of an `embedded:io/serial` instance is the EUSART number. Port 1, EUSART1, is the default and the only port on MG24. MG26 also has ports 2 and 3. EUSART0 is not a port: it is the low-energy instance, and it does not transmit at the clock a UART uses. SPI shares EUSART1 and later, taking the first one that is not already open. The receive and transmit buffers are 256 bytes each. Change them with `defines.serial.rx.bufsize` and `defines.serial.tx.bufsize`, each a power of two.
 
 <a id="win"></a>
 ## Windows
