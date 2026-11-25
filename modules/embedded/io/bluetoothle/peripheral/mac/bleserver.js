@@ -38,7 +38,7 @@ class GATTServer extends Native("BLEServer_destructor") {
 		if ("target" in options)
 			this.target = options.target;
 		native("BLEServer_build").call(this, options, GATTServerConnection.prototype, GATTServerCharacteristic.prototype);
-		const services = options.services;
+		const services = options.services ?? [];
 		for (let i = 0; i < services.length; i++) {
 			const service = services[i];
 			const uuid = service.uuid;

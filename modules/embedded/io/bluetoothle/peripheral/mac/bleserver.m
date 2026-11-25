@@ -334,23 +334,22 @@ void BLEServer_addService(xsMachine *the)
 	xsmcVars(5);
 	BLEServer server = (BLEServer)xsmcGetHostDataValidate(xsThis, (void *)&BLEServerHooks);
 	CBUUID* uuid;
-	xsmcGet(xsVar(0), xsArg(0), xsID_characteristics);
-	xsmcGet(xsVar(1), xsVar(0), xsID_length);
-	int characteristicsLength = xsmcToInteger(xsVar(1)), characteristicIndex;
-	if (characteristicsLength < 0)
-		xsRangeError("invalid characteristics");
+	int characteristicsLength = 0, characteristicIndex;
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_characteristics)) {
+		xsmcGet(xsVar(1), xsVar(0), xsID_length);
+		characteristicsLength = xsmcToInteger(xsVar(1));
+		if (characteristicsLength < 0)
+			xsRangeError("invalid characteristics");
+	}
 	NSMutableArray* characteristics = [NSMutableArray arrayWithCapacity:characteristicsLength];
 	for (characteristicIndex = 0; characteristicIndex < characteristicsLength; characteristicIndex++) {
 		xsmcGetIndex(xsVar(1), xsVar(0), characteristicIndex);
 		xsmcGet(xsVar(2), xsVar(1), xsID_uuid);
 		CBUUID* uuid = [CBUUID UUIDWithString:[NSString stringWithUTF8String:xsmcToString(xsVar(2))]];
 		NSData* value = nil;
-		xsmcGet(xsVar(2), xsVar(1), xsID_properties);
-		if (!xsmcTest(xsVar(2)))
-			xsUnknownError("no properties");
-		CBCharacteristicProperties properties = xsmcToInteger(xsVar(2));
-		if (properties < 0)
-			xsRangeError("invalid properties");
+		CBCharacteristicProperties properties = 0;
+		if (xsmcGet(xsVar(2), xsVar(1), xsID_properties))
+			properties = xsmcToInteger(xsVar(2));
 		CBAttributePermissions permissions = 0;
 		if (properties & CBCharacteristicPropertyRead) {
 			permissions |= CBAttributePermissionsReadable;
