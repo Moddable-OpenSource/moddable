@@ -13,7 +13,7 @@
 			"include": "./flash"
 		},
 		"gecko2": {
-			"include": "./flash"
+			"include": "./gecko2"
 		},
 		"pebble": {
 			"include": "./pebble"

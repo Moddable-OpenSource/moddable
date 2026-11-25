@@ -210,7 +210,9 @@ Interrupt handlers, such as the ones behind `embedded:io/digital` and `embedded:
 }
 ```
 
-The tail of internal flash is three regions of 8 KB pages. `xs_test` is 32 KB (`embedded:storage/flash`, include `$(MODDABLE)/modules/io/flash`). `storage` is the 128 KB littlefs volume (`embedded:storage/files`, include `$(MODDABLE)/modules/io/files`). Key-Value is the last 16 KB (`embedded:storage/key-value`, include `$(MODDABLE)/modules/io/storage`). It does not use nvm3.
+The tail of internal flash is regions of 8 KB pages. NVM3, Silicon Labs' object store, is 40 KB. It holds Key-Value storage (`embedded:storage/key-value`, include `$(EMBEDDED)/storage/key-value`), the Bluetooth stack's built-in bonding database, and PSA Internal Trusted Storage, and is in every image that uses one of them. `xs_test` is 32 KB (`embedded:storage/flash`, include `$(EMBEDDED)/storage/flash`). `storage` is the 128 KB littlefs volume (`embedded:storage/files`, include `$(EMBEDDED)/storage/files`). The last 16 KB is not used. Flashing an application does not erase them. To erase Key-Value storage and forget all bonds, erase NVM3, for example `flash erase_address 0x0814A000 0xA000` in OpenOCD on MG24.
+
+Key-Value storage holds at most 128 values in all domains together. A domain name is at most 31 bytes and a key at most 63. A value and its names share one NVM3 object of at most 254 bytes: 3 bytes of header, the domain, the key, then the value. A write past these limits throws (`full`, or `RangeError` for a value that is too big).
 
 <a id="bluetooth"></a>
 ## Bluetooth
