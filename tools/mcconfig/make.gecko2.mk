@@ -306,6 +306,13 @@ PSA_CONFIG = ble
 else ifeq ($(GECKO2_PSA_RNG),1)
 PSA_CONFIG = ble
 endif
+# NVM3: PSA Internal Trusted Storage (persistent keys, the Bluetooth bonding database) and
+# embedded:storage/key-value (GECKO2_NVM3, set by its manifest) use the default instance
+ifneq ($(PSA_CONFIG)$(GECKO2_NVM3),)
+include $(GECKO2_LIB)/sisdk/nvm3.mk
+LINK_OBJ += $(NVM3_OBJ)
+C_INCLUDES += $(NVM3_INCLUDES)
+endif
 ifdef PSA_CONFIG
 include $(GECKO2_LIB)/sisdk/psa_$(PSA_CONFIG).mk
 C_INCLUDES += $(PSA_INCLUDES)
@@ -331,6 +338,7 @@ BLE_CFG = \
 	$(BLE_CFG_DIR)/sl_bluetooth_connection_config.h \
 	$(BLE_CFG_DIR)/sl_bt_dynamic_gattdb_config.h \
 	$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h \
+	$(GECKO2_LIB)/sisdk/nvm3/nvm3_default_config.h \
 	$(PSA_CFG)
 
 $(BLE_CFG_DIR):
