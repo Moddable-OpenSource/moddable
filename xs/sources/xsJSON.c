@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2017  Moddable Tech, Inc.
+ * Copyright (c) 2016-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  * 
@@ -36,6 +36,14 @@
  */
 
 #include "xsAll.h"
+
+#if defined(__GNUC__)
+	#define mxNoInline __attribute__((noinline))
+#elif defined(_MSC_VER)
+	#define mxNoInline __declspec(noinline)
+#else
+	#define mxNoInline
+#endif
 
 enum {
 	XS_NO_JSON_TOKEN,
@@ -91,9 +99,9 @@ static void fxStringifyJSON(txMachine* the, txJSONStringifier* theStringifier);
 static void fxStringifyJSONCharacter(txMachine* the, txJSONStringifier* theStringifier, txInteger character);
 static void fxStringifyJSONChars(txMachine* the, txJSONStringifier* theStringifier, char* s, txSize theSize);
 static void fxStringifyJSONIndent(txMachine* the, txJSONStringifier* theStringifier);
-static void fxStringifyJSONInteger(txMachine* the, txJSONStringifier* theStringifier, txInteger theInteger);
+static mxNoInline void fxStringifyJSONInteger(txMachine* the, txJSONStringifier* theStringifier, txInteger theInteger);
 static void fxStringifyJSONName(txMachine* the, txJSONStringifier* theStringifier, txInteger* theFlag);
-static void fxStringifyJSONNumber(txMachine* the, txJSONStringifier* theStringifier, txNumber theNumber);
+static mxNoInline void fxStringifyJSONNumber(txMachine* the, txJSONStringifier* theStringifier, txNumber theNumber);
 static void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, txInteger* theFlag);
 static void fxStringifyJSONString(txMachine* the, txJSONStringifier* theStringifier, txString theString);
 static void fxStringifyJSONUnicodeEscape(txMachine* the, txJSONStringifier* theStringifier, txInteger character);
@@ -910,7 +918,7 @@ void fxStringifyJSONIndent(txMachine* the, txJSONStringifier* theStringifier)
 
 void fxStringifyJSONInteger(txMachine* the, txJSONStringifier* theStringifier, txInteger theInteger)
 {
-	char aBuffer[256];
+	char aBuffer[128];
 	fxIntegerToString(the, theInteger, aBuffer, sizeof(aBuffer));
 	fxStringifyJSONChars(the, theStringifier, aBuffer, (txSize)c_strlen(aBuffer));
 }
@@ -945,7 +953,7 @@ void fxStringifyJSONNumber(txMachine* the, txJSONStringifier* theStringifier, tx
 {
 	int fpclass = c_fpclassify(theNumber);
 	if ((fpclass != C_FP_NAN) && (fpclass != C_FP_INFINITE)) {
-		char aBuffer[256];
+		char aBuffer[128];
 		fxNumberToString(the, theNumber, aBuffer, sizeof(aBuffer), 0, 0);
 		fxStringifyJSONChars(the, theStringifier, aBuffer, (txSize)c_strlen(aBuffer));
 	}
@@ -1062,10 +1070,10 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 				mxPushReference(anInstance);
 				mxGetID(mxID(_length));
 				aLength = fxToInteger(the, the->stack);
+				mxPop();
 				if (aLength > 0) {
 					theStringifier->level++;
 					aFlag = 4;
-					mxPop();
 					for (anIndex = 0; anIndex < aLength; anIndex++) {
 						mxPushReference(anInstance);
 						mxGetIndex(anIndex);
@@ -1138,6 +1146,7 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 			}
 			fxStringifyJSONChars(the, theStringifier, "null", 4);
 		}
+		mxPop(); // POP KEY
 	}
 	mxPop(); // POP VALUE
 }
