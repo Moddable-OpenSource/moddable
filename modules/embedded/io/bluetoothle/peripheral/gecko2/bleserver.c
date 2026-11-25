@@ -269,7 +269,7 @@ static uint8_t ioCapability(uint8_t keyboard, uint8_t display)
 static void hostFail(xsMachine *the, const char *message)
 {
 	xsBeginHost(the);
-		xsUnknownError(message);
+		xsUnknownError((char *)message);
 	xsEndHost(the);
 }
 
@@ -704,7 +704,7 @@ static void deliverSecured(BLEServer server, uint8_t handle, uint8_t encrypted, 
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, bonded);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, 16);
+		xsmcSetInteger(tmp, 16 * 8);	// bits
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction2(xsReference(server->onSecured), server->obj, xsReference(connection->obj), xsResult);
 	xsEndHost(server->the);
@@ -917,6 +917,7 @@ static void onClosed(BLEServer server, sl_bt_evt_connection_closed_t *event)
 			// connection->obj is the instance. xsmcSetHostData needs a slot that references it.
 			the->scratch = xsReference(connection->obj);
 			xsmcSetHostData(the->scratch, C_NULL);
+			xsmcSetHostDestructor(the->scratch, C_NULL);
 		xsEndHost(server->the);
 		c_free(connection);
 	}
@@ -1123,7 +1124,7 @@ void xs_gattserver_destructor(void *data)
 		server->haveSet = 0;
 	}
 
-	// end the connections. The JavaScript connection objects own the records and free them.
+	// end the connections. close() has already detached and freed them; at machine teardown the connection instances' destructors free the records.
 	for (connection = server->connections; connection; connection = connection->next) {
 		sl_bt_connection_close(connection->handle);
 		connection->server = C_NULL;
@@ -1242,6 +1243,33 @@ void xs_gattserver_close(xsMachine *the)
 {
 	BLEServer server = xsmcGetHostData(xsThis);
 	if (server && xsmcGetHostDataValidate(xsThis, (void *)&xsBLEServerHooks)) {
+		BLEConnection connection;
+		ServiceRecord *service;
+		int i;
+
+		/* Detach the instances the records reference, so none keeps host data
+		   that is freed here or a connection handle the stack may reuse. */
+		xsmcVars(1);
+		while ((connection = server->connections)) {
+			server->connections = connection->next;
+			sl_bt_connection_close(connection->handle);
+			xsVar(0) = xsReference(connection->obj);
+			xsmcSetHostData(xsVar(0), C_NULL);
+			xsmcSetHostDestructor(xsVar(0), C_NULL);
+			c_free(connection);
+		}
+		server->connectionCount = 0;
+		for (service = server->services; service; service = service->next) {
+			for (i = 0; i < service->characteristicsLength; i++) {
+				CharacteristicRecord *gsc = &service->characteristics[i];
+				if (gsc->obj) {
+					xsVar(0) = xsReference(gsc->obj);
+					xsmcSetHostData(xsVar(0), C_NULL);
+					xsmcSetHostDestructor(xsVar(0), C_NULL);
+				}
+			}
+		}
+
 		xsForget(server->obj);
 		xs_gattserver_destructor(server);
 		xsmcSetHostData(xsThis, C_NULL);
@@ -1514,6 +1542,7 @@ void xs_gattserverconnection_close(xsMachine *the)
 	connection = xsmcGetHostDataValidate(xsThis, xs_gattserverconnection_destructor);
 	sl_bt_connection_close(connection->handle);
 	xsmcSetHostData(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 	unlinkConnection(connection);
 	c_free(connection);
 	if (gServer)
