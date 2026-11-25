@@ -1347,8 +1347,11 @@ XS_CODE_JUMP:
 			mxBreak;
 		mxCase(XS_CODE_SET_RESULT)
 			slot = mxFrameResult;
-			if (!(slot->flag & XS_DONT_SET_FLAG))
-				*slot = *(mxStack++);
+			if (!(slot->flag & XS_DONT_SET_FLAG)) {
+				slot->kind = mxStack->kind;
+				slot->value = mxStack->value;
+			}
+			mxStack++;
 			mxNextCode(1);
 			mxBreak;
 		mxCase(XS_CODE_TARGET)
