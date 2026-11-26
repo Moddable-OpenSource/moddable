@@ -86,7 +86,7 @@
 		},
 		"gecko2": {
 			"creation": {
-				"static": 407552,
+				"static": 327680,
 				"stack": 512
 			},
 			"defines": {
