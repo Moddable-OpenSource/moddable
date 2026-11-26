@@ -22,6 +22,8 @@
 #include "xsHost.h"
 #include "mc.xs.h"
 #include "builtinCommon.h"
+#include "flash-gecko2.h"
+#include "geckoPins.h"
 
 /*
 	Internal flash tail, set by efr32mg26b510.ld. xs_test is the ECMA-419
@@ -31,14 +33,13 @@
 extern uint8_t _XSTEST_start;
 extern uint8_t _STORAGE_start;
 extern uint8_t _MODPREF_start;
+extern uint8_t _OTA_SLOT_A __attribute__((weak));
+extern uint8_t _OTA_SLOT_B __attribute__((weak));
+extern uint8_t _OTA_SLOT_SIZE __attribute__((weak));
 
-enum {
-	kGecko2FlashPartitionXSTest = 0,
-	kGecko2FlashPartitionStorage,
-	kGecko2FlashPartitionCount
+static const char *gPartitionNames[kGecko2FlashPartitionCount] = {
+	"running", "nextota", "xs_test", "storage", "external"
 };
-
-static const char *gPartitionNames[kGecko2FlashPartitionCount] = {"xs_test", "storage"};
 
 struct xsFlashIteratorRecord {
 	uint8_t		index;
@@ -49,7 +50,10 @@ typedef struct xsFlashIteratorRecord *xsFlashIterator;
 struct xsFlashRecord {
 	uint32_t	offset;
 	uint32_t	byteLength;
+	uint32_t	blockLength;
+	uint8_t		partition;
 	uint8_t		readOnly;
+	uint8_t		external;
 };
 typedef struct xsFlashRecord xsFlashRecord;
 typedef struct xsFlashRecord *xsFlash;
@@ -57,8 +61,23 @@ typedef struct xsFlashRecord *xsFlash;
 static uint8_t getPartitionRange(int partition, uint32_t *offset, uint32_t *byteLength)
 {
 	uintptr_t start, end;
+	uintptr_t slotA = (uintptr_t)&_OTA_SLOT_A;
+	uintptr_t slotB = (uintptr_t)&_OTA_SLOT_B;
+	uintptr_t slotSize = (uintptr_t)&_OTA_SLOT_SIZE;
 
 	switch (partition) {
+		case kGecko2FlashPartitionRunning:
+			if (!slotA)
+				return 0;
+			*offset = (uint32_t)(slotA - kFlashStart);
+			*byteLength = (uint32_t)slotSize;
+			return 0 != *byteLength;
+		case kGecko2FlashPartitionNextOTA:
+			if (!slotA || (slotSize <= kFlashSectorSize))
+				return 0;
+			*offset = (uint32_t)(slotB - kFlashStart);
+			*byteLength = (uint32_t)slotSize - kFlashSectorSize;
+			return 1;
 		case kGecko2FlashPartitionXSTest:
 			start = (uintptr_t)&_XSTEST_start;
 			end = (uintptr_t)&_STORAGE_start;
@@ -67,6 +86,12 @@ static uint8_t getPartitionRange(int partition, uint32_t *offset, uint32_t *byte
 			start = (uintptr_t)&_STORAGE_start;
 			end = (uintptr_t)&_MODPREF_start;
 			break;
+		case kGecko2FlashPartitionExternal:
+			if (!gecko2ExternalFlashPresent())
+				return 0;
+			*offset = 0;
+			*byteLength = gecko2ExternalFlashSize();
+			return 0 != *byteLength;
 		default:
 			return 0;
 	}
@@ -117,8 +142,17 @@ void xs_flashIterator_return(xsMachine *the)
 	xs_flashIterator_next(the);
 }
 
+static void releaseExternal(xsFlash flash)
+{
+	if (!flash || !flash->external)
+		return;
+	flash->external = 0;
+	gecko2ExternalFlashClose();
+}
+
 void xs_flashstorage_destructor(void *data)
 {
+	releaseExternal(data);
 }
 
 void xs_flashstorage_close(xsMachine *the)
@@ -126,7 +160,8 @@ void xs_flashstorage_close(xsMachine *the)
 	if (!xsmcGetHostChunk(xsThis))
 		return;
 
-	xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
+	xsFlash flash = xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
+	releaseExternal(flash);
 
 	xsmcSetHostChunk(xsThis, NULL, 0);
 	xsmcSetHostDestructor(xsThis, NULL);
@@ -146,19 +181,27 @@ void xs_flashstorage_open(xsMachine *the)
 	}
 	if ((kGecko2FlashPartitionCount == partition) || !getPartitionRange(partition, &flash.offset, &flash.byteLength))
 		xsUnknownError("can't find partition");
+	flash.partition = (uint8_t)partition;
+	flash.blockLength = (kGecko2FlashPartitionExternal == partition) ? gecko2ExternalFlashBlock() : kFlashSectorSize;
+	flash.external = (kGecko2FlashPartitionExternal == partition);
+	flash.readOnly = (kGecko2FlashPartitionRunning == partition);
 
 	if (xsmcGet(xsResult, xsArg(0), xsID_mode)) {
 		char *modeStr = xsmcToString(xsResult);
 		if (0 == c_strcmp(modeStr, "r"))
 			flash.readOnly = 1;
-		else if (0 == c_strcmp(modeStr, "r+"))
-			;
+		else if (0 == c_strcmp(modeStr, "r+")) {
+			if (flash.readOnly)
+				xsUnknownError("read-only partition");
+		}
 		else
 			xsRangeError("invalid mode");
 	}
 
 	if (kIOFormatBuffer != builtinInitializeFormat(the, kIOFormatBuffer))
 		xsRangeError("unsupported");
+	if (flash.external && !gecko2ExternalFlashOpen())
+		xsUnknownError("in use");
 
 	xsResult = xsNewHostInstance(xsArg(1));
 	xsmcSetHostChunk(xsResult, (void *)&flash, sizeof(flash));
@@ -182,10 +225,15 @@ void xs_flashstorage_eraseBlock(xsMachine *the)
 	xsFlash flash = xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
 	if (flash->readOnly)
 		xsUnknownError("read-only");
-	if ((start < 0) || (stop < start) || ((uint32_t)stop > (flash->byteLength / kFlashSectorSize)))
+	if ((start < 0) || (stop < start) || ((uint32_t)stop > (flash->byteLength / flash->blockLength)))
 		xsRangeError("invalid block");
 
-	if (!modSPIErase(flash->offset + (start * kFlashSectorSize), (stop - start) * kFlashSectorSize))
+	if (flash->external) {
+		if (!gecko2ExternalFlashErase(flash->offset + ((uint32_t)start * flash->blockLength), (uint32_t)(stop - start) * flash->blockLength))
+			xsUnknownError("erase failed");
+		return;
+	}
+	if (!modSPIErase(flash->offset + (start * flash->blockLength), (stop - start) * flash->blockLength))
 		xsUnknownError("erase failed");
 }
 
@@ -195,6 +243,7 @@ void xs_flashstorage_read(xsMachine *the)
 	uint32_t offset;
 	void *buffer;
 	xsUnsignedValue byteLength;
+	xsFlash flash;
 
 	int type = xsmcTypeOf(xsArg(0));
 	if ((xsIntegerType == type) || (xsNumberType == type)) {
@@ -202,18 +251,23 @@ void xs_flashstorage_read(xsMachine *the)
 		if (count < 0)
 			xsRangeError("invalid byteLength");
 		byteLength = count;
-		xsFlash flash = xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
+		flash = xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
 		offset = flash->offset + checkRange(the, flash, byteOffset, byteLength);
 		xsmcSetArrayBuffer(xsResult, NULL, byteLength);
 		buffer = xsmcToArrayBuffer(xsResult);
 	}
 	else {
-		xsFlash flash = xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
+		flash = xsmcGetHostChunkValidate(xsThis, xs_flashstorage_destructor);
 		xsmcGetBufferWritable(xsArg(0), &buffer, &byteLength);
 		offset = flash->offset + checkRange(the, flash, byteOffset, byteLength);
 		xsmcSetInteger(xsResult, byteLength);
 	}
 
+	if (flash->external) {
+		if (!gecko2ExternalFlashRead(offset, byteLength, buffer))
+			xsUnknownError("read failed");
+		return;
+	}
 	if (!modSPIRead(offset, byteLength, buffer))
 		xsUnknownError("read failed");
 }
@@ -230,6 +284,11 @@ void xs_flashstorage_write(xsMachine *the)
 	xsmcGetBufferReadable(xsArg(0), &buffer, &byteLength);
 	uint32_t offset = flash->offset + checkRange(the, flash, byteOffset, byteLength);
 
+	if (flash->external) {
+		if (!gecko2ExternalFlashWrite(offset, byteLength, buffer))
+			xsUnknownError("write failed");
+		return;
+	}
 	if (!modSPIWrite(offset, byteLength, buffer))
 		xsUnknownError("write failed");
 }
@@ -244,9 +303,18 @@ void xs_flashstorage_status(xsMachine *the)
 	xsmcSetInteger(xsVar(0), flash->byteLength);
 	xsmcSet(xsResult, xsID_size, xsVar(0));
 
-	xsmcSetInteger(xsVar(0), kFlashSectorSize);
+	xsmcSetInteger(xsVar(0), flash->blockLength);
 	xsmcSet(xsResult, xsID_blockLength, xsVar(0));
 
-	xsmcSetInteger(xsVar(0), flash->byteLength / kFlashSectorSize);
+	xsmcSetInteger(xsVar(0), flash->byteLength / flash->blockLength);
 	xsmcSet(xsResult, xsID_blocks, xsVar(0));
+}
+
+int gecko2GetFlashPartition(xsMachine *the, xsSlot *from, uint32_t *offset, uint32_t *byteLength, uint8_t *writable)
+{
+	xsFlash flash = xsmcGetHostChunkValidate(*from, xs_flashstorage_destructor);
+	*offset = flash->offset;
+	*byteLength = flash->byteLength;
+	*writable = !flash->readOnly;
+	return flash->partition;
 }

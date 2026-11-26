@@ -1,6 +1,6 @@
 # Using the Moddable SDK with Gecko2
 Copyright 2026 Moddable Tech, Inc.<BR>
-Revised: November 12, 2026
+Revised: November 21, 2026
 
 This document is a guide to building apps for Silicon Labs Series 2 EFR32 parts using the Moddable SDK. Series 1 boards stay on the [gecko](../gecko/GeckoBuild.md) platform.
 
@@ -200,9 +200,13 @@ The host clock is the 39 MHz HFXO, multiplied by the DPLL to 78 MHz (`N` 3039, `
 
 The tail of internal flash is three regions of 8 KB pages. `xs_test` is 32 KB (`embedded:storage/flash`, include `$(MODDABLE)/modules/io/flash`). `storage` is the 128 KB littlefs volume (`embedded:storage/files`, include `$(MODDABLE)/modules/io/files`). Key-Value is the last 16 KB (`embedded:storage/key-value`, include `$(MODDABLE)/modules/io/storage`). It does not use nvm3.
 
+OTA is optional. Include `$(EMBEDDED)/update` to reserve it. That manifest links an 8 KB stub at `0x08000000` and splits the flash below the tail into two equal slots. `embedded:storage/flash` then publishes `running` (the executing slot, read-only) and `nextota` (the other slot, minus the 8 KB boot mark). `update.complete` writes the mark and returns. The stub copies the new image over the running slot on the next reset. An application that does not include the update manifest keeps a single image at `0x08000000` and does not reserve a second slot.
+
+The xG26 Dev Kit also has an 8 MB Macronix MX25R6435F. The target defines `flash.external`, and `embedded:storage/flash` then publishes a partition named `external` (SCLK PC1, MISO PC2, MOSI PC3, chip select PA7). The chip is put in deep power-down at startup and stays there until that partition is opened. A target that does not define `flash.external` does not build the driver. The IMU uses the same SPI pins with chip select PC0, so the external partition and `device.spi.default` cannot be open together.
+
 <a id="bluetooth"></a>
 ## Bluetooth
 
 The Silicon Labs Bluetooth stack, including RAIL, is linked when the application includes the ECMA-419 BLE peripheral or central. The digital-only helloworld image does not include it. A Bluetooth image starts the 32.768 kHz LFXO, routes it to SYSRTC, puts the buck DCDC in regulation with the +10 dBm peak current, and initializes the sleep timer, the power manager, the PA table, and PSA Crypto before the stack.
 
-Zigbee, Thread, Matter, Wi-Fi, external flash, OTA, and audio stay out. An MG24 image that includes the ECMA-419 Bluetooth central or peripheral links the xG24 controller and the 20 dBm PA table.
+Zigbee, Thread, Matter, Wi-Fi, and audio stay out. An MG24 image that includes the ECMA-419 Bluetooth central or peripheral links the xG24 controller and the 20 dBm PA table.

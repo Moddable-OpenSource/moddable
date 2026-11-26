@@ -136,6 +136,9 @@ GECKO2_LIB = $(BUILD_DIR)/devices/gecko2/lib
 GECKO2_STARTUP = $(GECKO2_DEVICE_DIR)/Source/startup_efr32$(GECKO2_FAMILY_LC).c
 GECKO2_SYSTEM = $(GECKO2_DEVICE_DIR)/Source/system_efr32$(GECKO2_FAMILY_LC).c
 GECKO2_LD ?= $(GECKO2_BASE)/efr32mg26b510.ld
+ifeq ($(GECKO2_OTA),1)
+GECKO2_LD := $(patsubst %.ld,%-ota.ld,$(GECKO2_LD))
+endif
 GECKO2_EMLIB = $(SIMPLICITY_SDK_DIR)/platform_core/platform/emlib/src
 GECKO2_CORE = $(SIMPLICITY_SDK_DIR)/platform_core/platform/common/src/sl_core_cortexm.c
 
@@ -270,8 +273,13 @@ BASE_OBJ = \
 	$(TMP_DIR)/main.c.o \
 	$(LIB_DIR)/clock.c.o \
 	$(TMP_DIR)/debugger.c.o \
+	$(TMP_DIR)/externalFlash.c.o \
 	$(LIB_DIR)/geckoRoute.c.o \
 	$(LIB_DIR)/assert.c.o
+
+ifeq ($(GECKO2_OTA),1)
+BASE_OBJ += $(LIB_DIR)/ota_stub.c.o
+endif
 
 LINK_OBJ = \
 	$(SDK_OBJ) \
@@ -476,6 +484,12 @@ $(LIB_DIR)/sl_core_cortexm.c.o: $(GECKO2_CORE) | $(LIB_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
+# The stub runs before the application is copied into RAM and must not
+# call into slot A. -ffreestanding keeps memcpy and friends out of it.
+$(LIB_DIR)/ota_stub.c.o: $(GECKO2_BASE)/ota_stub.c | $(LIB_DIR)
+	@echo "# cc" $(<F)
+	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) -ffreestanding -fno-builtin $< -o $@
+
 $(LIB_DIR)/%.c.o: $(GECKO2_BASE)/%.c | $(LIB_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
@@ -515,6 +529,10 @@ $(TMP_DIR)/main.c.o: $(GECKO2_BASE)/main.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
 $(TMP_DIR)/debugger.c.o: $(GECKO2_BASE)/debugger.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
+	@echo "# cc" $(<F)
+	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
+
+$(TMP_DIR)/externalFlash.c.o: $(GECKO2_BASE)/externalFlash.c $(TMP_DIR)/mc.defines.h | $(TMP_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
 
