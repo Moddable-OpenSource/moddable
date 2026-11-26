@@ -48,4 +48,15 @@ void geckoClaimEusart(uint8_t index);
 void geckoReleaseEusart(uint8_t index);
 uint8_t geckoEusartClaimed(uint8_t index);
 
+/* No-op unless the target defines flash.external. */
+void gecko2ExternalFlashShutdown(void);
+uint8_t gecko2ExternalFlashPresent(void);
+uint32_t gecko2ExternalFlashSize(void);
+uint32_t gecko2ExternalFlashBlock(void);
+uint8_t gecko2ExternalFlashOpen(void);
+void gecko2ExternalFlashClose(void);
+uint8_t gecko2ExternalFlashRead(uint32_t offset, uint32_t size, uint8_t *dst);
+uint8_t gecko2ExternalFlashWrite(uint32_t offset, uint32_t size, const uint8_t *src);
+uint8_t gecko2ExternalFlashErase(uint32_t offset, uint32_t size);
+
 #endif

@@ -62,6 +62,7 @@ static void xs_setup(void)
 	/* Series 2 em_system.h has no SYSTEM_GetUnique. EUI64 low is the unique id. */
 	gDeviceUnique = DEVINFO->EUI64L;
 	geckoSetupClocks();
+	gecko2ExternalFlashShutdown();
 	sl_memory_init();
 	setupDebugger();
 	gThe = modCloneMachine(NULL, NULL);
@@ -93,6 +94,7 @@ int main(void)
 #if MODDEF_SOFTRESET
 	gDeviceUnique = DEVINFO->EUI64L;
 	geckoSetupClocks();
+	gecko2ExternalFlashShutdown();
 	sl_memory_init();
 	setupDebugger();
 	for (;;) {
@@ -107,6 +109,7 @@ int main(void)
 		while (!gSoftReset)
 			xs_loop();
 		xsDeleteMachine(the);
+		gThe = NULL;
 	}
 #else
 	xs_setup();

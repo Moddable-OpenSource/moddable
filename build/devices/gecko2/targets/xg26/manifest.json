@@ -18,10 +18,22 @@
 	],
 	"platforms": {
 		"gecko2/xg26": {
+			"config": {
+				"screen": ""
+			},
 			"creation": {
 				"static": 407552
 			},
 			"defines": {
+				"flash": {
+					"external": {
+						"cs": 7,
+						"clock": 33,
+						"mosi": 35,
+						"miso": 34,
+						"size": 8388608
+					}
+				},
 				"debugger": {
 					"interface": { "USART": 0 },
 					"baud": 115200,

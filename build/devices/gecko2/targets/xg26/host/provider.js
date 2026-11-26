@@ -30,6 +30,9 @@
 // The ICM-40627 is a separate SPI device. SCLK PC1 (33), MISO PC2 (34),
 // MOSI PC3 (35), CS PC0 (32), mode 0. PA10 (10) high powers it.
 // PB1 (17) is the interrupt. The poll example does not use it.
+// The MX25R6435F 8 MB flash uses those same SPI pins with CS PA7 (7).
+// It is the embedded:storage/flash partition "external". Opening it claims
+// EUSART1, so it cannot be open together with device.spi.default.
 
 import Button from "button";
 import LED from "led/digital";
