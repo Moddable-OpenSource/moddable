@@ -1,0 +1,22 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(EMBEDDED)/update",
+		"$(EMBEDDED)/system"
+	],
+	"modules": {
+		"*": "./main"
+	},
+	"data": {
+		"*": [
+			"./slot.bin"
+		]
+	},
+	"platforms": {
+		"gecko2": {
+		},
+		"...": {
+			"error": "gecko2 OTA slot example"
+		}
+	}
+}
