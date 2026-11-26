@@ -333,9 +333,13 @@ void _xs_i2c_constructor(xsMachine *the)
 	if (!xsmcGet(xsVar(0), xsArg(0), xsID_data))
 		xsRangeError("data required");
 	data = (int)builtinGetPin(the, &xsVar(0));
+	if ((uint32_t)(data >> 5) >= kPinBanks)
+		xsRangeError("invalid data");
 	if (!xsmcGet(xsVar(0), xsArg(0), xsID_clock))
 		xsRangeError("clock required");
 	clock = (int)builtinGetPin(the, &xsVar(0));
+	if ((uint32_t)(clock >> 5) >= kPinBanks)
+		xsRangeError("invalid clock");
 	if (!xsmcGet(xsVar(0), xsArg(0), xsID_address))
 		xsRangeError("address required");
 	address = (int)builtinGetPin(the, &xsVar(0));
