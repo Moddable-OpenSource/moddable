@@ -29,10 +29,9 @@
  ******************************************************************************/
 
 /* Altered for the Moddable gecko2 host. The run loop calls sl_bt_step.
- * Bonding records stay in RAM for this image; there is no NVM3.
+ * Bonds are in the stack's built-in bonding database, on the default NVM3 instance.
  */
 
-#include <string.h>
 #include "em_cmu.h"
 #include "em_emu.h"
 #include "sl_bluetooth.h"
@@ -45,6 +44,7 @@
 #include "sl_rail_util_compatible_pa.h"
 #include "sl_rail_util_power_manager_init.h"
 #include "sli_bt_host_adaptation.h"
+#include "nvm3_default.h"
 
 /* The mask must exist before an IRQ uses RADIOAES. */
 extern void sli_aes_seed_mask(void);
@@ -148,87 +148,6 @@ sl_status_t __wrap_sli_bt_init_bgapi_device(void)
 	return __real_sli_bt_init_bgapi_device();
 }
 
-#define kBondSlots 8
-#define kBondBytes 48
-
-typedef struct {
-	uint8_t used;
-	uint8_t connection;
-	uint8_t type;
-	uint8_t length;
-	uint8_t data[kBondBytes];
-} BondSlot;
-
-static BondSlot gBonds[kBondSlots];
-static uint8_t gHaveIrk;
-static uint8_t gIrk[16];
-
-static BondSlot *bondFind(uint8_t connection, uint8_t type, uint8_t create)
-{
-	BondSlot *freeSlot = NULL;
-	int i;
-
-	for (i = 0; i < kBondSlots; i++) {
-		if (gBonds[i].used && (gBonds[i].connection == connection) && (gBonds[i].type == type))
-			return &gBonds[i];
-		if (!gBonds[i].used && !freeSlot)
-			freeSlot = &gBonds[i];
-	}
-	if (!create || !freeSlot)
-		return NULL;
-	memset(freeSlot, 0, sizeof(*freeSlot));
-	freeSlot->used = 1;
-	freeSlot->connection = connection;
-	freeSlot->type = type;
-	return freeSlot;
-}
-
-static void bondAnswer(sl_bt_msg_t *evt)
-{
-	uint32_t id = SL_BT_MSG_ID(evt->header);
-	const uint8array *bytes;
-	BondSlot *slot;
-
-	if (sl_bt_evt_external_bondingdb_local_irk_request_id == id) {
-		if (gHaveIrk)
-			sl_bt_external_bondingdb_set_local_irk(sizeof(gIrk), gIrk);
-		else
-			sl_bt_external_bondingdb_set_local_irk(0, NULL);
-		return;
-	}
-	if (sl_bt_evt_external_bondingdb_local_irk_id == id) {
-		bytes = &evt->data.evt_external_bondingdb_local_irk.data;
-		if (16 == bytes->len) {
-			memcpy(gIrk, bytes->data, 16);
-			gHaveIrk = 1;
-		}
-		return;
-	}
-	if (sl_bt_evt_external_bondingdb_data_request_id == id) {
-		uint8_t connection = evt->data.evt_external_bondingdb_data_request.connection;
-		uint8_t type = evt->data.evt_external_bondingdb_data_request.type;
-		slot = bondFind(connection, type, 0);
-		if (slot)
-			sl_bt_external_bondingdb_set_data(connection, type, slot->length, slot->data);
-		else
-			sl_bt_external_bondingdb_set_data(connection, type, 0, NULL);
-		return;
-	}
-	if (sl_bt_evt_external_bondingdb_data_id == id) {
-		uint8_t connection = evt->data.evt_external_bondingdb_data.connection;
-		uint8_t type = evt->data.evt_external_bondingdb_data.type;
-		bytes = &evt->data.evt_external_bondingdb_data.data;
-		slot = bondFind(connection, type, 1);
-		if (!slot)
-			return;
-		slot->length = bytes->len;
-		if (slot->length > kBondBytes)
-			slot->length = kBondBytes;
-		if (slot->length)
-			memcpy(slot->data, bytes->data, slot->length);
-	}
-}
-
 sl_status_t gecko2_bt_ensure(void)
 {
 	sl_status_t status;
@@ -276,6 +195,9 @@ sl_status_t gecko2_bt_ensure(void)
 
 	/* Same two stages as sl_bt_stack_init. */
 	sli_bt_stack_permanent_allocation();
+	// the built-in bonding database keeps bonds in the default NVM3 instance
+	if (SL_STATUS_OK != nvm3_initDefault())
+		return SL_STATUS_FAIL;
 	sli_bt_stack_functional_init();
 
 	gReady = 1;
@@ -294,7 +216,6 @@ SL_WEAK void sl_bt_on_event(sl_bt_msg_t *evt)
 
 void sl_bt_process_event(sl_bt_msg_t *evt)
 {
-	bondAnswer(evt);
 	sl_bt_on_event(evt);
 }
 

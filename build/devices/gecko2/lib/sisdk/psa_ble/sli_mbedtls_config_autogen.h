@@ -9,4 +9,5 @@
 #define MBEDTLS_PSA_CRYPTO_DRIVERS
 #define MBEDTLS_PLATFORM_C
 #define MBEDTLS_PLATFORM_MEMORY
+#define MBEDTLS_PSA_CRYPTO_STORAGE_C		/* psa_its: the Bluetooth built-in bonding database */
 #endif

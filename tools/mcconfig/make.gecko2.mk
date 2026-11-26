@@ -337,7 +337,7 @@ BLE_CFG = \
 	$(BLE_CFG_DIR)/sl_bluetooth_config.h \
 	$(BLE_CFG_DIR)/sl_bluetooth_connection_config.h \
 	$(BLE_CFG_DIR)/sl_bt_dynamic_gattdb_config.h \
-	$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h \
+	$(GECKO2_LIB)/sisdk/sl_component_catalog.h \
 	$(GECKO2_LIB)/sisdk/nvm3/nvm3_default_config.h \
 	$(PSA_CFG)
 
@@ -361,9 +361,6 @@ $(BLE_CFG_DIR)/sl_bluetooth_connection_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth
 $(BLE_CFG_DIR)/sl_bt_dynamic_gattdb_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/config/sl_bt_dynamic_gattdb_config.h | $(BLE_CFG_DIR)
 	sed -e 's/SL_BT_GATTDB_INCLUDE_STATIC_DATABASE     (1)/SL_BT_GATTDB_INCLUDE_STATIC_DATABASE     (0)/' \
 		-e 's/SL_BT_GATTDB_ENABLE_GATT_CACHING        (1)/SL_BT_GATTDB_ENABLE_GATT_CACHING        (0)/' $< > $@
-
-$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/config/sl_bluetooth_external_bondingdb_config.h | $(BLE_CFG_DIR)
-	sed -e 's/SL_BT_CONFIG_EXTERNAL_LOCAL_IRK     (0)/SL_BT_CONFIG_EXTERNAL_LOCAL_IRK     (1)/' $< > $@
 
 include $(GECKO2_LIB)/sisdk/ble.mk
 C_INCLUDES := $(BLE_INCLUDES) $(C_INCLUDES)

@@ -131,6 +131,8 @@ typedef struct {
 	uint8_t immediate;
 	uint8_t attached;
 	uint8_t securityApplied;
+	uint8_t secured;
+	uint8_t bonding;		// bonding handle of the peer when the connection opened
 	uint8_t isClose;
 	uint8_t op;
 	uint8_t stopDescriptors;
@@ -735,6 +737,9 @@ static void noteCCCD(GATTClient gc, DescriptorChunk *dsc)
 
 static void deliverSecured(GATTClient gc, uint8_t mode, uint8_t bonding)
 {
+	if (gc->secured)
+		return;
+	gc->secured = 1;
 	if (!gc->onSecured)
 		return;
 	xsBeginHost(gc->the);
@@ -816,6 +821,7 @@ void sl_bt_on_event(sl_bt_msg_t *evt)
 			gc->connecting = 0;
 			gc->connected = 1;
 			gc->conn = evt->data.evt_connection_opened.connection;
+			gc->bonding = evt->data.evt_connection_opened.bonding;
 			if (gc->awaitMtu)
 				break;
 			gc->mtu = kMtuMin;
@@ -887,6 +893,11 @@ void sl_bt_on_event(sl_bt_msg_t *evt)
 		case sl_bt_evt_sm_confirm_passkey_id:
 			if (gc && (evt->data.evt_sm_confirm_passkey.connection == gc->conn))
 				deliverPasskey(gc, "compareNumber", 1, evt->data.evt_sm_confirm_passkey.passkey);
+			break;
+		case sl_bt_evt_connection_parameters_id:
+			// re-encrypted with the keys of an existing bond: no sm_bonded event. Pairing reports from sm_bonded, which follows this event.
+			if (gc && (evt->data.evt_connection_parameters.connection == gc->conn) && (SL_BT_INVALID_BONDING_HANDLE != gc->bonding) && (evt->data.evt_connection_parameters.security_mode >= sl_bt_connection_mode1_level2))
+				deliverSecured(gc, evt->data.evt_connection_parameters.security_mode, gc->bonding);
 			break;
 		case sl_bt_evt_sm_bonded_id:
 			if (gc && (evt->data.evt_sm_bonded.connection == gc->conn))

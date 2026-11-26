@@ -1,5 +1,5 @@
 /* Generated from the Simplicity SDK 2026.6.2 slcc closure for gecko2/xg26.
- * External bonding database, one connection, legacy advertising and scanning.
+ * Built-in bonding database on the default NVM3 instance, one connection, legacy advertising and scanning.
  * Do not edit by hand.
  */
 #ifndef SL_COMPONENT_CATALOG_H
@@ -32,7 +32,8 @@
 #define SL_CATALOG_MEMORY_MANAGER_PRESENT
 #define SL_CATALOG_MEMORY_PROFILER_API_PRESENT
 #define SL_CATALOG_BLUETOOTH_CRYPTO_LIB_PSA_PRESENT
-#define SL_CATALOG_BLUETOOTH_FEATURE_EXTERNAL_BONDING_DATABASE_PRESENT
+#define SL_CATALOG_BLUETOOTH_FEATURE_BUILTIN_BONDING_DATABASE_PRESENT
+#define SL_CATALOG_NVM3_DEFAULT_PRESENT
 #define SL_CATALOG_BLUETOOTH_FEATURE_LOCAL_PRIVACY_PRESENT
 #define SL_CATALOG_BLUETOOTH_FEATURE_RPA_RESOLUTION_PRESENT
 #define SL_CATALOG_SL_CORE_PRESENT
