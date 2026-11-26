@@ -28,10 +28,14 @@ import config from "mc/config";
 import Time from "time";
 import Timer from "timer";
 
-if (!config.Screen)
-	throw new Error("no screen configured");
+const HostScreen = config.Screen ?? class {
+	get width() { return 240 }
+	get height() { return 320 }
+	get rotation() { return 0 }
+	set rotation(value) {}
+};
 
-class Screen extends config.Screen {
+class Screen extends HostScreen {
 	#timer;
 	#touch;
 
@@ -164,6 +168,10 @@ const rotate = {
 Object.freeze(rotate, true);
 
 export default function (done) {
+	if (!config.Screen) {
+		done();
+		return;
+	}
 	if (!globalThis.screen) {
 		globalThis.screen = new Screen({});
 
