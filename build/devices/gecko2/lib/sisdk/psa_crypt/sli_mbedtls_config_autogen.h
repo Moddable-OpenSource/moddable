@@ -38,6 +38,7 @@
 #define MBEDTLS_BASE64_C
 #define MBEDTLS_PK_C
 #define MBEDTLS_AES_C
+#define MBEDTLS_PSA_CRYPTO_STORAGE_C		/* psa_its: the Bluetooth built-in bonding database */
 /* additions for modules/embedded/crypt */
 #define MBEDTLS_PSA_KEY_STORE_DYNAMIC
 #endif

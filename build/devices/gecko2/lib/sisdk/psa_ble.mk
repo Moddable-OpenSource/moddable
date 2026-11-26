@@ -40,6 +40,7 @@ PSA_OBJ = \
 	$(PSA_LIB_DIR)/psa_crypto_se.o \
 	$(PSA_LIB_DIR)/psa_crypto_slot_management.o \
 	$(PSA_LIB_DIR)/psa_crypto_storage.o \
+	$(PSA_LIB_DIR)/sl_psa_its_nvm3.o \
 	$(PSA_LIB_DIR)/psa_util.o \
 	$(PSA_LIB_DIR)/sha3.o \
 	$(PSA_LIB_DIR)/threading.o \
@@ -108,7 +109,8 @@ PSA_INCLUDES = \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/clock_manager/src \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/device_manager/inc \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_mbedtls_support/config/template \
-	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/common/config
+	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/common/config \
+	$(NVM3_INCLUDES)
 
 PSA_DEFINES = \
 	-DMBEDTLS_PSA_CRYPTO_CONFIG_FILE='<psa_crypto_config.h>' \
@@ -198,6 +200,11 @@ $(PSA_LIB_DIR)/psa_crypto_slot_management.o: $(SIMPLICITY_SDK_DIR)/mbedtls/libra
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 
 $(PSA_LIB_DIR)/psa_crypto_storage.o: $(SIMPLICITY_SDK_DIR)/mbedtls/library/psa_crypto_storage.c $(PSA_CFG) | $(PSA_LIB_DIR)
+	@echo "# cc" $(<F)
+	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
+
+# PSA Internal Trusted Storage on the default NVM3 instance: the built-in bonding database keeps keys there
+$(PSA_LIB_DIR)/sl_psa_its_nvm3.o: $(SIMPLICITY_SDK_DIR)/platform_core/platform/security/sl_component/sl_psa_driver/src/sl_psa_its_nvm3.c $(PSA_CFG) | $(PSA_LIB_DIR)
 	@echo "# cc" $(<F)
 	$(CC) $(C_DEFINES_LIB) $(PSA_DEFINES) $(PSA_INCLUDES) $(C_INCLUDES_LIB) $(C_FLAGS) $< -o $@
 

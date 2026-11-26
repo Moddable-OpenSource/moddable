@@ -99,6 +99,8 @@ typedef struct ConnectionRecord {
 	xsSlot *obj;
 	uint8_t handle;
 	uint16_t maximumWrite;
+	uint8_t secured;
+	uint8_t bonding;		// bonding handle of the peer when the connection opened
 	char remoteAddress[24];
 } ConnectionRecord;
 
@@ -690,10 +692,11 @@ static void deliverSecured(BLEServer server, uint8_t handle, uint8_t encrypted, 
 {
 	BLEConnection connection;
 
-	if (!server->onSecured)
-		return;
 	connection = findConnection(server, handle);
-	if (!connection)
+	if (!connection || connection->secured)
+		return;
+	connection->secured = 1;
+	if (!server->onSecured)
 		return;
 	xsBeginHost(server->the);
 		xsSlot tmp;
@@ -877,6 +880,7 @@ static void onOpened(BLEServer server, sl_bt_evt_connection_opened_t *event)
 		connection->obj = xsmcToReference(xsResult);
 		connection->handle = event->connection;
 		connection->maximumWrite = 20;
+		connection->bonding = event->bonding;
 		formatAddress(connection->remoteAddress, sizeof(connection->remoteAddress), event->address, event->address_type);
 		xsmcSetHostData(xsResult, connection);
 		server->connections = connection;
@@ -1007,6 +1011,13 @@ void sl_bt_on_event(sl_bt_msg_t *evt)
 				bonded->security_mode >= sl_bt_connection_mode1_level2,
 				bonded->security_mode >= sl_bt_connection_mode1_level3,
 				bonded->bonding != SL_BT_INVALID_BONDING_HANDLE);
+			} break;
+		case sl_bt_evt_connection_parameters_id: {
+			// a bonded peer re-encrypts with the stored keys: no sm_bonded event. Pairing reports from sm_bonded, which follows this event.
+			sl_bt_evt_connection_parameters_t *parameters = &evt->data.evt_connection_parameters;
+			BLEConnection connection = findConnection(server, parameters->connection);
+			if (connection && (SL_BT_INVALID_BONDING_HANDLE != connection->bonding) && (parameters->security_mode >= sl_bt_connection_mode1_level2))
+				deliverSecured(server, parameters->connection, 1, parameters->security_mode >= sl_bt_connection_mode1_level3, 1);
 			} break;
 		case sl_bt_evt_sm_bonding_failed_id:
 			if (server->secure)
