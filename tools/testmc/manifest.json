@@ -175,7 +175,8 @@
 				"pins/audioout": "$(EMBEDDED)/io/audio/out/gecko2/pins-audioout"
 			},
 			"config": {
-				"digital": [7, 8, 9, 20, 21, 24],
+				"digital": [21, 22, 42, 43, 56, 57],
+				"digitalPull": 24,
 				"i2c": {
 					"hz": 100000,
 					"address": 64,
@@ -187,7 +188,8 @@
 					"ports": [],
 					"invalidPorts": [],
 					"resolutions": [8, 10, 12],
-					"hzs": [10240, 1000, 200]
+					"hzs": [10240, 1000, 200],
+					"invalidHz": 100000000
 				},
 				"spi": {
 					"select": 23,

@@ -46,7 +46,10 @@ if ($TESTMC.config.pwm.ports.length) {
 */
 assert.throws(RangeError, () => new PWM({pin, hz: 0}));
 assert.throws(RangeError, () => new PWM({pin, hz: -1}));
-assert.throws(Error, () => new PWM({pin, hz: 1_000_000}));
+if ($TESTMC.config.pwm.invalidHz)
+	assert.throws(RangeError, () => new PWM({pin, hz: $TESTMC.config.pwm.invalidHz}));
+else
+	assert.throws(Error, () => new PWM({pin, hz: 1_000_000}));
 assert.throws(TypeError, () => new PWM({pin, hz: Symbol()}));
 assert.throws(TypeError, () => new PWM({pin, hz: 1n}));
 
