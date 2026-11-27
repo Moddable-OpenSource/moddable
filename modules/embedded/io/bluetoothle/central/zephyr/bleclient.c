@@ -891,7 +891,7 @@ static void deliverOnSecured(void *the, void *refcon, uint8_t *message, uint16_t
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, desc.sec_state.bonded);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, desc.sec_state.key_size);			// bt_conn_enc_key_size
+		xsmcSetInteger(tmp, desc.sec_state.key_size * 8);		// bits (bt_conn_enc_key_size is bytes)
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction1(xsReference(gc->onSecured), gc->obj, xsResult);
 	xsEndHost(the);

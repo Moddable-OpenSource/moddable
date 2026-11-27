@@ -34,6 +34,7 @@ class GATTServerConnection extends Native("xs_gattserverconnection_destructor") 
 
 class GATTServerCharacteristic extends Native("xs_gattservercharacteristic_destructor") {
 	constructor() {throw new Error};
+	get uuid() { return native("xs_gattservercharacteristic_get_uuid").call(this); }
 }
 
 class GATTServer extends Native("xs_gattserver_destructor") {

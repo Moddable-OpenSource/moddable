@@ -521,6 +521,63 @@ uint8_t modSPIErase(uint32_t offset, uint32_t size)
 	return 1;
 }
 
+/*
+	Bluetooth UUID
+*/
+
+static int hexNibble(int c)
+{
+	if ((c >= '0') && (c <= '9'))
+		return c - '0';
+	if ((c >= 'a') && (c <= 'f'))
+		return c - 'a' + 10;
+	if ((c >= 'A') && (c <= 'F'))
+		return c - 'A' + 10;
+	return -1;
+}
+
+/* 4 hex digits → 2 LE bytes. 8 → 4 LE. 32 → 16 LE. A 32-bit UUID stays 4 bytes. */
+int modParseUUID(const char *text, uint8_t *bytes, uint8_t *length)
+{
+	char compact[33];
+	int n = 0;
+	int i;
+	const char *p = text;
+
+	if (('0' == p[0]) && (('x' == p[1]) || ('X' == p[1])))
+		p += 2;
+	for (; *p && (n < 32); p++) {
+		if ('-' == *p)
+			continue;
+		if (hexNibble(*p) < 0)
+			return -1;
+		compact[n++] = *p;
+	}
+	if (*p || ((4 != n) && (8 != n) && (32 != n)))
+		return -1;
+	c_memset(bytes, 0, 16);
+	*length = (uint8_t)(n / 2);
+	for (i = 0; i < *length; i++)
+		bytes[*length - 1 - i] = (uint8_t)((hexNibble(compact[i * 2]) << 4) | hexNibble(compact[i * 2 + 1]));
+	return 0;
+}
+
+void modFormatUUID(const uint8_t *bytes, uint8_t length, char *out)
+{
+	static const char hex[] = "0123456789abcdef";
+	int i;
+
+	if (length > 16)
+		length = 16;
+	for (i = length - 1; i >= 0; i--) {
+		*out++ = hex[bytes[i] >> 4];
+		*out++ = hex[bytes[i] & 0x0F];
+		if ((16 == length) && ((12 == i) || (10 == i) || (8 == i) || (6 == i)))
+			*out++ = '-';
+	}
+	*out = 0;
+}
+
 #if MY_MALLOC
 char _debugStrBuffer[256];
 void *my_calloc(size_t nitems, size_t size) {

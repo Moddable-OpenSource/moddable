@@ -163,55 +163,6 @@ static void ensureAdvertising(BLEServer server);
 static void applySecurity(BLEServer server);
 static void unlinkConnection(BLEConnection connection);
 
-static int hexNibble(int c)
-{
-	if ((c >= '0') && (c <= '9'))
-		return c - '0';
-	if ((c >= 'a') && (c <= 'f'))
-		return c - 'a' + 10;
-	if ((c >= 'A') && (c <= 'F'))
-		return c - 'A' + 10;
-	return -1;
-}
-
-/* 4 hex digits → 2 LE bytes. 8 hex digits → 4 LE bytes. 32 hex digits → 16 LE bytes. */
-static int parseUUID(const char *text, UUIDRecord *uuid)
-{
-	char compact[33];
-	int n = 0;
-	int i;
-	const char *p = text;
-
-	if (('0' == p[0]) && (('x' == p[1]) || ('X' == p[1])))
-		p += 2;
-	for (; *p && (n < 32); p++) {
-		if ('-' == *p)
-			continue;
-		if (hexNibble(*p) < 0)
-			return -1;
-		compact[n++] = *p;
-	}
-	if (*p || ((4 != n) && (8 != n) && (32 != n)))
-		return -1;
-	c_memset(uuid, 0, sizeof(*uuid));
-	if (4 == n) {
-		uuid->len = 2;
-		uuid->bytes[1] = (uint8_t)((hexNibble(compact[0]) << 4) | hexNibble(compact[1]));
-		uuid->bytes[0] = (uint8_t)((hexNibble(compact[2]) << 4) | hexNibble(compact[3]));
-		return 0;
-	}
-	if (8 == n) {
-		uuid->len = 4;
-		for (i = 0; i < 4; i++)
-			uuid->bytes[3 - i] = (uint8_t)((hexNibble(compact[i * 2]) << 4) | hexNibble(compact[i * 2 + 1]));
-		return 0;
-	}
-	uuid->len = 16;
-	for (i = 0; i < 16; i++)
-		uuid->bytes[15 - i] = (uint8_t)((hexNibble(compact[i * 2]) << 4) | hexNibble(compact[i * 2 + 1]));
-	return 0;
-}
-
 static void expand32(const uint8_t le[4], uint8_t out[16])
 {
 	uint8_t msb[16];
@@ -1331,7 +1282,7 @@ void xs_gattserver_addService(xsMachine *the)
 
 	xsmcVars(5);
 	xsmcGet(xsVar(0), xsArg(0), xsID_uuid);
-	if (parseUUID(xsmcToString(xsVar(0)), &uuid))
+	if (modParseUUID(xsmcToString(xsVar(0)), uuid.bytes, &uuid.len))
 		xsRangeError("bad uuid");
 	characteristicsLength = 0;
 	if (xsmcGet(xsVar(0), xsArg(0), xsID_characteristics)) {
@@ -1352,7 +1303,7 @@ void xs_gattserver_addService(xsMachine *the)
 			CharacteristicRecord *gsc = &service->characteristics[i];
 			xsmcGetIndex(xsVar(1), xsVar(0), i);
 			xsmcGet(xsVar(2), xsVar(1), xsID_uuid);
-			if (parseUUID(xsmcToString(xsVar(2)), &gsc->uuid))
+			if (modParseUUID(xsmcToString(xsVar(2)), gsc->uuid.bytes, &gsc->uuid.len))
 				xsRangeError("bad uuid");
 			if (xsmcGet(xsVar(2), xsVar(1), xsID_properties))
 				gsc->properties = xsmcToInteger(xsVar(2));
@@ -1393,7 +1344,7 @@ void xs_gattserver_addService(xsMachine *the)
 				DescriptorRecord *gsd = &gsc->descriptors[j];
 				xsmcGetIndex(xsVar(3), xsVar(2), j);
 				xsmcGet(xsVar(4), xsVar(3), xsID_uuid);
-				if (parseUUID(xsmcToString(xsVar(4)), &gsd->uuid))
+				if (modParseUUID(xsmcToString(xsVar(4)), gsd->uuid.bytes, &gsd->uuid.len))
 					xsRangeError("bad uuid");
 				if (xsmcGet(xsVar(4), xsVar(3), xsID_value)) {
 					if (xsmcHas(xsVar(3), xsID_onRead) || xsmcHas(xsVar(3), xsID_onWrite))
@@ -1611,4 +1562,15 @@ void xs_gattserverconnection_disconnect(xsMachine *the)
 void xs_gattservercharacteristic_destructor(void *data)
 {
 	(void)data;
+}
+
+void xs_gattservercharacteristic_get_uuid(xsMachine *the)
+{
+	CharacteristicRecord *gsc = xsmcGetHostDataValidate(xsThis, xs_gattservercharacteristic_destructor);
+	char buffer[37];
+
+	if (!gsc)
+		xsUnknownError("closed");
+	modFormatUUID(gsc->uuid.bytes, gsc->uuid.len, buffer);
+	xsmcSetString(xsResult, buffer);
 }

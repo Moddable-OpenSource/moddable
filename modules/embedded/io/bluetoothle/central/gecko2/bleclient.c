@@ -168,70 +168,6 @@ void xs_gattclientservice_destructor(void *data);
 void xs_gattclientcharacteristic_destructor(void *data);
 void xs_gattclientdescriptor_destructor(void *data);
 
-static int hexNibble(int c)
-{
-	if ((c >= '0') && (c <= '9'))
-		return c - '0';
-	if ((c >= 'a') && (c <= 'f'))
-		return c - 'a' + 10;
-	if ((c >= 'A') && (c <= 'F'))
-		return c - 'A' + 10;
-	return -1;
-}
-
-/* 4 hex digits → 2 LE bytes. 8 → 4 LE. 32 → 16 LE. 32-bit UUIDs stay 4 bytes here. */
-static int parseUUID(const char *text, UUIDRecord *uuid)
-{
-	char compact[33];
-	int n = 0;
-	int i;
-	const char *p = text;
-
-	if (('0' == p[0]) && (('x' == p[1]) || ('X' == p[1])))
-		p += 2;
-	for (; *p && (n < 32); p++) {
-		if ('-' == *p)
-			continue;
-		if (hexNibble(*p) < 0)
-			return -1;
-		compact[n++] = *p;
-	}
-	if (*p || ((4 != n) && (8 != n) && (32 != n)))
-		return -1;
-	c_memset(uuid, 0, sizeof(*uuid));
-	if (4 == n) {
-		uuid->len = 2;
-		uuid->bytes[1] = (uint8_t)((hexNibble(compact[0]) << 4) | hexNibble(compact[1]));
-		uuid->bytes[0] = (uint8_t)((hexNibble(compact[2]) << 4) | hexNibble(compact[3]));
-		return 0;
-	}
-	if (8 == n) {
-		uuid->len = 4;
-		for (i = 0; i < 4; i++)
-			uuid->bytes[3 - i] = (uint8_t)((hexNibble(compact[i * 2]) << 4) | hexNibble(compact[i * 2 + 1]));
-		return 0;
-	}
-	uuid->len = 16;
-	for (i = 0; i < 16; i++)
-		uuid->bytes[15 - i] = (uint8_t)((hexNibble(compact[i * 2]) << 4) | hexNibble(compact[i * 2 + 1]));
-	return 0;
-}
-
-static void formatUUID(const uint8_t *bytes, uint8_t len, char *out)
-{
-	int i;
-
-	if (len > 16)
-		len = 16;
-	for (i = 0; i < len; i++) {
-		if ((16 == len) && ((4 == i) || (6 == i) || (8 == i) || (10 == i)))
-			*out++ = '-';
-		snprintf(out, 3, "%02x", bytes[len - 1 - i]);
-		out += 2;
-	}
-	*out = 0;
-}
-
 static int sameUUID(const UUIDRecord *uuid, uint8_t len, const uint8_t *bytes)
 {
 	if (uuid->len != len)
@@ -258,7 +194,7 @@ static int getUUIDList(xsMachine *the, xsSlot *items, UUIDRecord **uuids, int *c
 			return -1;
 		for (i = 0; i < length; i++) {
 			xsmcGetIndex(tmp, *items, i);
-			if (parseUUID(xsmcToString(tmp), &(*uuids)[i])) {
+			if (modParseUUID(xsmcToString(tmp), (*uuids)[i].bytes, &(*uuids)[i].len)) {
 				c_free(*uuids);
 				*uuids = C_NULL;
 				goto done;
@@ -1632,7 +1568,7 @@ void xs_gattclientservice_get_uuid(xsMachine *the)
 	ServiceChunk *svc = xsmcGetHostChunkValidate(xsThis, xs_gattclientservice_destructor);
 	char buffer[37];
 
-	formatUUID(svc->uuid, svc->uuidLen, buffer);
+	modFormatUUID(svc->uuid, svc->uuidLen, buffer);
 	xsmcSetString(xsResult, buffer);
 }
 
@@ -1646,7 +1582,7 @@ void xs_gattclientcharacteristic_get_uuid(xsMachine *the)
 	CharacteristicChunk *gcc = xsmcGetHostChunkValidate(xsThis, xs_gattclientcharacteristic_destructor);
 	char buffer[37];
 
-	formatUUID(gcc->uuid, gcc->uuidLen, buffer);
+	modFormatUUID(gcc->uuid, gcc->uuidLen, buffer);
 	xsmcSetString(xsResult, buffer);
 }
 
@@ -1672,6 +1608,6 @@ void xs_gattclientdescriptor_get_uuid(xsMachine *the)
 	DescriptorChunk *dsc = xsmcGetHostChunkValidate(xsThis, xs_gattclientdescriptor_destructor);
 	char buffer[37];
 
-	formatUUID(dsc->uuid, dsc->uuidLen, buffer);
+	modFormatUUID(dsc->uuid, dsc->uuidLen, buffer);
 	xsmcSetString(xsResult, buffer);
 }
