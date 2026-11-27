@@ -200,7 +200,7 @@ void xs_filelittlefs_close(xsMachine *the)
 
 	xs_filelittlefs_destructor(getFile(xsThis));
 	xsmcSetHostData(xsThis, NULL);
-	xsSetHostDestructor(xsThis, NULL);
+	xsmcSetHostDestructor(xsThis, NULL);
 }
 
 void xs_filelittlefs_read(xsMachine *the)
@@ -349,7 +349,7 @@ void xs_directorylittlefs_close(xsMachine *the)
 
 	xs_directorylittlefs_destructor(getDirectory(xsThis));
 	xsmcSetHostData(xsThis, NULL);
-	xsSetHostDestructor(xsThis, NULL);
+	xsmcSetHostDestructor(xsThis, NULL);
 }
 
 void xs_directorylittlefs_openFile(xsMachine *the)

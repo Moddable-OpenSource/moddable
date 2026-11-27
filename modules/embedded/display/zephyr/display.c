@@ -141,7 +141,7 @@ void xs_display_close(xsMachine *the)
 	if (display && xsmcGetHostDataValidate(xsThis, (void *)&xsDisplayHooks)) {
 		xs_display_destructor(display);
 		xsmcSetHostData(xsThis, NULL);
-		xsSetHostDestructor(xsThis, NULL);
+		xsmcSetHostDestructor(xsThis, NULL);
 	}
 }
 
