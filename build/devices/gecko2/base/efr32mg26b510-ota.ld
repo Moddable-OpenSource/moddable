@@ -27,10 +27,12 @@
 MEMORY
 {
   /* Used only when GECKO2_OTA=1. 8 KB stub, then two equal slots.
-     Usable flash below xs_test, after the stub, is 377 pages. Equal
-     slots take 188 pages (0x178000) each and leave one page unused. */
+     Usable flash below NVM3, after the stub, is 372 pages. Equal
+     slots take 186 pages (0x174000) each. NVM3 is the 40 KB region
+     at the same address as the non-OTA script. */
   STUB (rx)   : ORIGIN = 0x08000000, LENGTH = 0x2000
-  FLASH (rx)  : ORIGIN = 0x08002000, LENGTH = 0x178000
+  FLASH (rx)  : ORIGIN = 0x08002000, LENGTH = 0x174000
+  NVM (rx)    : ORIGIN = 0x082EA000, LENGTH = 0xA000
   RAM (rwx)   : ORIGIN = 0x20000000, LENGTH = 0x00080000
 }
 
@@ -149,7 +151,14 @@ SECTIONS
   PROVIDE(__stack = __StackTop);
 
   ASSERT(__STACK_LIMIT >= __HeapLimit, "RAM overflowed: heap plus stack exceeds SRAM")
-  /* Tail addresses are from the start of the chip, not from slot A. */
+  /* Tail addresses are from the start of the chip, not from slot A.
+     NVM3 is 40 KB (NVM3_DEFAULT_NVM_SIZE), then xs_test, storage, and 16 KB unused. */
+  .simee ORIGIN(NVM) (NOLOAD) :
+  {
+    linker_nvm_begin = .;
+    KEEP(*(.simee))
+  } > NVM
+  __FlashTop = 0x08000000 + 0x00320000;
   PROVIDE(_XSTEST_start = 0x08000000 + 0x00320000 - 0x2C000);
   PROVIDE(_STORAGE_start = 0x08000000 + 0x00320000 - 0x24000);
   PROVIDE(_MODPREF_start = 0x08000000 + 0x00320000 - 0x4000);
@@ -159,6 +168,7 @@ SECTIONS
   PROVIDE(_OTA_SLOT_SIZE = LENGTH(FLASH));
   ASSERT(__ota_stub_start == ORIGIN(STUB), "OTA stub is not at the start of flash")
   ASSERT((LENGTH(FLASH) & 8191) == 0, "OTA slot is not a multiple of the flash page")
+  ASSERT(SIZEOF(.simee) <= LENGTH(NVM), "NVM3 section exceeds the reserved pages")
   ASSERT(__zero_table_end__ <= ORIGIN(FLASH) + LENGTH(FLASH), "FLASH overflowed slot A")
-  ASSERT(_OTA_SLOT_B + _OTA_SLOT_SIZE <= _XSTEST_start, "OTA slot B overflowed into xs_test")
+  ASSERT(_OTA_SLOT_B + _OTA_SLOT_SIZE <= linker_nvm_begin, "OTA slot B overflowed into NVM3")
 }
