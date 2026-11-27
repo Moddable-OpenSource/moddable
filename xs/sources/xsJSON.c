@@ -76,6 +76,12 @@ typedef struct {
 	txInteger sourceSize;
 } txJSONParser;
 
+typedef struct sxJSONStringifierParent txJSONStringifierParent;
+struct sxJSONStringifierParent {
+	txJSONStringifierParent* next;
+	txSlot* instance;
+};
+
 typedef struct {
 	txString buffer;
 	char indent[64];
@@ -86,6 +92,7 @@ typedef struct {
 	txSlot* replacer;
 	txSlot* keys;
 	txSlot* stack;
+	txJSONStringifierParent* firstParent;
 } txJSONStringifier;
 
 static void fxParseJSON(txMachine* the, txJSONParser* theParser);
@@ -1005,8 +1012,10 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 	if (mxIsReference(aValue)) {
 		mxPushSlot(aValue);
 		anInstance = fxToInstance(the, the->stack);
-		if (anInstance->flag & XS_LEVEL_FLAG)
-			mxTypeError("cyclic value");
+		for (txJSONStringifierParent* anAncestor = theStringifier->firstParent; anAncestor; anAncestor = anAncestor->next) {
+			if (anAncestor->instance == anInstance)
+				mxTypeError("cyclic value");
+		}
 		the->stack = aKey;
 		aSlot = anInstance->next;
 		if (aSlot && (aSlot->flag & XS_INTERNAL_FLAG)) {
@@ -1060,79 +1069,74 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 		mxTypeError("stringify bigint");
 	}
 	else if ((aValue->kind == XS_REFERENCE_KIND) && !fxIsCallable(the, aValue)) {
-		mxTry(the) {
-			fxStringifyJSONName(the, theStringifier, theFlag);
-			if (anInstance->flag & XS_MARK_FLAG)
-				mxTypeError("read only value");
-			anInstance->flag |= XS_LEVEL_FLAG;
-			if (fxIsArray(the, anInstance)) {
-				fxStringifyJSONChars(the, theStringifier, "[", 1);
-				mxPushReference(anInstance);
-				mxGetID(mxID(_length));
-				aLength = fxToInteger(the, the->stack);
-				mxPop();
-				if (aLength > 0) {
+		fxStringifyJSONName(the, theStringifier, theFlag);
+		txJSONStringifierParent aParent = {
+			.instance = anInstance,
+			.next = theStringifier->firstParent
+		};
+		theStringifier->firstParent = &aParent;
+		if (fxIsArray(the, anInstance)) {
+			fxStringifyJSONChars(the, theStringifier, "[", 1);
+			mxPushReference(anInstance);
+			mxGetID(mxID(_length));
+			aLength = fxToInteger(the, the->stack);
+			mxPop();
+			if (aLength > 0) {
+				theStringifier->level++;
+				aFlag = 4;
+				for (anIndex = 0; anIndex < aLength; anIndex++) {
+					mxPushReference(anInstance);
+					mxGetIndex(anIndex);
+					mxPushInteger(anIndex);
+					fxStringifyJSONProperty(the, theStringifier, &aFlag);
+				}
+				theStringifier->level--;
+				if (aFlag & 1)
+					fxStringifyJSONIndent(the, theStringifier);
+			}
+			fxStringifyJSONChars(the, theStringifier, "]", 1);
+		}
+		else {
+			fxStringifyJSONChars(the, theStringifier, "{", 1);
+			{
+				txSlot* at;
+				txSlot* property;
+				if (theStringifier->keys) {
+					mxPushUndefined();
+					at = theStringifier->keys->value.reference;
+				}
+				else {
+					at = fxNewInstance(the);
+					mxBehaviorOwnKeys(the, anInstance, XS_EACH_NAME_FLAG, at);
+				}
+				if (at->next) {
 					theStringifier->level++;
-					aFlag = 4;
-					for (anIndex = 0; anIndex < aLength; anIndex++) {
-						mxPushReference(anInstance);
-						mxGetIndex(anIndex);
-						mxPushInteger(anIndex);
-						fxStringifyJSONProperty(the, theStringifier, &aFlag);
+					aFlag = 2;
+					mxPushUndefined();
+					property = the->stack;
+					mxPushReference(anInstance);
+					while ((at = at->next)) {
+						if (mxBehaviorGetOwnProperty(the, anInstance, at->value.at.id, at->value.at.index, property) && !(property->flag & XS_DONT_ENUM_FLAG)) {
+							mxPushReference(anInstance);
+							mxGetAll(at->value.at.id, at->value.at.index);
+							if (at->value.at.id)
+								fxPushKeyString(the, at->value.at.id, C_NULL);
+							else
+								mxPushInteger((txInteger)at->value.at.index);
+							fxStringifyJSONProperty(the, theStringifier, &aFlag);
+						}
 					}
+					mxPop();
+					mxPop();
 					theStringifier->level--;
 					if (aFlag & 1)
 						fxStringifyJSONIndent(the, theStringifier);
 				}
-				fxStringifyJSONChars(the, theStringifier, "]", 1);
+				mxPop();
 			}
-			else {
-				fxStringifyJSONChars(the, theStringifier, "{", 1);
-				{
-					txSlot* at;
-					txSlot* property;
-					if (theStringifier->keys) {
-						mxPushUndefined();
-						at = theStringifier->keys->value.reference;
-					}
-					else {
-						at = fxNewInstance(the);
-						mxBehaviorOwnKeys(the, anInstance, XS_EACH_NAME_FLAG, at);
-					}
-					if (at->next) {
-						theStringifier->level++;
-						aFlag = 2;
-						mxPushUndefined();
-						property = the->stack;
-						mxPushReference(anInstance);
-						while ((at = at->next)) {
-							if (mxBehaviorGetOwnProperty(the, anInstance, at->value.at.id, at->value.at.index, property) && !(property->flag & XS_DONT_ENUM_FLAG)) {
-								mxPushReference(anInstance);
-								mxGetAll(at->value.at.id, at->value.at.index);
-								if (at->value.at.id)
-									fxPushKeyString(the, at->value.at.id, C_NULL);
-								else
-									mxPushInteger((txInteger)at->value.at.index);
-								fxStringifyJSONProperty(the, theStringifier, &aFlag);
-							}
-						}
-						mxPop();
-						mxPop();
-						theStringifier->level--;
-						if (aFlag & 1)
-							fxStringifyJSONIndent(the, theStringifier);
-					}
-					mxPop();
-				}
-				fxStringifyJSONChars(the, theStringifier, "}", 1);
-			}
-			anInstance->flag &= ~XS_LEVEL_FLAG;
+			fxStringifyJSONChars(the, theStringifier, "}", 1);
 		}
-		mxCatch(the) {
-			if (anInstance->flag & XS_LEVEL_FLAG)
-				anInstance->flag &= ~XS_LEVEL_FLAG;
-			fxJump(the);
-		}
+		theStringifier->firstParent = aParent.next;
 	}
 	else {
 		if (*theFlag & 4) {
