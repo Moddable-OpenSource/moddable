@@ -8,11 +8,19 @@ const DigitalBank = device.io.DigitalBank;
 const INPUT_PIN = $TESTMC.config.digital[0];
 const OUTPUT_PIN = $TESTMC.config.digital[1];
 
+function bit(pin) {
+	return 1 << (pin & 31);
+}
+function openPin(pin, mode) {
+	const options = {pins: bit(pin), mode};
+	const bank = pin >> 5;
+	if (bank)
+		options.bank = bank;
+	return new DigitalBank(options);
+}
+
 // Digital bank IO instance configured as an input does NOT implement `write`
-const input = new DigitalBank({
-	pins: 1 << INPUT_PIN,
-	mode: DigitalBank.Input
-});
+const input = openPin(INPUT_PIN, DigitalBank.Input);
 assert.throws(Error, () => {
 	input.write(0);
 }, "`write` should not be implemented for digital bank input");
@@ -20,10 +28,7 @@ input.close();
 
 
 // Digital bank IO instance configured as an output does implement `write`
-const output = new DigitalBank({
-	pins: 1 << OUTPUT_PIN,
-	mode: DigitalBank.Output
-});
+const output = openPin(OUTPUT_PIN, DigitalBank.Output);
 output.write(0);
 
 // `write` should only accept input that can be coerced to numbers
