@@ -320,8 +320,8 @@ void xs_spi_read(xsMachine *the)
 	xsUnsignedValue count;
 
 	if (xsReferenceType == xsmcTypeOf(xsArg(0))) {
-		xsResult = xsArg(0);
-		xsmcGetBufferWritable(xsResult, (void **)&data, &count);
+		xsmcGetBufferWritable(xsArg(0), (void **)&data, &count);
+		xsmcSetInteger(xsResult, count);
 	}
 	else {
 		int requested = xsmcToInteger(xsArg(0));

@@ -12,7 +12,13 @@ for (const name of ["P-256", "P-384"]) {
 	using priv = new Key({algorithm: "EC", format: "pkcs8", data: hex(v.pkcs8)});
 	using verifier = new Signature({algorithm: "ECDSA", key: pub});
 	if (!Signature.supports({algorithm: "ECDSA", hash: "SHA-256"}))
-		assert.throws(RangeError, () => new Signature({algorithm: "ECDSA", key: pub, hash: "SHA-256"}), `${name}: deterministic ECDSA (hash) is not provided`);
+		assert.throws(RangeError, () => new Signature({algorithm: "ECDSA", key: priv, hash: "SHA-256"}), `${name}: deterministic ECDSA (hash) is not provided`);
+	{		// verification is ordinary ECDSA, so a public key accepts a hash whether or not deterministic signing is provided
+		using hashedVerifier = new Signature({algorithm: "ECDSA", key: pub, hash: "SHA-256"});
+		assert.sameValue(hashedVerifier.hash, "SHA-256", `${name}: hash of a verifier`);
+		for (const vec of v.ecdsa.filter(vec => "SHA-256" === vec.hash))
+			assert.sameValue(hashedVerifier.verify(hex(vec.digest), hex(vec.raw)), true, `${name} verify ${vec.hash} with a hash`);
+	}
 	assert.throws(RangeError, () => new Signature({algorithm: "ECDSA", key: pub, hash: "SHA-3"}), `${name}: unknown hash`);
 	assert.throws(RangeError, () => new Signature({algorithm: "ECDSA", key: pub, saltLength: 32}), `${name}: saltLength is not accepted by ECDSA`);
 	assert.sameValue(verifier.algorithm, "ECDSA");

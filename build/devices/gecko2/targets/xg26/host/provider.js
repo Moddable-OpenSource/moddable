@@ -149,6 +149,10 @@ const device = {
 				this.#power?.close();
 				this.#power = undefined;
 			}
+
+			static {
+				this.prototype[Symbol.dispose] = this.prototype.close;
+			}
 		}
 	}
 };

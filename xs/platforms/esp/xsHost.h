@@ -224,7 +224,17 @@ extern uint8_t ESP_setBaud(int baud);
 	#define modMicrosecondsInstrumentation() (gCPUTime)
 
 	#define modDelayMilliseconds(ms) vTaskDelay((TickType_t)(((uint64_t)(ms) * configTICK_RATE_HZ) / 1000))		// pdMS_TO_TICKS overflows 32 bits
-	#define modDelayMicroseconds(us) vTaskDelay(pdMS_TO_TICKS(((us) + 500) / 1000))
+
+	// busy-wait below 10 ms; rounding to milliseconds (vTaskDelay(0) for 1 us) broke bit-banged timing. Longer delays yield.
+	#include "esp_rom_sys.h"
+	#define modDelayMicroseconds(us) \
+		do { \
+			uint32_t _us = (uint32_t)(us); \
+			if (_us < 10000) \
+				esp_rom_delay_us(_us); \
+			else \
+				modDelayMilliseconds((_us + 999) / 1000); \
+		} while (0)
 
 #else
 	#define modMilliseconds() ((uint32_t)(millis()))

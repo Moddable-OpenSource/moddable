@@ -1,7 +1,8 @@
 #
 # Generated from the Simplicity SDK 2026.6.2 .slcc closure for gecko2/xg26.
-# device_sdid_225, GCC, external bonding database, single-protocol RAIL,
-# legacy advertiser and scanner, dynamic GATT, PSA crypto, no kernel, no NVM3.
+# device_sdid_225, GCC, built-in bonding database on the default NVM3 instance,
+# single-protocol RAIL, legacy advertiser and scanner, dynamic GATT, PSA crypto, no kernel.
+# NVM3 itself is nvm3.mk, which the PSA configuration brings (Internal Trusted Storage).
 # Phase 1 already builds em_cmu, em_emu, em_gpio, em_system, and sl_core_cortexm.
 # The PSA Crypto stack is psa_ble.mk, or psa_crypt.mk in an image that also uses embedded:crypt.
 # These objects compile against its configuration, so they build into its PSA_LIB_DIR as well.
@@ -21,7 +22,6 @@ BLE_SRC = \
 	bluetooth_le_host/src/sli_bt_l2cap_config.c \
 	bluetooth_le_host/src/sli_bt_sync_config.c \
 	bluetooth_le_host/src/sli_bt_accept_list_config.c \
-	bluetooth_le_host/src/sli_bt_external_bondingdb_config.c \
 	platform_core/platform/service/sleeptimer/src/sl_sleeptimer.c \
 	platform_core/platform/common/src/sl_slist.c \
 	platform_core/platform/common/src/sl_assert.c \
@@ -93,7 +93,7 @@ BLE_LIBS = \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/accept_list/release/libble_host_accept_list_stub.a \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/advertiser/periodic_advertiser/release/libble_host_periodic_advertiser_stub.a \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/bgstack/release/libble_host.a \
-	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/bgstack/release/libbondingdb_stub.a \
+	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/bgstack/release/libbondingdb.a \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/ble_bgapi/release/libble_bgapi.a \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/ble_system/release/libble_system.a \
 	$(SIMPLICITY_SDK_DIR)/bluetooth_le_host/build/gcc/cortex-m33/connection_subrating/release/libble_host_connection_subrating_stub.a \
@@ -138,6 +138,7 @@ BLE_INCLUDES = \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/src \
 	-I$(SIMPLICITY_SDK_DIR)/platform_core/platform/service/memory_manager/profiler/inc \
 	-I$(SIMPLICITY_SDK_DIR)/bluetooth_common/inc \
+	$(NVM3_INCLUDES) \
 	-I$(SIMPLICITY_SDK_DIR)/cmsis/Core/Include \
 	-I$(SIMPLICITY_SDK_DIR)/cmsis/Core/Include/m-profile \
 	-I$(SIMPLICITY_SDK_DIR)/cmsis/Core/Include/a-profile \

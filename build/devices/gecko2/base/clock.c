@@ -115,17 +115,48 @@ void gecko_schedule(void)
 	gSchedule = 1;
 }
 
+/* Busy-waits on the SysTick counter, not gMilliseconds, so it also works with
+   interrupts masked, as bit-banged protocols often are. Preemption only makes
+   the delay longer. */
+static void delayCycles(uint64_t remaining)
+{
+	uint32_t reload = SysTick->LOAD + 1;
+	uint32_t last = SysTick->VAL;
+
+	while (remaining) {
+		uint32_t now = SysTick->VAL, elapsed;
+
+		elapsed = (last >= now) ? (last - now) : (last + reload - now);		/* VAL counts down, then reloads */
+		last = now;
+		if (elapsed >= remaining)
+			break;
+		remaining -= elapsed;
+	}
+}
+
+void gecko_delay_us(uint32_t us)
+{
+	delayCycles((uint64_t)us * (SystemCoreClock / 1000000));
+}
+
 void gecko_delay(uint32_t ms)
 {
-	uint32_t end;
+	uint32_t end, at, now;
 
 	if (!ms)
 		return;
 
-	/* Timer.delay must run the full interval. A debugger byte sets gSchedule. */
-	end = gMilliseconds + ms;
+	/* Timer.delay must run the full interval. A debugger byte sets gSchedule.
+	   Sleep to the tick ms ticks ahead, then busy-wait the part of the first
+	   millisecond that had already passed. */
+	do {
+		now = gMilliseconds;
+		at = SysTick->VAL;
+	} while (now != gMilliseconds);
+	end = now + ms;
 	while ((int32_t)(end - gMilliseconds) > 0)
 		EMU_EnterEM1();
+	delayCycles(SysTick->LOAD - at);
 }
 
 /* Sleep until ms elapse or gecko_schedule is called: by a message post, the

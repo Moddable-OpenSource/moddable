@@ -44,7 +44,7 @@ const device = {
 	serial: {
 		default: {
 			io: "Serial",
-			port: 0,
+			port: 1,
 			receive: 34,
 			transmit: 35
 		}

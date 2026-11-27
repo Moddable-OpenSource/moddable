@@ -1,0 +1,14 @@
+{
+	"build": {
+		"GECKO2_NVM3": "1"
+	},
+	"modules": {
+		"embedded:storage/key-value": "./storage-gecko2",
+		"config/storage": "../config",
+		"*": "$(EMBEDDED)/common/builtinCommon"
+	},
+	"preload": [
+		"embedded:storage/key-value",
+		"config/storage"
+	]
+}

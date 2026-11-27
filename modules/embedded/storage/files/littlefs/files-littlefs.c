@@ -347,7 +347,7 @@ void xs_directorylittlefs_close(xsMachine *the)
 	if (!xsGetHostDataIf(xsThis)) 
 		return;
 
-	xs_directorylittlefs_destructor(xsmcGetHostData(xsThis));
+	xs_directorylittlefs_destructor(getDirectory(xsThis));
 	xsmcSetHostData(xsThis, NULL);
 	xsSetHostDestructor(xsThis, NULL);
 }

@@ -22,17 +22,6 @@
 				"config/storage"
 			]
 		},
-		"gecko2": {
-			"modules": {
-				"embedded:storage/key-value": "./storage-flash",
-				"config/storage": "../config",
-				"*": "$(EMBEDDED)/common/builtinCommon"
-			},
-			"preload": [
-				"embedded:storage/key-value",
-				"config/storage"
-			]
-		},
 		"pico": {	
 			"modules": {
 				"embedded:storage/key-value": "./storage-flash",

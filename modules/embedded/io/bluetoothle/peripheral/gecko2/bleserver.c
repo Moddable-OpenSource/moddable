@@ -99,6 +99,8 @@ typedef struct ConnectionRecord {
 	xsSlot *obj;
 	uint8_t handle;
 	uint16_t maximumWrite;
+	uint8_t secured;
+	uint8_t bonding;		// bonding handle of the peer when the connection opened
 	char remoteAddress[24];
 } ConnectionRecord;
 
@@ -269,7 +271,7 @@ static uint8_t ioCapability(uint8_t keyboard, uint8_t display)
 static void hostFail(xsMachine *the, const char *message)
 {
 	xsBeginHost(the);
-		xsUnknownError(message);
+		xsUnknownError((char *)message);
 	xsEndHost(the);
 }
 
@@ -496,7 +498,13 @@ static sl_status_t addOneService(uint16_t session, ServiceRecord *service)
 	sl_status_t status;
 	int i;
 
-	status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, service->uuid.len, service->uuid.bytes, &handle);
+	if (4 == service->uuid.len) {
+		uint8_t expanded[16];
+		expand32(service->uuid.bytes, expanded);
+		status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, sizeof(expanded), expanded, &handle);
+	}
+	else
+		status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, service->uuid.len, service->uuid.bytes, &handle);
 	if (status)
 		return status;
 	service->handle = handle;
@@ -511,33 +519,33 @@ static sl_status_t addOneService(uint16_t session, ServiceRecord *service)
 static sl_status_t addGapService(uint16_t session, BLEServer server)
 {
 	static const uint8_t gapUUID[] = {0x00, 0x18};
+	static const uint8_t unknownAppearance[2] = {0x00, 0x00};
 	uint16_t service, handle;
 	sl_bt_uuid_16_t uuid;
 	sl_status_t status;
 
-	if (!server->name && !(server->appearance && (2 == server->appearanceLength)))
-		return SL_STATUS_OK;
+	// Always first in the database. The GAP service is mandatory, and the stack refuses descriptors (SL_STATUS_INVALID_PARAMETER)
+	// on a characteristic declared at handle 2, which is where an application's first characteristic lands without it.
 	status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, sizeof(gapUUID), gapUUID, &service);
 	if (status)
 		return status;
 	server->gapService = service;
-	if (server->name) {
-		uuid.data[0] = 0x00;
-		uuid.data[1] = 0x2a;
-		status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
-			sl_bt_gattdb_variable_length_value, server->nameLength ? server->nameLength : 1,
-			server->nameLength, server->name, &handle);
-		if (status)
-			return status;
-	}
-	if (server->appearance && (2 == server->appearanceLength)) {
-		uuid.data[0] = 0x01;
-		uuid.data[1] = 0x2a;
-		status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
-			sl_bt_gattdb_variable_length_value, 2, 2, server->appearance, &handle);
-		if (status)
-			return status;
-	}
+
+	uuid.data[0] = 0x00;
+	uuid.data[1] = 0x2a;
+	status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
+		sl_bt_gattdb_variable_length_value, server->nameLength ? server->nameLength : 1,
+		server->nameLength, server->name, &handle);
+	if (status)
+		return status;
+
+	uuid.data[0] = 0x01;
+	uuid.data[1] = 0x2a;
+	status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
+		sl_bt_gattdb_variable_length_value, 2, 2, (server->appearance && (2 == server->appearanceLength)) ? server->appearance : unknownAppearance, &handle);
+	if (status)
+		return status;
+
 	return sl_bt_gattdb_start_service(session, service);
 }
 
@@ -690,10 +698,11 @@ static void deliverSecured(BLEServer server, uint8_t handle, uint8_t encrypted, 
 {
 	BLEConnection connection;
 
-	if (!server->onSecured)
-		return;
 	connection = findConnection(server, handle);
-	if (!connection)
+	if (!connection || connection->secured)
+		return;
+	connection->secured = 1;
+	if (!server->onSecured)
 		return;
 	xsBeginHost(server->the);
 		xsSlot tmp;
@@ -704,7 +713,7 @@ static void deliverSecured(BLEServer server, uint8_t handle, uint8_t encrypted, 
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, bonded);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, 16);
+		xsmcSetInteger(tmp, 16 * 8);	// bits
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction2(xsReference(server->onSecured), server->obj, xsReference(connection->obj), xsResult);
 	xsEndHost(server->the);
@@ -877,6 +886,7 @@ static void onOpened(BLEServer server, sl_bt_evt_connection_opened_t *event)
 		connection->obj = xsmcToReference(xsResult);
 		connection->handle = event->connection;
 		connection->maximumWrite = 20;
+		connection->bonding = event->bonding;
 		formatAddress(connection->remoteAddress, sizeof(connection->remoteAddress), event->address, event->address_type);
 		xsmcSetHostData(xsResult, connection);
 		server->connections = connection;
@@ -917,6 +927,7 @@ static void onClosed(BLEServer server, sl_bt_evt_connection_closed_t *event)
 			// connection->obj is the instance. xsmcSetHostData needs a slot that references it.
 			the->scratch = xsReference(connection->obj);
 			xsmcSetHostData(the->scratch, C_NULL);
+			xsmcSetHostDestructor(the->scratch, C_NULL);
 		xsEndHost(server->the);
 		c_free(connection);
 	}
@@ -1006,6 +1017,13 @@ void sl_bt_on_event(sl_bt_msg_t *evt)
 				bonded->security_mode >= sl_bt_connection_mode1_level2,
 				bonded->security_mode >= sl_bt_connection_mode1_level3,
 				bonded->bonding != SL_BT_INVALID_BONDING_HANDLE);
+			} break;
+		case sl_bt_evt_connection_parameters_id: {
+			// a bonded peer re-encrypts with the stored keys: no sm_bonded event. Pairing reports from sm_bonded, which follows this event.
+			sl_bt_evt_connection_parameters_t *parameters = &evt->data.evt_connection_parameters;
+			BLEConnection connection = findConnection(server, parameters->connection);
+			if (connection && (SL_BT_INVALID_BONDING_HANDLE != connection->bonding) && (parameters->security_mode >= sl_bt_connection_mode1_level2))
+				deliverSecured(server, parameters->connection, 1, parameters->security_mode >= sl_bt_connection_mode1_level3, 1);
 			} break;
 		case sl_bt_evt_sm_bonding_failed_id:
 			if (server->secure)
@@ -1123,7 +1141,7 @@ void xs_gattserver_destructor(void *data)
 		server->haveSet = 0;
 	}
 
-	// end the connections. The JavaScript connection objects own the records and free them.
+	// end the connections. close() has already detached and freed them; at machine teardown the connection instances' destructors free the records.
 	for (connection = server->connections; connection; connection = connection->next) {
 		sl_bt_connection_close(connection->handle);
 		connection->server = C_NULL;
@@ -1181,18 +1199,21 @@ void xs_gattserver_build(xsMachine *the)
 		immediate = xsmcTest(xsVar(1));
 		xsmcGet(xsVar(1), xsVar(0), xsID_bond);
 		bond = xsmcTest(xsVar(1));
-		xsmcGet(xsVar(1), xsVar(0), xsID_display);
-		display = xsmcTest(xsVar(1));
-		xsmcGet(xsVar(1), xsVar(0), xsID_keyboard);
-		if (xsStringType == xsmcTypeOf(xsVar(1))) {
-			if (c_strcmp("yes/no", xsmcToString(xsVar(1))))
-				xsRangeError("bad value");
-			keyboard = 2;
-			if (0 == display)
-				xsUnknownError("missing display");
+		if (xsmcGet(xsVar(1), xsVar(0), xsID_ioCapabilities)) {
+			char *ioCap = xsmcToString(xsVar(1));
+			if (0 == c_strcmp(ioCap, "display"))
+				display = 1;
+			else if (0 == c_strcmp(ioCap, "numbers"))
+				keyboard = 1;
+			else if (0 == c_strcmp(ioCap, "display+numbers")) {
+				display = 1;
+				keyboard = 1;
+			}
+			else if (0 == c_strcmp(ioCap, "display+confirm")) {
+				display = 1;
+				keyboard = 2;
+			}
 		}
-		else
-			keyboard = xsmcTest(xsVar(1));
 		if (authenticate && !(keyboard || display))
 			xsUnknownError("authenticate requires keyboard and/or display");
 		secure = 1;
@@ -1242,6 +1263,33 @@ void xs_gattserver_close(xsMachine *the)
 {
 	BLEServer server = xsmcGetHostData(xsThis);
 	if (server && xsmcGetHostDataValidate(xsThis, (void *)&xsBLEServerHooks)) {
+		BLEConnection connection;
+		ServiceRecord *service;
+		int i;
+
+		/* Detach the instances the records reference, so none keeps host data
+		   that is freed here or a connection handle the stack may reuse. */
+		xsmcVars(1);
+		while ((connection = server->connections)) {
+			server->connections = connection->next;
+			sl_bt_connection_close(connection->handle);
+			xsVar(0) = xsReference(connection->obj);
+			xsmcSetHostData(xsVar(0), C_NULL);
+			xsmcSetHostDestructor(xsVar(0), C_NULL);
+			c_free(connection);
+		}
+		server->connectionCount = 0;
+		for (service = server->services; service; service = service->next) {
+			for (i = 0; i < service->characteristicsLength; i++) {
+				CharacteristicRecord *gsc = &service->characteristics[i];
+				if (gsc->obj) {
+					xsVar(0) = xsReference(gsc->obj);
+					xsmcSetHostData(xsVar(0), C_NULL);
+					xsmcSetHostDestructor(xsVar(0), C_NULL);
+				}
+			}
+		}
+
 		xsForget(server->obj);
 		xs_gattserver_destructor(server);
 		xsmcSetHostData(xsThis, C_NULL);
@@ -1285,11 +1333,13 @@ void xs_gattserver_addService(xsMachine *the)
 	xsmcGet(xsVar(0), xsArg(0), xsID_uuid);
 	if (parseUUID(xsmcToString(xsVar(0)), &uuid))
 		xsRangeError("bad uuid");
-	xsmcGet(xsVar(0), xsArg(0), xsID_characteristics);
-	xsmcGet(xsVar(1), xsVar(0), xsID_length);
-	characteristicsLength = xsmcToInteger(xsVar(1));
-	if (characteristicsLength <= 0)
-		xsRangeError("invalid characteristics");
+	characteristicsLength = 0;
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_characteristics)) {
+		xsmcGet(xsVar(1), xsVar(0), xsID_length);
+		characteristicsLength = xsmcToInteger(xsVar(1));
+		if (characteristicsLength < 0)
+			xsRangeError("invalid characteristics");
+	}
 
 	service = c_calloc(1, sizeof(ServiceRecord) + (characteristicsLength * sizeof(CharacteristicRecord)));
 	if (!service)
@@ -1304,10 +1354,8 @@ void xs_gattserver_addService(xsMachine *the)
 			xsmcGet(xsVar(2), xsVar(1), xsID_uuid);
 			if (parseUUID(xsmcToString(xsVar(2)), &gsc->uuid))
 				xsRangeError("bad uuid");
-			xsmcGet(xsVar(2), xsVar(1), xsID_properties);
-			if (!xsmcTest(xsVar(2)))
-				xsUnknownError("properties missing");
-			gsc->properties = xsmcToInteger(xsVar(2));
+			if (xsmcGet(xsVar(2), xsVar(1), xsID_properties))
+				gsc->properties = xsmcToInteger(xsVar(2));
 			if (xsmcGet(xsVar(2), xsVar(1), xsID_value))
 				gsc->bytes = takeBytes(the, &xsVar(2), &gsc->byteLength);
 			else {
@@ -1514,6 +1562,7 @@ void xs_gattserverconnection_close(xsMachine *the)
 	connection = xsmcGetHostDataValidate(xsThis, xs_gattserverconnection_destructor);
 	sl_bt_connection_close(connection->handle);
 	xsmcSetHostData(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 	unlinkConnection(connection);
 	c_free(connection);
 	if (gServer)
