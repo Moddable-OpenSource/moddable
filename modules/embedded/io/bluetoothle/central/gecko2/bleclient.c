@@ -275,6 +275,25 @@ static int getUUIDList(xsMachine *the, xsSlot *items, UUIDRecord **uuids, int *c
 	return *uuids ? 0 : -1;
 }
 
+// ATT is 16-bit and 128-bit UUIDs: promote 32-bit UUID to 128
+static int getATTUUIDList(xsMachine *the, xsSlot *items, UUIDRecord **uuids, int *count)
+{
+	static const uint8_t base[12] = {0xFB, 0x34, 0x9B, 0x5F, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00};
+	int i;
+
+	if (getUUIDList(the, items, uuids, count))
+		return -1;
+	for (i = 0; i < *count; i++) {
+		UUIDRecord *uuid = &(*uuids)[i];
+		if (4 == uuid->len) {
+			c_memmove(&uuid->bytes[12], uuid->bytes, 4);
+			c_memmove(uuid->bytes, base, sizeof(base));
+			uuid->len = 16;
+		}
+	}
+	return 0;
+}
+
 static int uuidInList(uint8_t len, const uint8_t *bytes, const UUIDRecord *uuids, int count)
 {
 	int i;
@@ -1348,7 +1367,7 @@ void xs_gattclient_getPrimaryServices(xsMachine *the)
 	gc->responsePrototype = xsmcToReference(xsArg(2));
 	clearOp(gc);
 	gc->op = kOpServices;
-	if (xsmcTest(xsArg(1)) && getUUIDList(the, &xsArg(1), &gc->uuidFilter, &gc->uuidFilterCount)) {
+	if (xsmcTest(xsArg(1)) && getATTUUIDList(the, &xsArg(1), &gc->uuidFilter, &gc->uuidFilterCount)) {
 		finish(gc, (int)SL_STATUS_INVALID_PARAMETER, 0);
 		return;
 	}
@@ -1377,7 +1396,7 @@ void xs_gattclient_getCharacteristics(xsMachine *the)
 	clearOp(gc);
 	gc->op = kOpCharacteristics;
 	gc->requestService = service->handle;
-	if (xsmcTest(xsArg(2)) && getUUIDList(the, &xsArg(2), &gc->uuidFilter, &gc->uuidFilterCount)) {
+	if (xsmcTest(xsArg(2)) && getATTUUIDList(the, &xsArg(2), &gc->uuidFilter, &gc->uuidFilterCount)) {
 		finish(gc, (int)SL_STATUS_INVALID_PARAMETER, 0);
 		return;
 	}
@@ -1404,7 +1423,7 @@ void xs_gattclient_getDescriptors(xsMachine *the)
 	gc->responsePrototype = xsmcToReference(xsArg(3));
 	clearOp(gc);
 	gc->op = kOpDescriptors;
-	if (xsmcTest(xsArg(2)) && getUUIDList(the, &xsArg(2), &gc->uuidFilter, &gc->uuidFilterCount)) {
+	if (xsmcTest(xsArg(2)) && getATTUUIDList(the, &xsArg(2), &gc->uuidFilter, &gc->uuidFilterCount)) {
 		finish(gc, (int)SL_STATUS_INVALID_PARAMETER, 0);
 		return;
 	}
