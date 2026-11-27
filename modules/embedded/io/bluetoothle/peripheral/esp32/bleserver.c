@@ -1151,7 +1151,7 @@ static void deliverOnSecured(void *theIn, void *refcon, uint8_t *message, uint16
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, desc.sec_state.bonded);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, desc.sec_state.key_size);
+		xsmcSetInteger(tmp, desc.sec_state.key_size * 8);		// bits
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction2(xsReference(server->onSecured), server->obj, xsReference(connection->obj), xsResult);
 	xsEndHost(the);
@@ -1496,6 +1496,17 @@ void xs_gattserverconnection_disconnect(xsMachine *the)
 void xs_gattservercharacteristic_destructor(void *data)
 {
 	// nothing to do? host data is owned by server
+}
+
+void xs_gattservercharacteristic_get_uuid(xsMachine *the)
+{
+	BLEGATTServerCharacteristic gsc = xsmcGetHostDataValidate(xsThis, xs_gattservercharacteristic_destructor);
+	char buffer[BLE_UUID_STR_LEN];
+
+	if (!gsc)
+		xsUnknownError("closed");
+	ble_uuid_to_str(&gsc->uuid.u, buffer);
+	xsmcSetString(xsResult, ('x' == buffer[1]) ? buffer + 2 : buffer);
 }
 
 
