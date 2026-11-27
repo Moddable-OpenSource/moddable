@@ -498,7 +498,13 @@ static sl_status_t addOneService(uint16_t session, ServiceRecord *service)
 	sl_status_t status;
 	int i;
 
-	status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, service->uuid.len, service->uuid.bytes, &handle);
+	if (4 == service->uuid.len) {
+		uint8_t expanded[16];
+		expand32(service->uuid.bytes, expanded);
+		status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, sizeof(expanded), expanded, &handle);
+	}
+	else
+		status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, service->uuid.len, service->uuid.bytes, &handle);
 	if (status)
 		return status;
 	service->handle = handle;
@@ -513,33 +519,33 @@ static sl_status_t addOneService(uint16_t session, ServiceRecord *service)
 static sl_status_t addGapService(uint16_t session, BLEServer server)
 {
 	static const uint8_t gapUUID[] = {0x00, 0x18};
+	static const uint8_t unknownAppearance[2] = {0x00, 0x00};
 	uint16_t service, handle;
 	sl_bt_uuid_16_t uuid;
 	sl_status_t status;
 
-	if (!server->name && !(server->appearance && (2 == server->appearanceLength)))
-		return SL_STATUS_OK;
+	// Always first in the database. The GAP service is mandatory, and the stack refuses descriptors (SL_STATUS_INVALID_PARAMETER)
+	// on a characteristic declared at handle 2, which is where an application's first characteristic lands without it.
 	status = sl_bt_gattdb_add_service(session, sl_bt_gattdb_primary_service, 0, sizeof(gapUUID), gapUUID, &service);
 	if (status)
 		return status;
 	server->gapService = service;
-	if (server->name) {
-		uuid.data[0] = 0x00;
-		uuid.data[1] = 0x2a;
-		status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
-			sl_bt_gattdb_variable_length_value, server->nameLength ? server->nameLength : 1,
-			server->nameLength, server->name, &handle);
-		if (status)
-			return status;
-	}
-	if (server->appearance && (2 == server->appearanceLength)) {
-		uuid.data[0] = 0x01;
-		uuid.data[1] = 0x2a;
-		status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
-			sl_bt_gattdb_variable_length_value, 2, 2, server->appearance, &handle);
-		if (status)
-			return status;
-	}
+
+	uuid.data[0] = 0x00;
+	uuid.data[1] = 0x2a;
+	status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
+		sl_bt_gattdb_variable_length_value, server->nameLength ? server->nameLength : 1,
+		server->nameLength, server->name, &handle);
+	if (status)
+		return status;
+
+	uuid.data[0] = 0x01;
+	uuid.data[1] = 0x2a;
+	status = sl_bt_gattdb_add_uuid16_characteristic(session, service, SL_BT_GATTDB_CHARACTERISTIC_READ, 0, 0, uuid,
+		sl_bt_gattdb_variable_length_value, 2, 2, (server->appearance && (2 == server->appearanceLength)) ? server->appearance : unknownAppearance, &handle);
+	if (status)
+		return status;
+
 	return sl_bt_gattdb_start_service(session, service);
 }
 
