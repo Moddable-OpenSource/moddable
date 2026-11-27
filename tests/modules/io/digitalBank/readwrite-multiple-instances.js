@@ -5,57 +5,74 @@ flags: [onlyStrict]
 
 const DigitalBank = device.io.DigitalBank;
 
-// Note: pin numbers can be changed, but the tests below assume that 
-// input pin numbers are 1 less than corresponding output pin numbers
+const pairs = [
+	[$TESTMC.config.digital[0], $TESTMC.config.digital[1]],
+	[$TESTMC.config.digital[2], $TESTMC.config.digital[3]],
+	[$TESTMC.config.digital[4], $TESTMC.config.digital[5]]
+];
 
-const INPUT_PIN_1 = $TESTMC.config.digital[0];
-const OUTPUT_PIN_1 = $TESTMC.config.digital[1];
-
-const INPUT_PIN_2 = $TESTMC.config.digital[2];
-const OUTPUT_PIN_2 = $TESTMC.config.digital[3];
-
-const INPUT_PIN_3 = $TESTMC.config.digital[4];
-const OUTPUT_PIN_3 = $TESTMC.config.digital[5];
-
-const input = new DigitalBank({
-   pins: (1 << INPUT_PIN_1) | (1 << INPUT_PIN_2) | (1 << INPUT_PIN_3),
-   mode: DigitalBank.Input
-});
-
-const output1 = new DigitalBank({
-   pins: (1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_2),
-   mode: DigitalBank.Output
-});
-
-const output2= new DigitalBank({
-   pins: (1 << OUTPUT_PIN_3),
-   mode: DigitalBank.Output
-});
-output2.write(0);
-
-const values = [
-   // Verify that writing just one of the pins works
-   (1 << OUTPUT_PIN_1),
-   (1 << OUTPUT_PIN_2),
-   // Verify that writing both of the pins works
-   (1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_2),
-   0
-]
-
-for (let value of values) {
-   output1.write(value);
-   let read = input.read() << 1;
-   assert.sameValue(read, value, `Read value should be 0b${value.toString(2)}, but is 0b${read.toString(2)}`);
+function bit(pin) {
+	return 1 << (pin & 31);
+}
+function bankOf(pin) {
+	return pin >> 5;
+}
+function openPins(pins, mode) {
+	const groups = new Map();
+	for (const pin of pins) {
+		const bank = bankOf(pin);
+		let group = groups.get(bank);
+		if (!group)
+			groups.set(bank, group = {bank, mask: 0});
+		group.mask |= bit(pin);
+	}
+	const opened = [];
+	for (const group of groups.values()) {
+		const options = {pins: group.mask, mode};
+		if (group.bank)
+			options.bank = group.bank;
+		opened.push({bank: group.bank, io: new DigitalBank(options)});
+	}
+	return opened;
 }
 
-output2.write(1 << OUTPUT_PIN_3);
+const inputs = openPins(pairs.map(pair => pair[0]), DigitalBank.Input);
+const outputs12 = openPins([pairs[0][1], pairs[1][1]], DigitalBank.Output);
+const outputs3 = openPins([pairs[2][1]], DigitalBank.Output);
 
-for (let value of values) {
-   output1.write(value);
-   let read = input.read() << 1;
-   assert.sameValue(read, value | (1 << OUTPUT_PIN_3) , `Read value should be 0b${(value | (1 << OUTPUT_PIN_3)).toString(2)}, but is 0b${read.toString(2)}`);
+function writeGroup(groups, pins, high) {
+	for (const group of groups) {
+		let mask = 0;
+		for (const pin of pins) {
+			if ((bankOf(pin) === group.bank) && high.includes(pin))
+				mask |= bit(pin);
+		}
+		group.io.write(mask);
+	}
+}
+function inputsMatch(high) {
+	for (const [input, output] of pairs) {
+		const group = inputs.find(item => item.bank === bankOf(input));
+		const level = group.io.read() & bit(input);
+		if (Boolean(level) !== high.includes(output))
+			return false;
+	}
+	return true;
 }
 
-output2.write(0);
-let read = input.read();
- assert.sameValue(read, 0, `Read value should be 0, but is 0b${read.toString(2)}`);
+const first = [pairs[0][1], pairs[1][1]];
+writeGroup(outputs3, [pairs[2][1]], []);
+for (const high of [[first[0]], [first[1]], first, []]) {
+	writeGroup(outputs12, first, high);
+	assert(inputsMatch(high), "inputs did not match the first two outputs");
+}
+
+for (const high of [[first[0]], [first[1]], first, []]) {
+	writeGroup(outputs3, [pairs[2][1]], [pairs[2][1]]);
+	writeGroup(outputs12, first, high);
+	assert(inputsMatch(high.concat(pairs[2][1])), "inputs did not match all three outputs");
+}
+
+writeGroup(outputs3, [pairs[2][1]], []);
+writeGroup(outputs12, first, []);
+assert(inputsMatch([]), "inputs should be low");

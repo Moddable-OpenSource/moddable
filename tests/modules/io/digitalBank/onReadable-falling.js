@@ -8,16 +8,26 @@ const DigitalBank = device.io.DigitalBank;
 const INPUT_PIN = $TESTMC.config.digital[0];
 const OUTPUT_PIN = $TESTMC.config.digital[1];
 
-const output = new DigitalBank({
-	pins: 1 << OUTPUT_PIN,
-	mode: DigitalBank.Output
-});
-output.write(1 << OUTPUT_PIN);
+function bit(pin) {
+	return 1 << (pin & 31);
+}
+function openPin(pin, mode, extra) {
+	const options = Object.assign({pins: bit(pin), mode}, extra);
+	if (extra?.rises)
+		options.rises = bit(pin);
+	if (extra?.falls)
+		options.falls = bit(pin);
+	const bank = pin >> 5;
+	if (bank)
+		options.bank = bank;
+	return new DigitalBank(options);
+}
 
-const input = new DigitalBank({
-	pins: 1 << INPUT_PIN,
-	falls: 1 << INPUT_PIN,
-	mode: DigitalBank.Input,
+const output = openPin(OUTPUT_PIN, DigitalBank.Output);
+output.write(bit(OUTPUT_PIN));
+
+const input = openPin(INPUT_PIN, DigitalBank.Input, {
+	falls: true,
 	onReadable(triggers) {
 		$DONE();
 	}
