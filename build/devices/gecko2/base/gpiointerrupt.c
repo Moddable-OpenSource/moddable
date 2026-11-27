@@ -51,10 +51,13 @@ static void irqUnlock(uint32_t primask)
 		__enable_irq();
 }
 
+#define kGpioIrqPriority 6
+
 static void enableLine(IRQn_Type irq)
 {
 	if (NVIC_GetEnableIRQ(irq))
 		return;
+	NVIC_SetPriority(irq, kGpioIrqPriority);
 	NVIC_ClearPendingIRQ(irq);
 	NVIC_EnableIRQ(irq);
 }

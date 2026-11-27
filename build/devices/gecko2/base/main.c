@@ -108,6 +108,7 @@ int main(void)
 		the = gThe;
 		while (!gSoftReset)
 			xs_loop();
+		gThe = NULL;
 		xsDeleteMachine(the);
 		gThe = NULL;
 	}

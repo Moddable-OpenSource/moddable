@@ -92,6 +92,8 @@ class SI7210 {
 		this.#io?.close();
 		this.#io = undefined;
 	}
+	configure(/* options */) {
+	}
 	sample() {
 		const io = this.#io;
 

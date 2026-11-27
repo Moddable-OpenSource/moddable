@@ -87,10 +87,11 @@ extern uint8_t ESP_isReadable(void);
 
 extern uint32_t gecko_milliseconds();
 extern void gecko_delay(uint32_t ms);
+extern void gecko_delay_us(uint32_t us);
 
 #define modMilliseconds() gecko_milliseconds()
 #define modDelayMilliseconds(ms) gecko_delay(ms)
-#define modDelayMicroseconds(us) gecko_delay(((us) + 500) / 1000)
+#define modDelayMicroseconds(us) gecko_delay_us(us)
 
 extern void modTimersExecute(void);
 extern int modTimersNext(void);
@@ -198,6 +199,7 @@ uint32_t gecko_memory_remaining(void);
 
 #define kFlashStart ((uintptr_t)0x08000000)
 #define kFlashSectorSize (0x2000)
+#define kFlashWriteAlign (8)		// flash programs 64-bit double-words, each at most twice per erase
 
 extern uint8_t _MODPREF_start;
 
@@ -247,7 +249,8 @@ typedef va_list c_va_list;
 #define c_snprintf snprintf
 #define c_fprintf fprintf
 
-#define c_exit exit
+extern void gecko_reset(void);
+#define c_exit(n) gecko_reset()		// reset, as other microcontroller ports do; newlib exit() spins forever in _exit
 
 #define MY_MALLOC 0
 #if MY_MALLOC

@@ -359,7 +359,11 @@ int modMessagePostToMachine(xsMachine *the, uint8_t *message, uint16_t messageLe
 	return 0;
 }
 
-#define kMessagePoolCount (2)
+/* Messages for interrupt handlers, which cannot malloc. defines.task.messagePool sets the count. */
+#ifndef MODDEF_TASK_MESSAGEPOOL
+	#define MODDEF_TASK_MESSAGEPOOL (2)
+#endif
+#define kMessagePoolCount (MODDEF_TASK_MESSAGEPOOL)
 static modMessageRecord gMessagePool[kMessagePoolCount];
 
 int modMessagePostToMachineFromPool(xsMachine *the, modMessageDeliver callback, void *refcon)
@@ -437,6 +441,18 @@ void modMachineTaskUninit(xsMachine *the)
 	}
 }
 
+/*
+	reset
+*/
+
+/* c_exit. USART_Tx returns while the last bytes, such as the debugger's
+   "XS abort" message, are still in the FIFO. */
+void gecko_reset(void)
+{
+	gecko_delay_us(2000);
+	NVIC_SystemReset();
+}
+
 
 
 
@@ -464,21 +480,23 @@ uint8_t modSPIWrite(uint32_t offset, uint32_t size, const uint8_t *src)
 	if (!modSPIFlashInit())
 		return 0;
 
+	// One 8-byte MSC_WriteWord is one burst: it programs the double-word once. Two 4-byte calls would program it twice.
 	while (size) {
 		uint32_t addr = (uint32_t)(kFlashStart + offset);
-		uint32_t aligned = addr & ~3u;
-		uint32_t shift = addr & 3u;
-		uint32_t chunk = 4u - shift;
-		uint32_t word = 0xffffffffu;
-		uint8_t *bytes = (uint8_t *)&word;
+		uint32_t aligned = addr & ~7u;
+		uint32_t shift = addr & 7u;
+		uint32_t chunk = 8u - shift;
+		uint32_t words[2] = {0xffffffffu, 0xffffffffu};
+		uint8_t *bytes = (uint8_t *)words;
 		unsigned int i;
 
 		if (chunk > size)
 			chunk = size;
 		for (i = 0; i < chunk; i++)
 			bytes[shift + i] = src[i];
-		word &= *(uint32_t *)aligned;
-		if (mscReturnOk != MSC_WriteWord((uint32_t *)aligned, &word, 4))
+		words[0] &= ((uint32_t *)aligned)[0];
+		words[1] &= ((uint32_t *)aligned)[1];
+		if (mscReturnOk != MSC_WriteWord((uint32_t *)aligned, words, 8))
 			return 0;
 		src += chunk;
 		offset += chunk;

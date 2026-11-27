@@ -84,6 +84,7 @@ endif
 CC = $(GECKO2_GCC)
 OBJCOPY = $(GECKO2_GCC:gcc=objcopy)
 OBJDUMP = $(GECKO2_GCC:gcc=objdump)
+NM = $(GECKO2_GCC:gcc=nm)
 
 ifeq ($(HOST_OS),Darwin)
 MODDABLE_TOOLS_DIR = $(BUILD_DIR)/bin/mac/release
@@ -313,6 +314,13 @@ PSA_CONFIG = ble
 else ifeq ($(GECKO2_PSA_RNG),1)
 PSA_CONFIG = ble
 endif
+# NVM3: PSA Internal Trusted Storage (persistent keys, the Bluetooth bonding database) and
+# embedded:storage/key-value (GECKO2_NVM3, set by its manifest) use the default instance
+ifneq ($(PSA_CONFIG)$(GECKO2_NVM3),)
+include $(GECKO2_LIB)/sisdk/nvm3.mk
+LINK_OBJ += $(NVM3_OBJ)
+C_INCLUDES += $(NVM3_INCLUDES)
+endif
 ifdef PSA_CONFIG
 include $(GECKO2_LIB)/sisdk/psa_$(PSA_CONFIG).mk
 C_INCLUDES += $(PSA_INCLUDES)
@@ -337,15 +345,23 @@ BLE_CFG = \
 	$(BLE_CFG_DIR)/sl_bluetooth_config.h \
 	$(BLE_CFG_DIR)/sl_bluetooth_connection_config.h \
 	$(BLE_CFG_DIR)/sl_bt_dynamic_gattdb_config.h \
-	$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h \
+	$(GECKO2_LIB)/sisdk/sl_component_catalog.h \
+	$(GECKO2_LIB)/sisdk/nvm3/nvm3_default_config.h \
 	$(PSA_CFG)
 
 $(BLE_CFG_DIR):
 	mkdir -p $(BLE_CFG_DIR)
 
+# Stack buffer memory. With the SDK's 3150 the pool is 2553 bytes, and about
+# 1650 are free once a central is connected. Four back-to-back notifications
+# (MTU 247) then exhaust it while JavaScript handles the first, and the stack
+# discards one (system_resource_exhausted). 8192 gives a 6693 byte pool.
+GECKO2_BT_BUFFER_SIZE ?= 8192
+
 $(BLE_CFG_DIR)/sl_bluetooth_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/config/sl_bluetooth_config.h | $(BLE_CFG_DIR)
 	sed -e 's/SL_BT_CONFIG_SET_CUSTOM_ADDRESS_FROM_NVM3  (1)/SL_BT_CONFIG_SET_CUSTOM_ADDRESS_FROM_NVM3  (0)/' \
-		-e 's/SL_BT_CONFIG_MAX_TX_POWER     (80)/SL_BT_CONFIG_MAX_TX_POWER     (100)/' $< > $@
+		-e 's/SL_BT_CONFIG_MAX_TX_POWER     (80)/SL_BT_CONFIG_MAX_TX_POWER     (100)/' \
+		-e 's/SL_BT_CONFIG_BUFFER_SIZE    (3150)/SL_BT_CONFIG_BUFFER_SIZE    ($(GECKO2_BT_BUFFER_SIZE))/' $< > $@
 
 $(BLE_CFG_DIR)/sl_bluetooth_connection_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_controller/config/sl_bluetooth_connection_config.h | $(BLE_CFG_DIR)
 	sed -e 's/SL_BT_CONFIG_MAX_CONNECTIONS     (4)/SL_BT_CONFIG_MAX_CONNECTIONS     (1)/' $< > $@
@@ -353,9 +369,6 @@ $(BLE_CFG_DIR)/sl_bluetooth_connection_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth
 $(BLE_CFG_DIR)/sl_bt_dynamic_gattdb_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/config/sl_bt_dynamic_gattdb_config.h | $(BLE_CFG_DIR)
 	sed -e 's/SL_BT_GATTDB_INCLUDE_STATIC_DATABASE     (1)/SL_BT_GATTDB_INCLUDE_STATIC_DATABASE     (0)/' \
 		-e 's/SL_BT_GATTDB_ENABLE_GATT_CACHING        (1)/SL_BT_GATTDB_ENABLE_GATT_CACHING        (0)/' $< > $@
-
-$(BLE_CFG_DIR)/sl_bluetooth_external_bondingdb_config.h: $(SIMPLICITY_SDK_DIR)/bluetooth_le_host/config/sl_bluetooth_external_bondingdb_config.h | $(BLE_CFG_DIR)
-	sed -e 's/SL_BT_CONFIG_EXTERNAL_LOCAL_IRK     (0)/SL_BT_CONFIG_EXTERNAL_LOCAL_IRK     (1)/' $< > $@
 
 include $(GECKO2_LIB)/sisdk/ble.mk
 C_INCLUDES := $(BLE_INCLUDES) $(C_INCLUDES)
@@ -449,7 +462,30 @@ clean:
 	@echo "# Clean project"
 	-rm -rf $(BIN_DIR) $(TMP_DIR) $(LIB_DIR)
 
+# Sizes from the linker script's symbols, so they follow GECKO2_LD. Each
+# region is listed in address order. Flash: the image, unused, then the
+# reserved pages at the top (xs_test, littlefs storage, key-value). RAM:
+# .data and .bss, the heap, unused, then the main stack at the top.
+MEM_USAGE = \
+  'while (<>) { $$s{$$2} = hex($$1) if /^([0-9a-fA-F]+) \S (\w+)/; } \
+	$$fi = $$s{__zero_table_end__} - $$s{__Vectors}; \
+	$$fa = $$s{_XSTEST_start} - $$s{__Vectors}; \
+	print "\# Memory usage\n"; \
+	printf("\#  Flash:     %7d bytes\n", $$s{__FlashTop} - $$s{__Vectors}); \
+	printf("\#   image     %7d bytes (%d%% of %d available)\n", $$fi, 100 * $$fi / $$fa, $$fa); \
+	printf("\#   unused    %7d bytes\n", $$fa - $$fi); \
+	printf("\#   xs_test   %7d bytes\n", $$s{_STORAGE_start} - $$s{_XSTEST_start}); \
+	printf("\#   storage   %7d bytes\n", $$s{_MODPREF_start} - $$s{_STORAGE_start}); \
+	printf("\#   key-value %7d bytes\n", $$s{__FlashTop} - $$s{_MODPREF_start}); \
+	printf("\#  RAM:       %7d bytes\n", $$s{__StackTop} - $$s{__data_start__}); \
+	printf("\#   static    %7d bytes (.data, .bss)\n", $$s{__bss_end__} - $$s{__data_start__}); \
+	printf("\#   heap      %7d bytes\n", $$s{__HeapLimit} - $$s{__HeapBase}); \
+	printf("\#   unused    %7d bytes\n", $$s{__StackLimit} - $$s{__HeapLimit}); \
+	printf("\#   stack     %7d bytes\n", $$s{__StackTop} - $$s{__StackLimit});'
+
 $(BIN_DIR)/xs_gecko2.hex: $(BIN_DIR)/xs_gecko2.elf
+	@$(NM) $< | perl -e $(MEM_USAGE)
+	@echo "#  Link map: $(BIN_DIR)/xs_gecko2.map"
 	@echo "# objcopy" $@
 	$(OBJCOPY) -O ihex $< $@
 

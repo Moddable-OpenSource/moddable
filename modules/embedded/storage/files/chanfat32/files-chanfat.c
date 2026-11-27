@@ -151,6 +151,15 @@ static int pathType(xsMachine *the, const char *path, FSIZE_t *size)
 	return kTypeFile;
 }
 
+#define toFileSize(slot, name) _toFileSize(the, &slot, name)
+static FSIZE_t _toFileSize(xsMachine *the, xsSlot *slot, const char *name)
+{
+	xsNumberValue value = xsmcToNumber(*slot);
+	if (!(value >= 0) || (value > (xsNumberValue)(FSIZE_t)~(FSIZE_t)0))		// also NaN
+		xsRangeError("invalid %s", name);
+	return (FSIZE_t)value;
+}
+
 static void zeroFill(xsMachine *the, FIL *file, FSIZE_t from, FSIZE_t to)
 {
 	static const uint8_t zeros[kZeroChunk] = {0};
@@ -199,7 +208,7 @@ void xs_filechanfat_close(xsMachine *the)
 void xs_filechanfat_read(xsMachine *the)
 {
 	FIL *file = getFile(xsThis);
-	FSIZE_t position = (FSIZE_t)xsmcToInteger(xsArg(1));
+	FSIZE_t position = toFileSize(xsArg(1), "offset");
 	void *buffer;
 	xsUnsignedValue length;
 	uint8_t returnLength = 0;
@@ -210,7 +219,10 @@ void xs_filechanfat_read(xsMachine *the)
 
 	int type = xsmcTypeOf(xsArg(0));
 	if ((xsIntegerType == type) || (xsNumberType == type)) {
-		length = xsmcToInteger(xsArg(0));
+		FSIZE_t requested = toFileSize(xsArg(0), "count");
+		if (requested > 0x7FFFFFFF)
+			xsRangeError("invalid count");
+		length = (xsUnsignedValue)requested;
 		xsmcSetArrayBufferResizable(xsResult, NULL, length, length);
 		xsArg(0) = xsResult;
 		buffer = xsmcToArrayBuffer(xsResult);
@@ -240,7 +252,7 @@ void xs_filechanfat_write(xsMachine *the)
 	if (!(FA_WRITE & file->flag))
 		xsUnknownError("read-only");
 
-	FSIZE_t position = (FSIZE_t)xsmcToInteger(xsArg(1));
+	FSIZE_t position = toFileSize(xsArg(1), "offset");
 	void *buffer;
 	xsUnsignedValue length;
 	UINT count;
@@ -275,7 +287,7 @@ void xs_filechanfat_setSize(xsMachine *the)
 	if (!(FA_WRITE & file->flag))
 		xsUnknownError("read-only");
 
-	FSIZE_t length = (FSIZE_t)xsmcToInteger(xsArg(0)), size = f_size(file);
+	FSIZE_t length = toFileSize(xsArg(0), "size"), size = f_size(file);
 	if (length < size) {
 		throwIf(f_lseek(file, length));
 		throwIf(f_truncate(file));
@@ -356,7 +368,7 @@ void xs_directorychanfat_close(xsMachine *the)
 	if (!xsGetHostDataIf(xsThis))
 		return;
 
-	xs_directorychanfat_destructor(xsmcGetHostData(xsThis));
+	xs_directorychanfat_destructor(getDirectory(xsThis));
 	xsmcSetHostData(xsThis, NULL);
 	xsSetHostDestructor(xsThis, NULL);
 }
@@ -648,7 +660,7 @@ static const char *gFATErrors[] ICACHE_RODATA_ATTR = {
 	"No FAT volume",				// FR_NO_FILESYSTEM
 	"Format aborted",				// FR_MKFS_ABORTED
 	"Timeout",						// FR_TIMEOUT
-	"Locked",						// FR_LOCKED
+	"In use (open)",				// FR_LOCKED (FF_FS_LOCK)
 	"No more memory available",		// FR_NOT_ENOUGH_CORE
 	"Too many open files",			// FR_TOO_MANY_OPEN_FILES
 	"Invalid parameter",			// FR_INVALID_PARAMETER
@@ -665,6 +677,10 @@ void fat_error(xsMachine *the, FRESULT code)
 
 void fat_error(xsMachine *the, FRESULT code)
 {
+	if (FR_LOCKED == code)			// FF_FS_LOCK: the file or directory is open
+		xsUnknownError("in use");
+	if (FR_TOO_MANY_OPEN_FILES == code)
+		xsUnknownError("too many open files");
 	xsUnknownError("FAT ERR %d", code);
 }
 

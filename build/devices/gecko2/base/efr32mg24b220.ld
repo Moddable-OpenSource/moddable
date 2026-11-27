@@ -138,9 +138,11 @@ SECTIONS
   PROVIDE(__stack = __StackTop);
 
   ASSERT(__STACK_LIMIT >= __HeapLimit, "RAM overflowed: heap plus stack exceeds SRAM")
-  /* Tail of flash, 8 KB pages: xs_test 32 KB, littlefs storage 128 KB, key-value 16 KB. */
-  PROVIDE(_XSTEST_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x2C000);
-  PROVIDE(_STORAGE_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x24000);
-  PROVIDE(_MODPREF_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x4000);
-  ASSERT(__zero_table_end__ <= _XSTEST_start, "FLASH overflowed into xs_test pages")
+  /* Tail of flash, 8 KB pages: NVM3 40 KB (key-value, Bluetooth bonds, PSA ITS), xs_test 32 KB, littlefs storage 128 KB, 16 KB unused. */
+  __FlashTop = ORIGIN(FLASH) + LENGTH(FLASH);
+  linker_nvm_begin = ORIGIN(FLASH) + LENGTH(FLASH) - 0x36000;		/* NVM3_DEFAULT_NVM_SIZE in nvm3_default_config.h */
+  _XSTEST_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x2C000;
+  _STORAGE_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x24000;
+  _MODPREF_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x4000;
+  ASSERT(__zero_table_end__ <= linker_nvm_begin, "FLASH overflowed into NVM3 pages")
 }

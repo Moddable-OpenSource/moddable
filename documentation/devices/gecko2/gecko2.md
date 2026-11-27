@@ -1,6 +1,6 @@
 # Using the Moddable SDK with Gecko2
 Copyright 2026 Moddable Tech, Inc.<BR>
-Revised: November 21, 2026
+Revised: November 25, 2026
 
 This document is a guide to building apps for Silicon Labs Series 2 EFR32 parts using the Moddable SDK. Series 1 boards stay on the [gecko](../gecko/GeckoBuild.md) platform.
 
@@ -153,6 +153,8 @@ If Commander reports that it cannot connect to a J-Link, check the USB cable, le
 
 The debugger UART is USART0, TX PA5, RX PA6, 115200 8N1, no flow control. There is no VCOM enable pin. In a debug or instrumented build those two pins and USART0 are reserved. This USART is not `serial.default`.
 
+The `port` of an `embedded:io/serial` instance is the EUSART number. Port 1, EUSART1, is the default and the only port on MG24. MG26 also has ports 2 and 3. EUSART0 is not a port: it is the low-energy instance, and it does not transmit at the clock a UART uses. SPI shares EUSART1 and later, taking the first one that is not already open. The receive and transmit buffers are 256 bytes each. Change them with `defines.serial.rx.bufsize` and `defines.serial.tx.bufsize`, each a power of two.
+
 <a id="win"></a>
 ## Windows
 
@@ -198,7 +200,19 @@ A pin number is `port * 16 + index`. PA0 is 0, PB0 is 16, PC0 is 32, and PD0 is 
 
 The host clock is the 39 MHz HFXO, multiplied by the DPLL to 78 MHz (`N` 3039, `M` 1519) and selected as `SYSCLK`. The HFXO load capacitance is the factory token, or 140 when that token is blank. The C heap is 494 KB and the C stack is 8 KB. The JavaScript `creation.static` block is 398 KB, which must stay smaller than that heap. On a Bluetooth image, libc `malloc` is the Silicon Labs memory manager, so the JavaScript block and the Bluetooth host share that heap.
 
-The tail of internal flash is three regions of 8 KB pages. `xs_test` is 32 KB (`embedded:storage/flash`, include `$(MODDABLE)/modules/io/flash`). `storage` is the 128 KB littlefs volume (`embedded:storage/files`, include `$(MODDABLE)/modules/io/files`). Key-Value is the last 16 KB (`embedded:storage/key-value`, include `$(MODDABLE)/modules/io/storage`). It does not use nvm3.
+Interrupt handlers, such as the ones behind `embedded:io/digital` and `embedded:io/serial`, post their notifications from a fixed pool of messages because they cannot allocate memory. The pool holds 2 messages. When it is full, the runtime traces `message pool full` and the notification waits for the next interrupt. A full pool is a configuration error: applications with many instances that receive interrupts at the same time should make the pool larger with `defines.task.messagePool`:
+
+```json
+"defines": {
+	"task": {
+		"messagePool": 4
+	}
+}
+```
+
+The tail of internal flash is regions of 8 KB pages. NVM3, Silicon Labs' object store, is 40 KB. It holds Key-Value storage (`embedded:storage/key-value`, include `$(EMBEDDED)/storage/key-value`), the Bluetooth stack's built-in bonding database, and PSA Internal Trusted Storage, and is in every image that uses one of them. `xs_test` is 32 KB (`embedded:storage/flash`, include `$(EMBEDDED)/storage/flash`). `storage` is the 128 KB littlefs volume (`embedded:storage/files`, include `$(EMBEDDED)/storage/files`). The last 16 KB is not used. Flashing an application does not erase them. To erase Key-Value storage and forget all bonds, erase NVM3, for example `flash erase_address 0x0814A000 0xA000` in OpenOCD on MG24.
+
+Key-Value storage holds at most 128 values in all domains together. A domain name is at most 31 bytes and a key at most 63. A value and its names share one NVM3 object of at most 254 bytes: 3 bytes of header, the domain, the key, then the value. A write past these limits throws (`full`, or `RangeError` for a value that is too big).
 
 OTA is optional. Include `$(EMBEDDED)/update` to reserve it. That manifest links an 8 KB stub at `0x08000000` and splits the flash below the tail into two equal slots. `embedded:storage/flash` then publishes `running` (the executing slot, read-only) and `nextota` (the other slot, minus the 8 KB boot mark). `update.complete` writes the mark and returns. The stub copies the new image over the running slot on the next reset. An application that does not include the update manifest keeps a single image at `0x08000000` and does not reserve a second slot.
 

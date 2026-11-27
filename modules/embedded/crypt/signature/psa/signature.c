@@ -97,7 +97,7 @@ void xs_signature_setup(xsMachine *the)
 	s->isPrivate = isPrivate;
 
 	if (isECDSA) {		// r || s over the digest as given (truncated to the order by PSA); deterministic signing needs the digest of its hash
-		s->signAlg = (PSA_ALG_NONE == hash) ? PSA_ALG_ECDSA_ANY : PSA_ALG_DETERMINISTIC_ECDSA(hash);
+		s->signAlg = ((PSA_ALG_NONE == hash) || !isPrivate) ? PSA_ALG_ECDSA_ANY : PSA_ALG_DETERMINISTIC_ECDSA(hash);		// a public key only verifies, which needs no deterministic support
 		s->verifyAlg = PSA_ALG_ECDSA_ANY;
 		s->hashLength = (uint8_t)hashLength;
 	}
