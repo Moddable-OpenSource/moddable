@@ -216,7 +216,7 @@ void xs_poco_close(xsMachine *the)
 		(void)xsmcGetHostDataPoco(xsThis);
 		xs_poco_destructor(data);
 		xsmcSetHostData(xsThis, NULL);
-		xsSetHostDestructor(xsThis, NULL);
+		xsmcSetHostDestructor(xsThis, NULL);
 	}
 }
 

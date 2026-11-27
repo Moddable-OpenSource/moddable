@@ -160,7 +160,7 @@ void xs_wifi_close(xsMachine *the)
 	net_mgmt_del_event_callback(&wf->callbackIPv4);
 	xs_wifi_destructor(wf);
 	xsmcSetHostData(xsThis, C_NULL);
-	xsSetHostDestructor(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 }
 
 static void wifiScanDeliver(void *the, void *refcon, uint8_t *msgIn, uint16_t msgLen)

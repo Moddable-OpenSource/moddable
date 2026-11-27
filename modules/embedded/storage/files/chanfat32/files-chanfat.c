@@ -202,7 +202,7 @@ void xs_filechanfat_close(xsMachine *the)
 
 	xs_filechanfat_destructor(getFile(xsThis));
 	xsmcSetHostData(xsThis, NULL);
-	xsSetHostDestructor(xsThis, NULL);
+	xsmcSetHostDestructor(xsThis, NULL);
 }
 
 void xs_filechanfat_read(xsMachine *the)
@@ -370,7 +370,7 @@ void xs_directorychanfat_close(xsMachine *the)
 
 	xs_directorychanfat_destructor(getDirectory(xsThis));
 	xsmcSetHostData(xsThis, NULL);
-	xsSetHostDestructor(xsThis, NULL);
+	xsmcSetHostDestructor(xsThis, NULL);
 }
 
 void xs_directorychanfat_openFile(xsMachine *the)

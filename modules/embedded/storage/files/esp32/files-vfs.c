@@ -629,7 +629,7 @@ void xs_directoryvfs_close(xsMachine *the)
 
 	xs_directoryvfs_destructor(getDirectory(xsThis));
 	xsmcSetHostData(xsThis, NULL);
-	xsSetHostDestructor(xsThis, NULL);
+	xsmcSetHostDestructor(xsThis, NULL);
 }
 
 void xs_directoryvfs_openFile(xsMachine *the)
