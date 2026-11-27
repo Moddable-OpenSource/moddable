@@ -141,8 +141,13 @@ SECTIONS
   /* Tail of flash, 8 KB pages: NVM3 40 KB (key-value, Bluetooth bonds, PSA ITS), xs_test 32 KB, littlefs storage 128 KB, 16 KB unused. */
   __FlashTop = ORIGIN(FLASH) + LENGTH(FLASH);
   linker_nvm_begin = ORIGIN(FLASH) + LENGTH(FLASH) - 0x36000;		/* NVM3_DEFAULT_NVM_SIZE in nvm3_default_config.h */
+  .simee linker_nvm_begin (NOLOAD) :
+  {
+    KEEP(*(.simee))
+  } > FLASH
   _XSTEST_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x2C000;
   _STORAGE_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x24000;
   _MODPREF_start = ORIGIN(FLASH) + LENGTH(FLASH) - 0x4000;
+  ASSERT(SIZEOF(.simee) <= 0xA000, "NVM3 section exceeds the reserved pages")
   ASSERT(__zero_table_end__ <= linker_nvm_begin, "FLASH overflowed into NVM3 pages")
 }
