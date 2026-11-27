@@ -30,6 +30,7 @@ class GATTServerConnection extends Native("BLEServerConnection_destructor") {
 
 class GATTServerCharacteristic extends Native("BLEServerCharacteristic_destructor") {
 	constructor() {throw new Error};
+	get uuid() { return native("BLEServerCharacteristic_get_uuid").call(this); }
 }
 
 class GATTServer extends Native("BLEServer_destructor") {

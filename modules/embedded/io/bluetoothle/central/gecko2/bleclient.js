@@ -70,6 +70,12 @@ class GAPClient extends Native("xs_gapclient_destructor") {
 	close() { return native("xs_gapclient_close").call(this); }
 	read() { return native("xs_gapclient_read").call(this); }
 
+	get format() { return "buffer"; }
+	set format(value) {
+		if ("buffer" !== value)
+			throw new RangeError("unsupported format");
+	}
+
 	static {
 		this.prototype[Symbol.dispose] = this.prototype.close;
 	}
@@ -216,6 +222,11 @@ class GATTClient extends Native("xs_gattclient_destructor") {
 	}
 
 	get maximumWrite() { return native("xs_gattclient_get_maximumWrite").call(this); }
+	get format() { return "buffer"; }
+	set format(value) {
+		if ("buffer" !== value)
+			throw new RangeError("unsupported format");
+	}
 
 	store(item) { return native("xs_gattclient_store").call(this, item); }
 	restore(item) {

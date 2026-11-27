@@ -607,6 +607,12 @@ void BLEServerCharacteristic_destructor(void *it)
 	}
 }
 
+void BLEServerCharacteristic_get_uuid(xsMachine *the)
+{
+	BLEServerCharacteristic* characteristic = (BLEServerCharacteristic*)xsmcGetHostDataValidate(xsThis, (void *)BLEServerCharacteristic_destructor);
+	xsResult = xsString([[characteristic.UUID.UUIDString lowercaseString] UTF8String]);
+}
+
 void BLEServerConnection_destructor(void *it)
 {
 	if (it) {

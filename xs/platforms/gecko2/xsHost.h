@@ -209,6 +209,13 @@ uint8_t modSPIWrite(uint32_t offset, uint32_t size, const uint8_t *src);
 uint8_t modSPIErase(uint32_t offset, uint32_t size);
 
 /*
+	Bluetooth UUID
+*/
+
+int modParseUUID(const char *text, uint8_t *bytes, uint8_t *length);
+void modFormatUUID(const uint8_t *bytes, uint8_t length, char *out);
+
+/*
 	debugger
 */
 

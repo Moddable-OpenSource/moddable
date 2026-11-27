@@ -22,6 +22,8 @@ declare module "embedded:io/bluetoothle/central" {
         target: any;
         close(): void;
         read(): Advertisement;
+        get format(): "buffer";
+        set format(value: "buffer");
         [Symbol.dispose](): void;
     }
 
@@ -86,6 +88,8 @@ declare module "embedded:io/bluetoothle/central" {
         replyToPasskey(action: string, data?: number | ArrayBuffer): void;
 
         get maximumWrite(): number;
+        get format(): "buffer";
+        set format(value: "buffer");
 
         store(item: GATTClientService | GATTClientCharacteristic | GATTClientDescriptor): ArrayBuffer;
         restore(item: ByteBuffer): GATTClientService | GATTClientCharacteristic | GATTClientDescriptor;
