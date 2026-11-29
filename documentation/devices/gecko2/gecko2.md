@@ -1,6 +1,6 @@
 # Using the Moddable SDK with Gecko2
 Copyright 2026 Moddable Tech, Inc.<BR>
-Revised: November 25, 2026
+Revised: November 28, 2026
 
 This document is a guide to building apps for Silicon Labs Series 2 EFR32 parts using the Moddable SDK. Series 1 boards stay on the [gecko](../gecko/GeckoBuild.md) platform.
 
@@ -197,6 +197,8 @@ Install Simplicity Studio 6 and Simplicity SDK 2026.6.2 the same way as on macOS
 ## Pins and IO
 
 A pin number is `port * 16 + index`. PA0 is 0, PB0 is 16, PC0 is 32, and PD0 is 48. This part has ports A through D.
+
+On `gecko2/xg26` the Si7021, Si7210, VEML6035, and BMP384 are `device.sensor.Humidity`, `device.sensor.Magnetometer`, `device.sensor.Light`, and `device.sensor.Barometer`. They share I2C SDA PC5 and SCL PC4. PC9 powers that group and stays high while any of them is open. `examples/drivers/sensors/xg26` samples all four. The ICM-40627 remains `device.sensor.IMU` on its own SPI bus.
 
 The host clock is the 39 MHz HFXO, multiplied by the DPLL to 78 MHz (`N` 3039, `M` 1519) and selected as `SYSCLK`. The HFXO load capacitance is the factory token, or 140 when that token is blank. The C heap is 494 KB and the C stack is 8 KB. The JavaScript `creation.static` block is 398 KB, which must stay smaller than that heap. On a Bluetooth image, libc `malloc` is the Silicon Labs memory manager, so the JavaScript block and the Bluetooth host share that heap.
 
