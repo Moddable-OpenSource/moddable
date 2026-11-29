@@ -1,0 +1,8 @@
+{
+	"modules": {
+		"embedded:sensor/Proximity/VL53L0X": "$(MODDABLE)/modules/drivers/sensors/vl53l0x/vl53l0x"
+	},
+	"preload": [
+		"embedded:sensor/Proximity/VL53L0X"
+	]
+}
