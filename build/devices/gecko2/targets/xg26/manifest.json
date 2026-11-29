@@ -14,7 +14,11 @@
 		"$(IO)/analog",
 		"$(MODULES)/drivers/peripherals/button",
 		"$(MODULES)/drivers/peripherals/led/digital",
-		"$(MODULES)/drivers/sensors/icm40627"
+		"$(MODULES)/drivers/sensors/icm40627",
+		"$(MODULES)/drivers/sensors/si7020",
+		"$(MODULES)/drivers/sensors/si7210",
+		"$(MODULES)/drivers/sensors/veml6035",
+		"$(MODULES)/drivers/sensors/bmp384"
 	],
 	"platforms": {
 		"gecko2/xg26": {
