@@ -1173,17 +1173,20 @@ export default class extends TOOL {
 			} break;
 
 			case "link call":
+				if ("dynamic" === config.linkType)
+					delete config.links;		// msg.target names the link in node
+				else {
+					config.links = ("string" === typeof config.links) ? [config.links] : config.links?.slice(0, 1);		// as 60-link.js. A broken link stays, so the error names it
+					delete config.linkType;
+				}
+				config.timeout = parseFloat(config.timeout || 30) * 1000;		// logic from 60_link.js
+				if (isNaN(config.timeout))
+					config.timeout = 30_000;
+				break;
+
 			case "link out":
 				config.links = config.links?.filter(link => nodes.has(link));	// remove broken links
-				if ("link call" === type) {
-					if ("dynamic" === config.linkType)
-						throw new Error("dynamic link call unimplemented");
-					delete config.linkType;
-					config.timeout = parseFloat(config.timeout || 30) * 1000;		// logic from 60_link.js
-					if (isNaN(config.timeout))
-						config.timeout = 30_000;
-				}
-				else if ("return" === config.mode)
+				if ("return" === config.mode)
 					delete config.links;
 				break;
 
