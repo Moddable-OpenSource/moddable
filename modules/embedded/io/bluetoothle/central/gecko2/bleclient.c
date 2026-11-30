@@ -149,6 +149,7 @@ typedef struct {
 	uint8_t *readBytes;
 	uint16_t readLength;
 	ValueRecord *values;
+	uint32_t deferred;		// sequence of the completion posted by finish, or 0
 } GATTClientRecord, *GATTClient;
 
 static BLEScanner gScanner = C_NULL;
@@ -871,9 +872,14 @@ static void finishNow(GATTClient gc, int result)
 	xsMachine *the = gc->the;
 	int i;
 
+	gc->deferred = 0;
 	xsmcVars(5);
 	xsmcSetUndefined(xsVar(0));
-	if (result) {
+	if ((SL_STATUS_NO_MORE_RESOURCE == result) || (SL_STATUS_ALLOCATION_FAILED == result)) {		// the stack's buffers are full: the caller may try again
+		xsmcSetString(xsResult, "would block");
+		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
+	}
+	else if (result) {
 		xsmcSetInteger(xsResult, result);
 		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
 	}
@@ -922,17 +928,48 @@ static void finishNow(GATTClient gc, int result)
 	}
 }
 
+typedef struct {
+	uint32_t sequence;
+	int result;
+} DeferredRecord;
+
+static void deliverDeferred(void *the, void *refcon, uint8_t *message, uint16_t messageLength)
+{
+	GATTClient gc = refcon;
+	DeferredRecord *deferred = (DeferredRecord *)message;
+
+	if ((gClient != gc) || (gc->deferred != deferred->sequence))
+		return;		// freed, or the request already finished (connection closed)
+	xsBeginHost(gc->the);
+		finishNow(gc, deferred->result);
+	xsEndHost(gc->the);
+}
+
+/* From an event, the request finishes now. From a method call, it finishes once the call returns:
+ * a completion callback must not be invoked from within the instance's method calls.
+ */
 static void finish(GATTClient gc, int result, int fromEvent)
 {
+	static uint32_t sequence = 0;
+	DeferredRecord deferred;
+
 	if (!gc)
 		return;
 	if (fromEvent) {
 		xsBeginHost(gc->the);
 			finishNow(gc, result);
 		xsEndHost(gc->the);
+		return;
 	}
-	else
-		finishNow(gc, result);
+	if (0 == ++sequence)
+		sequence = 1;
+	deferred.sequence = sequence;
+	deferred.result = result;
+	gc->deferred = sequence;
+	if (modMessagePostToMachine(gc->the, (uint8_t *)&deferred, sizeof(deferred), deliverDeferred, gc)) {
+		gc->deferred = 0;
+		finishNow(gc, result);		// no memory to post: finish now rather than never
+	}
 }
 
 static void freeClient(GATTClient gc)

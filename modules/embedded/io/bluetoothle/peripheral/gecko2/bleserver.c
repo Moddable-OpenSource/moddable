@@ -797,7 +797,7 @@ static void onCharacteristicStatus(BLEServer server, sl_bt_evt_gatt_server_chara
 {
 	CharacteristicRecord *gsc;
 	BLEConnection connection;
-	uint8_t enable;
+	uint8_t enable, enabled;
 
 	if (event->status_flags & sl_bt_gatt_server_confirmation)
 		completeIndication(server, 0, 1);
@@ -807,9 +807,12 @@ static void onCharacteristicStatus(BLEServer server, sl_bt_evt_gatt_server_chara
 	connection = findConnection(server, event->connection);
 	if (!gsc || !connection)
 		return;
+	enabled = gsc->notify || gsc->indicate;
 	gsc->notify = (event->client_config_flags & sl_bt_gatt_server_notification) ? 1 : 0;
 	gsc->indicate = (event->client_config_flags & sl_bt_gatt_server_indication) ? 1 : 0;
 	enable = gsc->notify || gsc->indicate;
+	if (enable == enabled)		// unchanged: for a bonded client, the stack restores the configuration when the connection opens, then the client writes it again
+		return;
 	if (enable && gsc->onSubscribe) {
 		xsBeginHost(server->the);
 			xsCallFunction1(xsReference(gsc->onSubscribe), xsReference(gsc->obj), xsReference(connection->obj));
@@ -819,6 +822,36 @@ static void onCharacteristicStatus(BLEServer server, sl_bt_evt_gatt_server_chara
 		xsBeginHost(server->the);
 			xsCallFunction1(xsReference(gsc->onUnsubscribe), xsReference(gsc->obj), xsReference(connection->obj));
 		xsEndHost(server->the);
+	}
+}
+
+// The connection is ending, so its subscriptions end. With callback, onUnsubscribe is invoked for each, as NimBLE does before it reports the disconnect.
+// One connection at a time (no advertising while connected), so the characteristic's notify and indicate are the connection's.
+static void endSubscriptions(BLEServer server, uint8_t handle, uint8_t callback)
+{
+	ServiceRecord *service;
+	int i;
+
+	for (service = server->services; service; service = service->next) {
+		for (i = 0; i < service->characteristicsLength; i++) {
+			CharacteristicRecord *gsc = &service->characteristics[i];
+			BLEConnection connection;
+
+			if (!gsc->notify && !gsc->indicate)
+				continue;
+			gsc->notify = 0;
+			gsc->indicate = 0;
+			if (!callback || !gsc->onUnsubscribe)
+				continue;
+			connection = findConnection(server, handle);		// a callback may have closed it
+			if (!connection)
+				continue;
+			xsBeginHost(server->the);
+				xsCallFunction1(xsReference(gsc->onUnsubscribe), xsReference(gsc->obj), xsReference(connection->obj));
+			xsEndHost(server->the);
+			if (server != gServer)		// a callback closed the server
+				return;
+		}
 	}
 }
 
@@ -864,7 +897,11 @@ static void onClosed(BLEServer server, sl_bt_evt_connection_closed_t *event)
 		ensureAdvertising(server);
 		return;
 	}
-	if (server->onDisconnect) {
+	endSubscriptions(server, event->connection, 1);
+	if (server != gServer)		// a callback closed the server
+		return;
+	connection = findConnection(server, event->connection);		// a callback may have closed the connection
+	if (connection && server->onDisconnect) {
 		xsBeginHost(server->the);
 			xsCallFunction1(xsReference(server->onDisconnect), server->obj, xsReference(connection->obj));
 		xsEndHost(server->the);
@@ -1512,6 +1549,8 @@ void xs_gattserverconnection_close(xsMachine *the)
 		return;
 	connection = xsmcGetHostDataValidate(xsThis, xs_gattserverconnection_destructor);
 	sl_bt_connection_close(connection->handle);
+	if (connection->server)
+		endSubscriptions(connection->server, connection->handle, 0);
 	xsmcSetHostData(xsThis, C_NULL);
 	xsmcSetHostDestructor(xsThis, C_NULL);
 	unlinkConnection(connection);
