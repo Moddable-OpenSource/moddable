@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Moddable Tech, Inc.
+ * Copyright (c) 2024-2026 Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  * 
@@ -36,6 +36,7 @@ struct JSONBase64ParserRecord {
 	xsIntegerValue escapeValue;
 	
 	xsStringValue literal;
+	char literalKind;
 	
 	uint8_t base64Buffer[4];
 	xsIntegerValue base64BufferLength;
@@ -101,7 +102,8 @@ void JSONBase64Parser_constructor(xsMachine* the)
 		
 	parser->state = JSON_WS_VALUE;
 	parser->target = xsmcToReference(xsArg(0));
-	parser->data = xsmcToReference(xsArg(1));
+	if (xsmcTest(xsArg(1)))
+		parser->data = xsmcToReference(xsArg(1));
 	parser->dataStep = xsmcToInteger(xsArg(2));
 	parser->dataMinimum = xsmcToInteger(xsArg(3));
 		
@@ -110,7 +112,8 @@ void JSONBase64Parser_constructor(xsMachine* the)
 	if (!parser->buffer)
 		xsRangeError("not enough memory");
 	
-	xsmcGetBufferReadable(xsArg(1), (void **)&(parser->dataBuffer), &parser->dataLength);
+	if (parser->data)
+		xsmcGetBufferReadable(xsArg(1), (void **)&(parser->dataBuffer), &parser->dataLength);
 	
 	xsmcSetHostData(xsThis, parser);
 	xsSetHostHooks(xsThis, (xsHostHooks *)&JSONBase64ParserHooks);
@@ -157,6 +160,8 @@ static void JSONBase64Parser_parse_number(xsMachine* the, JSONBase64Parser parse
 
 static void JSONBase64ParserBeginBase64(xsMachine* the, JSONBase64Parser parser, xsUnsignedValue size)
 {
+	if (!parser->dataBuffer)
+		return;
 	size = ((size + 3) >> 2) * 3;
 	xsCall3(xsThis, xsID_wait, xsInteger(parser->dataStop), xsInteger(parser->dataLength), xsInteger(size));
 }
@@ -166,6 +171,8 @@ static void JSONBase64ParserContinueBase64(xsMachine* the, JSONBase64Parser pars
 	txU1 *buffer = parser->base64Buffer;
 	xsIntegerValue bufferLength = parser->base64BufferLength;
 	xsIntegerValue padLength = parser->base64PadLength;
+	if (!parser->dataBuffer)
+		return;
 	if (byte == 0) {
 		if (bufferLength != 0)
 			xsSyntaxError("invalid string");
@@ -226,6 +233,8 @@ static void JSONBase64ParserEndBase64(xsMachine* the, JSONBase64Parser parser, t
 {
 	uint32_t size;
 	uint32_t delta;
+	if (!parser->dataBuffer)
+		return;
 	if (parser->dataStart > parser->dataStop) {
 		size = parser->dataLength - parser->dataStart;
 		xsCall2(xsReference(parser->target), xsID_onBase64, xsInteger(parser->dataStart), xsInteger(size));
@@ -304,17 +313,17 @@ WS_VALUE:
 				state = JSON_WS_BRACKET;
 			}
 			else if (c == 't') {
-				xsResult = xsTrue;
+				parser->literalKind = 't';
 				parser->literal = "rue";
 				state = JSON_LITERAL;
 			}
 			else if (c == 'f') {
-				xsResult = xsFalse;
+				parser->literalKind = 'f';
 				parser->literal = "alse";
 				state = JSON_LITERAL;
 			}
 			else if (c == 'n') {
-				xsResult = xsNull;
+				parser->literalKind = 'n';
 				parser->literal = "ull";
 				state = JSON_LITERAL;
 			}
@@ -326,6 +335,7 @@ WS_VALUE:
 			if (c == *parser->literal) {
 				parser->literal++;
 				if (0 == *parser->literal) {
+					xsResult = ('t' == parser->literalKind) ? xsTrue : ('f' == parser->literalKind) ? xsFalse : xsNull;
 					xsCall1(xsThis, xsID_setValue, xsResult);
 					xsmcGetBufferReadable(xsArg(0), (void **)&buffer, &length);
 					state = JSON_VALUE_WS;
@@ -485,7 +495,7 @@ WS_VALUE:
 				JSONBase64ParserBuffer(the, parser, '\t');
 				break;
 			case 'u':
-				state++;
+				state += 2;		// to _ESCAPE_HEX
 				parser->escapeCount = 0;
 				parser->escapeValue = 0;	
 				break;
@@ -501,6 +511,10 @@ WS_VALUE:
 				value = (value * 16) + (10 + c - 'a');
 			else if (('A' <= c) && (c <= 'F'))
 				value = (value * 16) + (10 + c - 'A');
+			else {
+				state = JSON_ERROR;
+				goto ERROR;
+			}
 			parser->escapeCount++;
 			parser->escapeValue = value;	
 			if (parser->escapeCount == 4) {
@@ -595,6 +609,7 @@ BRACKET_WS:
 			else
 				goto WS_VALUE;
 		}
+ERROR:
 		if (state == JSON_ERROR)
 			xsTypeError("invalid JSON");
 	}
@@ -625,6 +640,8 @@ void JSONBase64Parser_copy(xsMachine* the)
 	JSONBase64Parser parser = xsmcGetHostDataValidate(xsThis, (void *)&JSONBase64ParserHooks);
 	char* buffer;
 	uint32_t size, delta;
+	if (!parser->dataBuffer)
+		return;
 	xsmcGetBufferReadable(xsArg(0), (void **)&buffer, &size);
 	xsCall3(xsThis, xsID_wait, xsInteger(parser->dataStop), xsInteger(parser->dataLength), xsInteger(size));
 	delta = parser->dataLength - parser->dataStop;
@@ -652,7 +669,7 @@ void JSONBase64Parser_done(xsMachine* the)
 {
 	JSONBase64Parser parser = xsmcGetHostDataValidate(xsThis, (void *)&JSONBase64ParserHooks);
 	uint32_t size = parser->dataStop - parser->dataStart;
-	if (size > 0) {
+	if (parser->dataBuffer && (size > 0)) {
 		xsCall2(xsReference(parser->target), xsID_onBase64, xsInteger(parser->dataStart), xsInteger(size));
 		parser->dataStart += size;
 	}
