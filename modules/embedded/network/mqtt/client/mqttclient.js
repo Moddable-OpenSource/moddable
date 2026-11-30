@@ -31,7 +31,6 @@ const Overhead = 8;
 const BufferFormat = "buffer";
 const NumberFormat = "number";
 
-const more = Object.freeze({more: true});
 // const operationNames = [
 // 	undefined,
 // 	"CONNECT",
@@ -58,6 +57,7 @@ class MQTTClient {
 	#options;
 	#state = "resolving";
 	#writable = 0;		// to socket
+	#deferred;
 	#readable = 0;		// from socket
 	#payload = 0;		// from current message
 	#parse = {state: 0};
@@ -105,7 +105,8 @@ class MQTTClient {
 						port: this.#options.port ?? 1883,
 						onReadable: count => this.#onReadable(count),
 						onWritable: count => this.#onWritable(count),
-						onError: error => this.#onError(error)
+						onError: error => this.#onError(error),
+						onClose: () => this.#onError("closed")
 					});
 					
 					this.#options.connecting = Timer.set(() => {
@@ -131,6 +132,7 @@ class MQTTClient {
 		this.#socket?.close();
 		this.#socket = undefined;
 		this.#writable = 0;
+		this.#deferred = undefined;
 		this.#readable = 0;
 		this.#payload = 0;
 		this.#options = undefined;
@@ -146,12 +148,15 @@ class MQTTClient {
 		const socket = this.#socket;
 		socket.format = BufferFormat;
 
+		if (this.#deferred)
+			throw new Error("overflow");
+
 		if ("connected" !== this.#state) {
 			const byteLength = data.byteLength;
 			if (("publishing" !== this.#state) || options || (byteLength > this.#options.remaining))
 				throw new Error;
 
-			this.#writable = socket.write(data);
+			this.#send(data);
 
 			this.#options.remaining -= byteLength;
 			if (0 === this.#options.remaining) {
@@ -185,12 +190,12 @@ class MQTTClient {
 				if (options.duplicate)
 					flags |= 8;
 
-				socket.write(Uint8Array.of((MQTTClient.PUBLISH << 4) | flags), {more: true, byteLength: length});
-				writeRemainingLength(socket, payload, more);
-				socket.write(topic, {more: true});
+				const header = makePacket((MQTTClient.PUBLISH << 4) | flags, payload);
+				append(header, topic);
 				if (QoS)
-					socket.write(Uint8Array.of(id >> 8, id), more);
-				this.#writable = socket.write(data);
+					append(header, Uint8Array.of(id >> 8, id));
+				this.#writable = socket.write(header);
+				this.#send(data);
 
 				if (data.byteLength < byteLength) {
 					this.#state = "publishing";
@@ -210,14 +215,13 @@ class MQTTClient {
 				if (length > this.#writable)
 					throw new Error("overflow");
 
-				socket.write(Uint8Array.of((MQTTClient.SUBSCRIBE << 4) | 2), {more: true, byteLength: length});
-				writeRemainingLength(socket, payload, more);
-				this.#writable = socket.write(Uint8Array.of(id >> 8, id), more);
+				const packet = makePacket((MQTTClient.SUBSCRIBE << 4) | 2, payload);
+				append(packet, Uint8Array.of(id >> 8, id));
 				for (let i = 0; i < count; i++) {
-					const QoS = items[i].QoS ?? 0;
-					socket.write(topics[i], more);
-					this.#writable = socket.write(Uint8Array.of(QoS & 3), (i === count - 1) ? undefined : more);
+					append(packet, topics[i]);
+					append(packet, Uint8Array.of((items[i].QoS ?? 0) & 3));
 				}
+				this.#writable = socket.write(packet);
 				} break;
 
 			case MQTTClient.UNSUBSCRIBE: {
@@ -232,11 +236,11 @@ class MQTTClient {
 				if (length > this.#writable)
 					throw new Error("overflow");
 
-				socket.write(Uint8Array.of((MQTTClient.UNSUBSCRIBE << 4) | 2), {more: true, byteLength: length});
-				writeRemainingLength(socket, payload, more);
-				this.#writable = socket.write(Uint8Array.of(id >> 8, id));
+				const packet = makePacket((MQTTClient.UNSUBSCRIBE << 4) | 2, payload);
+				append(packet, Uint8Array.of(id >> 8, id));
 				for (let i = 0; i < count; i++)
-					this.#writable = socket.write(topics[i], (i === count - 1) ? undefined : more);
+					append(packet, topics[i]);
+				this.#writable = socket.write(packet);
 				} break;
 
 			case MQTTClient.PUBREL:
@@ -248,9 +252,9 @@ class MQTTClient {
 				if (length > this.#writable)
 					throw new Error("overflow");
 
-				socket.write(Uint8Array.of((operation << 4) | ((MQTTClient.PUBREL === operation) ? 2 : 0)), {more: true, byteLength: length});
-				writeRemainingLength(socket, payload, more);
-				this.#writable = socket.write(Uint8Array.of(id >> 8, id));
+				const packet = makePacket((operation << 4) | ((MQTTClient.PUBREL === operation) ? 2 : 0), payload);
+				append(packet, Uint8Array.of(id >> 8, id));
+				this.#writable = socket.write(packet);
 				} break;
 
 			case MQTTClient.PINGREQ:
@@ -651,19 +655,17 @@ class MQTTClient {
 			const length = 1 + getRemainingLength(payload) + payload;
 
 // 			traceOperation(true, MQTTClient.CONNECT);
-			socket.write(Uint8Array.of(MQTTClient.CONNECT << 4), {more: true, byteLength: length});
-			writeRemainingLength(socket, payload, more);
-
-			this.#writable = socket.write(Uint8Array.of(
+			const packet = makePacket(MQTTClient.CONNECT << 4, payload);
+			append(packet, Uint8Array.of(
 				0x00, 0x04,
 				77, 81, 84, 84,							// protocol name MQTT
 				0x04,									// protocol level 4 (MQTT version 3.1.1)
 				flags,
 				keepalive >> 8, keepalive				// keepalive in seconds
-			), t.length ? more: undefined);
-
+			));
 			for (let i = 0; i < t.length; i++)
-				this.#writable = socket.write(t[i], (i === t.length - 1) ? undefined : more);
+				append(packet, t[i]);
+			this.#writable = socket.write(packet);
 
 			delete options.host;
 			delete options.address;
@@ -685,6 +687,13 @@ class MQTTClient {
 		}
 
 		if (("connected" === state) || ("publishing" === state)) {
+			if (this.#deferred) {
+				const deferred = this.#deferred;
+				this.#deferred = undefined;
+				this.#send(deferred, true);
+				if (this.#deferred)
+					return;
+			}
 			if ("connected" === state) {
 				const pending = this.#options.pending;
 				while (pending.length) {
@@ -696,6 +705,21 @@ class MQTTClient {
 			if (this.#writable > Overhead)
 				this.#options.onWritable?.call(this, this.#writable - Overhead);
 		}
+	}
+	#send(data, copied) {
+		data = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
+		if (!data.byteLength)
+			return;
+		const writable = this.#writable;
+		if (data.byteLength <= writable) {
+			this.#writable = this.#socket.write(data);
+			return;
+		}
+		if (writable > 0)
+			this.#socket.write(data.subarray(0, writable));
+		data = data.subarray(writable > 0 ? writable : 0);
+		this.#deferred = copied ? data : data.slice();
+		this.#writable = 0;
 	}
 	#onError(msg) {
 		trace("mqttClient error: ", msg ?? "unknown", "\n");
@@ -819,15 +843,24 @@ function getRemainingLength(length) {
 	return 4;
 }
 
-function writeRemainingLength(socket, length, options) {
-	if (length < 128)
-		socket.write(Uint8Array.of(length), options);
-	else if (length < 16384)
-		socket.write(Uint8Array.of(0x80 | (length & 0x7F), length >> 7), options);
-	else if (length < 2097152)
-		socket.write(Uint8Array.of(0x80 | (length & 0x7F), 0x80 | ((length >> 7) & 0x7F), length >> 14), options);
-	else
-		socket.write(Uint8Array.of(0x80 | (length & 0x7F), 0x80 | ((length >> 7) & 0x7F), 0x80 | ((length >> 14) & 0x7F), length >> 21), options);
+function makePacket(type, payload) {
+	const packet = new Uint8Array(new ArrayBuffer(1 + getRemainingLength(payload), {maxByteLength: 5 + payload}));
+	packet[0] = type;
+	let position = 1;
+	do {
+		let byte = payload & 0x7F;
+		payload >>= 7;
+		if (payload)
+			byte |= 0x80;
+		packet[position++] = byte;
+	} while (payload);
+	return packet;
+}
+
+function append(packet, data) {
+	const position = packet.byteLength;
+	packet.buffer.resize(position + data.byteLength);
+	packet.set(data, position);
 }
 
 /*
