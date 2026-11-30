@@ -25,7 +25,8 @@ declare module "text/encoder" {
         written: number;
     }
     interface TextEncoder {
-        encode(input: string): Uint8Array;
+        readonly encoding: string;
+        encode(input?: string): Uint8Array;
         encodeInto(source: string, destination: Uint8Array): TextEncoderEncodeIntoResult;
     }
 

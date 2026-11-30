@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2021-2022  Moddable Tech, Inc.
+* Copyright (c) 2021-2026  Moddable Tech, Inc.
 *
 *   This file is part of the Moddable SDK Runtime.
 *
@@ -37,13 +37,14 @@
 typedef struct {
 	uint8_t		ignoreBOM;
 	uint8_t		fatal;
+	uint8_t		bomSeen;		// when streaming, first code point already output
 
-	// left over when streaming
+	// left over when streaming: lead & continuation bytes of partial sequence
 	uint8_t		bufferLength;
 	uint8_t		buffer[12];
 } modTextDecoderRecord, *modTextDecoder;
 
-static uint8_t isLegalUTF8(const uint8_t *source, int length);
+static uint8_t utf8Lead(uint8_t first, uint8_t *lower, uint8_t *upper);
 
 void xs_textdecoder_destructor(void *data)
 {
@@ -67,15 +68,16 @@ void xs_textdecoder(xsMachine *the)
 
 	decoder.ignoreBOM = false;
 	decoder.fatal = false;
+	decoder.bomSeen = false;
 	decoder.bufferLength = 0;
 	if (argc >= 2) {
 		xsmcVars(1);
 
-		xsmcGet(xsVar(0), xsArg(1), xsID_ignoreBOM);
-		decoder.ignoreBOM = xsmcTest(xsVar(0));
+		if (xsmcGet(xsVar(0), xsArg(1), xsID_ignoreBOM))
+            decoder.ignoreBOM = xsmcTest(xsVar(0));
 
-		xsmcGet(xsVar(0), xsArg(1), xsID_fatal);
-		decoder.fatal = xsmcTest(xsVar(0));
+		if (xsmcGet(xsVar(0), xsArg(1), xsID_fatal))
+            decoder.fatal = xsmcTest(xsVar(0));
 	}
 
 	xsmcSetHostChunk(xsThis, &decoder, sizeof(decoder));
@@ -91,7 +93,7 @@ void xs_textdecoder(xsMachine *the)
 
 void xs_textdecoder_decode(xsMachine *the)
 {
-	uint8_t *src, *srcEnd, *dst, *dst3;
+	uint8_t *src, *srcEnd, *dst, *dst3, *dstEnd;
 	uint8_t *buffer;
 	xsUnsignedValue srcLength, bufferLength;
 	modTextDecoder td;
@@ -124,7 +126,7 @@ void xs_textdecoder_decode(xsMachine *the)
 
 	while ((src < srcEnd) || bufferLength) {
 		unsigned char first, clen, i;
-		uint8_t utf8[4];
+		uint8_t lower, upper;
 
 		if (bufferLength) {
 			bufferLength--;
@@ -137,92 +139,44 @@ void xs_textdecoder_decode(xsMachine *the)
 			continue;
 		}
 
-		if (0xC0 == (first & 0xE0))
-			clen = 1;
-		else if (0xE0 == (first & 0xF0))
-			clen = 2;
-		else if (0xF0 == (first & 0xF0))
-			clen = 3;
-		else if (td->fatal)
-			goto fatal;
-		else {
-			outLength += 3;
-			continue;
-		}
+		clen = utf8Lead(first, &lower, &upper);
 
-		if (clen > ((srcEnd - src) + bufferLength)) {
-			if (stream)
-				break;	// decode to here. remainder saved below
-
-			if (td->fatal)
-				goto fatal;
-
-			outLength += 3;
-			if (!src)		// flush
+		// count value continuation
+        size_t available = (srcEnd - src) + bufferLength;
+		for (i = 0; (i < clen) && (i < available); i++) {
+			uint8_t c = (i < bufferLength) ? buffer[i] : c_read8(src + i - bufferLength);
+			if ((c < lower) || (c > upper))
 				break;
-			continue;
+			lower = 0x80;
+			upper = 0xBF;
 		}
 
-		utf8[0] = first;
-		for (i = 0; i < clen; i++) {
-			if (i < bufferLength)
-				utf8[i + 1] = buffer[i];
-			else
-				utf8[i + 1] = c_read8(src + i - bufferLength);
+		if (clen && (i == clen)) {
+#if mxCESU8
+			outLength += (3 == clen) ? 6 : (clen + 1);
+#else
+			outLength += clen + 1;
+#endif
 		}
+		else {
+			if (stream && clen && (i == available))
+				break;	// incomplete, but valid so far. decode to here. remainder saved below
 
-		if (!isLegalUTF8(utf8, clen + 1)) {
 			if (td->fatal)
 				goto fatal;
 
-			uint8_t lower = 0x80, upper = 0xBF;
-			if (0xE0 == first)
-				lower = 0xA0;
-			else if (0xED == first)
-				lower = 0x9F;
-			else if (0xF0 == first)
-				lower = 0x90;
-			else if (0xF4 == first)
-				lower = 0x8F;
-			else if (first > 0xF4)	// no valid next byte
-				clen = 0;
-
-			const uint8_t *s = &utf8[1];
-			while (clen-- > 0) {
-				uint8_t c = *s++;
-				if ((lower <= c) && (c <= upper)) {
-					if (bufferLength) {
-						bufferLength--;
-						buffer++;
-					}
-					else
-						src++;
-				}
-				else
-					break;
-			}
-
 			outLength += 3;
-			continue;
 		}
 
-#if mxCESU8
-		outLength += (3 == clen) ? 6 : (clen + 1);
-#else
-		outLength += clen + 1;
-#endif
-		if (bufferLength) {
-			if (bufferLength >= clen) {
-				bufferLength -= clen;
-				buffer += clen;
-			}
-			else {
-				src += clen - bufferLength; 
-				bufferLength = 0;
-			}
+		// consume continuation bytes
+		if (i <= bufferLength) {
+			bufferLength -= i;
+			buffer += i;
 		}
-		else
-			src += clen;
+		else {
+			src += i - bufferLength;
+			bufferLength = 0;
+		}
 	}
 
 	xsmcSetStringBuffer(xsResult, NULL, outLength + 1);
@@ -243,12 +197,16 @@ void xs_textdecoder_decode(xsMachine *the)
 	buffer = td->buffer;
 	bufferLength = td->bufferLength;
 
+	// The input is read a second time. If it changed since the first pass (shared memory, host buffer),
+	// the output may need more room than was allocated. Each write is checked against dstEnd.
 	dst = (uint8_t *)xsmcToString(xsResult);
-	dst3 = td->ignoreBOM ? NULL : (dst + 3);
+	dstEnd = dst + outLength;
+	dst3 = (td->ignoreBOM || td->bomSeen) ? NULL : (dst + 3);
 
 	while ((src < srcEnd) || bufferLength) {
-		unsigned char first, clen, i, firstFromBuffer;
-		uint8_t utf8[4];
+		unsigned char first, clen, i, j, firstFromBuffer;
+		uint8_t utf8[4], lower, upper;
+		size_t available;
 
 		if (bufferLength) {
 			bufferLength--;
@@ -260,6 +218,9 @@ void xs_textdecoder_decode(xsMachine *the)
 			firstFromBuffer = 0;
 		}
 		if (first < 0x80) {
+			if ((dstEnd - dst) < (first ? 1 : 2))
+				goto overflow;
+
 			if (first)
 				*dst++ = first;
 			else {
@@ -269,22 +230,56 @@ void xs_textdecoder_decode(xsMachine *the)
 			continue;
 		}
 
-		if (0xC0 == (first & 0xE0))
-			clen = 1;
-		else if (0xE0 == (first & 0xF0))
-			clen = 2;
-		else if (0xF0 == (first & 0xF0))
-			clen = 3;
-		else {
-			*dst++ = 0xEF;
-			*dst++ = 0xBF;
-			*dst++ = 0xBD;
-			continue;
+		clen = utf8Lead(first, &lower, &upper);
+
+		// collect continuation bytes in range
+		available = (srcEnd - src) + bufferLength;
+		utf8[0] = first;
+		for (i = 0; (i < clen) && (i < available); i++) {
+			uint8_t c = (i < bufferLength) ? buffer[i] : c_read8(src + i - bufferLength);
+			if ((c < lower) || (c > upper))
+				break;
+			utf8[i + 1] = c;
+			lower = 0x80;
+			upper = 0xBF;
 		}
 
-		if (clen > ((srcEnd - src) + bufferLength)) {
-			if (stream) {
-				// put back "first". remainder saved below.
+		if (clen && (i == clen)) {
+#if mxCESU8
+			if ((dstEnd - dst) < ((3 == clen) ? 6 : (clen + 1)))
+				goto overflow;
+
+			if (3 != clen) {
+				for (j = 0; j <= clen; j++)
+					*dst++ = utf8[j];
+			}
+			else {
+				xsIntegerValue c;
+				fxUTF8Decode((xsStringValue)utf8, &c);
+				c -= 0x10000;
+				fxUTF8Encode((xsStringValue)dst, 0xD800 + (c >> 10));
+				dst += 3;
+				fxUTF8Encode((xsStringValue)dst, 0xDC00 + (c & 0x3FF));
+				dst += 3;
+			}
+#else
+			if ((dstEnd - dst) < (clen + 1))
+				goto overflow;
+
+			for (j = 0; j <= clen; j++)
+				*dst++ = utf8[j];
+#endif
+
+			if ((0xEF == first) && (dst == dst3)) {
+				if ((0xBF == dst[-1]) && (0xBB == dst[-2])) {
+					dst -= 3;
+					dst3 = NULL;		// only the first
+				}
+			}
+		}
+		else {
+			if (stream && clen && (i == available)) {
+				// incomplete, but valid so far. put back "first". remainder saved below.
 				if (firstFromBuffer) {
 					buffer--;
 					bufferLength++;
@@ -292,112 +287,53 @@ void xs_textdecoder_decode(xsMachine *the)
 				else
 					src--;
 				break;
-				
 			}
+
+			if ((dstEnd - dst) < 3)
+				goto overflow;
 
 			*dst++ = 0xEF;
 			*dst++ = 0xBF;
 			*dst++ = 0xBD;
-			if (!src)
-				break;	// flush
-			continue;
 		}
 
-		utf8[0] = first;
-		for (i = 0; i < clen; i++) {
-			if (i < bufferLength)
-				utf8[i + 1] = buffer[i];
-			else
-				utf8[i + 1] = c_read8(src + i - bufferLength);
-		}
-
-		if (!isLegalUTF8(utf8, clen + 1)) {
-			*dst++ = 0xEF;
-			*dst++ = 0xBF;
-			*dst++ = 0xBD;
-
-			uint8_t lower = 0x80, upper = 0xBF;
-			if (0xE0 == first)
-				lower = 0xA0;
-			else if (0xED == first)
-				lower = 0x9F;
-			else if (0xF0 == first)
-				lower = 0x90;
-			else if (0xF4 == first)
-				lower = 0x8F;
-			else if (first > 0xF4)	// no valid next byte
-				clen = 0;
-
-			const uint8_t *s = &utf8[1];
-			while (clen-- > 0) {
-				uint8_t c = *s++;
-				if ((lower <= c) && (c <= upper)) {
-					if (bufferLength) {
-						bufferLength--;
-						buffer++;
-					}
-					else
-						src++;
-				}
-				else
-					break;
-			}
-
-			continue;
-		}
-
-#if mxCESU8
-		if (3 != clen) {
-			*dst++ = first;
-			for (i = 0; i < clen; i++)
-				*dst++ = utf8[i + 1];
+		// consume continuation bytes
+		if (i <= bufferLength) {
+			bufferLength -= i;
+			buffer += i;
 		}
 		else {
-			xsIntegerValue c;
-			fxUTF8Decode((xsStringValue)utf8, &c);
-			c -= 0x10000;
-			fxUTF8Encode((xsStringValue)dst, 0xD800 + (c >> 10));
-			dst += 3;
-			fxUTF8Encode((xsStringValue)dst, 0xDC00 + (c & 0x3FF));
-			dst += 3;
+			src += i - bufferLength;
+			bufferLength = 0;
 		}
-#else
-		*dst++ = first;
-		for (i = 0; i < clen; i++)
-			*dst++ = utf8[i + 1];
-#endif
-		
-		if ((0xEF == first) && (dst == dst3)) {
-			if ((0xBF == dst[-1]) && (0xBB == dst[-2]))
-				dst -= 3;
-		}
-
-		if (bufferLength) {
-			if (bufferLength >= clen) {
-				bufferLength -= clen;
-				buffer += clen;
-			}
-			else {
-				src += clen - bufferLength; 
-				bufferLength = 0;
-			}
-		}
-		else
-			src += clen;
 	}
 	*dst++ = 0;
 
 	if (src) {
-		c_memcpy(td->buffer, buffer, bufferLength);
+		c_memmove(td->buffer, buffer, bufferLength);
 		c_memcpy(td->buffer + bufferLength, src, srcEnd - src);
 		td->bufferLength = bufferLength + (srcEnd - src);
 	}
-	else 
+	else
 		td->bufferLength =  0;		// flush
+
+	if (!stream)
+		td->bomSeen = false;
+	else if (outLength)
+		td->bomSeen = true;
 
 	return;
 
+overflow:
+	*dst = 0;
+	td->bufferLength = 0;
+	td->bomSeen = false;
+	xsUnknownError("input changed");
+
 fatal:
+	td->bufferLength = 0;
+	if (!stream)
+		td->bomSeen = false;
 	xsTypeError("invalid utf-8");
 }
 
@@ -454,49 +390,34 @@ void modInstallTextDecoder(xsMachine *the)
 #endif
 
 /*
- * Copyright 2001-2004 Unicode, Inc.
- * 
- * Disclaimer
- * 
- * This source code is provided as is by Unicode, Inc. No claims are
- * made as to fitness for any particular purpose. No warranties of any
- * kind are expressed or implied. The recipient agrees to determine
- * applicability of information provided. If this file has been
- * purchased on magnetic or optical media from Unicode, Inc., the
- * sole remedy for any claim will be exchange of defective media
- * within 90 days of receipt.
- * 
- * Limitations on Rights to Redistribute This Code
- * 
- * Unicode, Inc. hereby grants the right to freely use the information
- * supplied in this file in the creation of products supporting the
- * Unicode Standard, and to make copies of this file in any form
- * for internal or external distribution as long as this notice
- * remains attached.
- */
- 
-uint8_t isLegalUTF8(const uint8_t *source, int length) {
-    uint8_t a;
-    const uint8_t *srcptr = source+length;
-    switch (length) {
-    default: return false;
-	/* Everything else falls through when "true"... */
-    case 4: if ((a = (*--srcptr)) < 0x80 || a > 0xBF) return false;
-    case 3: if ((a = (*--srcptr)) < 0x80 || a > 0xBF) return false;
-    case 2: if ((a = (*--srcptr)) < 0x80 || a > 0xBF) return false;
+	Return number of continuation bytes that follow lead byte "first", or 0 if it cannot begin a sequence.
+	lower and upper are the range of the first continuation byte; others are 0x80 to 0xBF.
+	https://encoding.spec.whatwg.org/#utf-8-decoder
+*/
 
-	switch (*source) {
-	    /* no fall-through in this inner switch */
-	    case 0xE0: if (a < 0xA0) return false; break;
-	    case 0xED: if (a > 0x9F) return false; break;
-	    case 0xF0: if (a < 0x90) return false; break;
-	    case 0xF4: if (a > 0x8F) return false; break;
-	    default:   if (a < 0x80) return false;
+uint8_t utf8Lead(uint8_t first, uint8_t *lower, uint8_t *upper)
+{
+	*lower = 0x80;
+	*upper = 0xBF;
+
+	if ((0xC2 <= first) && (first <= 0xDF))
+		return 1;
+
+	if (0xE0 == (first & 0xF0)) {
+		if (0xE0 == first)
+			*lower = 0xA0;
+		else if (0xED == first)
+			*upper = 0x9F;
+		return 2;
 	}
 
-    case 1: if (*source >= 0x80 && *source < 0xC2) return false;
-    }
-    if (*source > 0xF4) return false;
-    return true;
-}
+	if ((0xF0 <= first) && (first <= 0xF4)) {
+		if (0xF0 == first)
+			*lower = 0x90;
+		else if (0xF4 == first)
+			*upper = 0x8F;
+		return 3;
+	}
 
+	return 0;
+}
