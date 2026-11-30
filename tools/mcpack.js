@@ -522,8 +522,8 @@ export default class extends TOOL {
 		this.writeFileString(path, string);
 	}
 	
-	listSpecifiers(path) @ "Tool_prototype_listSpecifiers"
-	parseModule(module) {
+	listSpecifiers(path) {return native("Tool_prototype_listSpecifiers").call(this, path);}
+		parseModule(module) {
 		if (module.fileURL.endsWith(".json"))
 			return;	
 		let path = this.urlToFilePath(module.fileURL);
@@ -704,7 +704,7 @@ export default class extends TOOL {
 					let manifestURL = packageURL + "/manifest.json";
 					manifestPath = this.urlToFilePath(manifestURL);
 					if (manifestPath) {
-						manifestPath = manifestURL.slice(this.windows ? 8 : 7);
+						manifestPath = decodeURIComponent(manifestURL.slice(this.windows ? 8 : 7));
 						this.manifest.include.unshift(manifestPath);
 					}
 					let pjson = this.READ_PACKAGE_JSON(packageURL);
@@ -712,14 +712,14 @@ export default class extends TOOL {
 						if ("manifest" in pjson.moddable) {
 							this.writeDirectoryFileString(this.urlToDirectoryPath(packageURL), `package-manifest.json`, JSON.stringify(pjson.moddable.manifest, null, "\t"));
 							manifestURL = packageURL + "/package-manifest.json";
-							this.manifest.include.unshift(manifestURL.slice(this.windows ? 8 : 7));
+							this.manifest.include.unshift(decodeURIComponent(manifestURL.slice(this.windows ? 8 : 7)));
 						}
 					}
 					this.manifests.set(packageURL, manifestPath);
 				}
 				
 				let from = packageName + "/" + fileURL.slice(packageURL.length + 1);
-				let source = fileURL.slice(this.windows ? 8 : 7);
+				let source = decodeURIComponent(fileURL.slice(this.windows ? 8 : 7));
 				let target = fileURL.endsWith(".json") ? from : from.slice(0, from.lastIndexOf('.'));
 				item.specifiers = item.specifiers.filter(specifier => {
 					if (specifier.startsWith('#'))
@@ -853,12 +853,12 @@ export default class extends TOOL {
 	pathToURL(path) {
 		if (this.windows)
 			path = "/" + path.replaceAll('\\', '/');
-		return "file://" + path;
+		return "file://" + encodeURI(path);
 	}
 	urlToDirectoryPath(href) {
 		const url = new URL(href);
 		if (url.protocol == "file:") {
-			let path = url.pathname;
+			let path = decodeURIComponent(url.pathname);
 			if (this.windows)
 				path = path.slice(1).replaceAll('/', '\\');
 			if (this.isDirectoryOrFile(path) == -1)
@@ -868,7 +868,7 @@ export default class extends TOOL {
 	urlToFilePath(href) {
 		const url = new URL(href);
 		if (url.protocol == "file:") {
-			let path = url.pathname;
+			let path = decodeURIComponent(url.pathname);
 			if (this.windows)
 				path = path.slice(1).replaceAll('/', '\\');
 			if (this.isDirectoryOrFile(path) == 1)
