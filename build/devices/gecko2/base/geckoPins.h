@@ -42,6 +42,7 @@ void setupDebugger(void);
 
 void geckoClaimUsart(uint8_t index);
 void geckoReleaseUsart(uint8_t index);
+uint8_t geckoUsartClaimed(uint8_t index);
 
 /* EUSART is not the debugger USART. SPI claims the first free instance. */
 void geckoClaimEusart(uint8_t index);

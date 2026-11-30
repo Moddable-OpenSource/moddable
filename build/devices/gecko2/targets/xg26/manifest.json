@@ -38,6 +38,13 @@
 						"size": 8388608
 					}
 				},
+				"audioIn": {
+					"usart": 1,
+					"clock": 51,
+					"data": 52,
+					"wordSelect": 53,
+					"enable": 40
+				},
 				"debugger": {
 					"interface": { "USART": 0 },
 					"baud": 115200,
