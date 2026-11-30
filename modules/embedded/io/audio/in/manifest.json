@@ -26,6 +26,7 @@
 		},
 		"gecko2": {
 			"modules": {
+				"*": "$(EMBEDDED)/common/builtinCommon",
 				"embedded:io/audio/in": "./gecko2/audioin"
 			}
 		},

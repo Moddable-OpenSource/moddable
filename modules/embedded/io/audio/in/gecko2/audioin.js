@@ -18,9 +18,24 @@
  *
  */
 
-class AudioIn {
-	constructor() {
-		throw new Error("unsupported");
+class AudioIn extends Native("xs_audioin_destructor") {
+	constructor(dictionary) { super(); native("xs_audioin_constructor").call(this, dictionary); }
+	close() { return native("xs_audioin_close").call(this); }
+	read(samples) { return native("xs_audioin_read").call(this, samples); }
+	level(samples) { return native("xs_audioin_level").call(this, samples); }
+	start() { return native("xs_audioin_start").call(this); }
+	stop() { return native("xs_audioin_stop").call(this); }
+
+	get format() { return native("xs_audioin_get_format").call(this); }
+	set format(it) { native("xs_audioin_set_format").call(this, it); }
+
+	get bitsPerSample() { return native("xs_audioin_get_bitsPerSample").call(this); }
+	get channels() { return native("xs_audioin_get_channels").call(this); }
+	get sampleRate() { return native("xs_audioin_get_sampleRate").call(this); }
+	get audioType() { return "LPCM"; }
+
+	static {
+		this.prototype[Symbol.dispose] = this.prototype.close;
 	}
 }
 

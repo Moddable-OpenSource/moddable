@@ -35,6 +35,13 @@ void geckoReleaseUsart(uint8_t index)
 		gUsartClaimed &= (uint8_t)~(1u << index);
 }
 
+uint8_t geckoUsartClaimed(uint8_t index)
+{
+	if (index >= 8)
+		return 1;
+	return (uint8_t)((gUsartClaimed >> index) & 1u);
+}
+
 /* EUSART0 has its own clock mux. EUSART1 and later share EM01GRPCCLK. */
 static uint8_t gEusartClaimed;
 
