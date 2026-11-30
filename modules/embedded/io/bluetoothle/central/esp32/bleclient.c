@@ -758,7 +758,11 @@ static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, ui
 
 	xsBeginHost(gc->the);
 	xsmcVars(5);
-	if (gc->result) {
+	if (BLE_HS_ENOMEM == gc->result) {		// the host's buffers are full: the caller may try again
+		xsmcSetString(xsResult, "would block");
+		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
+	}
+	else if (gc->result) {
 		xsmcSetInteger(xsResult, gc->result);
 		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
 	}
@@ -1006,8 +1010,13 @@ int onGATTConnectionEvent(struct ble_gap_event *event, void *arg)
 			}
 			gc->connected = true;
 			gc->conn_handle = event->connect.conn_handle;
-			if (gc->mtu)
-				ble_gattc_exchange_mtu(gc->conn_handle, onGATTMCUExchanged, gc);
+			if (gc->mtu) {
+				int rc = ble_gattc_exchange_mtu(gc->conn_handle, onGATTMCUExchanged, gc);
+				if (rc) {		// BLE_HS_EALREADY when the peripheral exchanged the MTU first. NimBLE does not call onGATTMCUExchanged.
+					struct ble_gatt_error error = {.status = rc};
+					onGATTMCUExchanged(gc->conn_handle, &error, 0, gc);
+				}
+			}
 			else {
 				gc->mtu = ble_att_mtu(gc->conn_handle);
 				gattClientExecuted(gc, 0);
@@ -1366,12 +1375,13 @@ void xs_gattclient_write(xsMachine *the)
 	xsUnsignedValue count;
 
 	xsmcGetBufferReadable(xsArg(2), &data, &count);
-	if (withResponse)
-		ble_gattc_write_flat(gc->conn_handle, handle, data, count, onGATTWritten, gc);
-	else {
-		ble_gattc_write_no_rsp_flat(gc->conn_handle, handle, data, count);
-		gattClientExecuted(gc, 0);
+	if (withResponse) {
+		int rc = ble_gattc_write_flat(gc->conn_handle, handle, data, count, onGATTWritten, gc);
+		if (rc)
+			gattClientExecuted(gc, rc);
 	}
+	else
+		gattClientExecuted(gc, ble_gattc_write_no_rsp_flat(gc->conn_handle, handle, data, count));
 }
 
 void xs_gattclient_get_maximumWrite(xsMachine *the)
