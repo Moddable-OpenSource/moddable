@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2021-2022 Moddable Tech, Inc.
+* Copyright (c) 2021-2026 Moddable Tech, Inc.
 *
 *   This file is part of the Moddable SDK Runtime.
 *
@@ -30,7 +30,6 @@
 	#include <stdbool.h>
 
 	#define xsID_read (xsID("read"))
-	#define xsID_String (xsID("String"))
 	#define xsID_Uint8Array (xsID("Uint8Array"))
 	#define xsID_written (xsID("written"))
 #endif
@@ -46,6 +45,7 @@ void xs_textencoder(xsMachine *the)
 /*
 	null character maps to 0xC0, 0x80
 	surrogate pair pattern: ED Ax xx ED Bx xx
+	surrogate that is not part of a pair (ED Ax xx or ED Bx xx) maps to U+FFFD (EF BF BD)
 */
 
 void xs_textencoder_encode(xsMachine *the)
@@ -54,7 +54,11 @@ void xs_textencoder_encode(xsMachine *the)
 	int length = 0;
 	uint8_t remap = false;
 
-	xsArg(0) = xsCall1(xsGlobal, xsID_String, xsArg(0));
+	if (!xsmcArgc || (xsUndefinedType == xsmcTypeOf(xsArg(0)))) {		// input is optional
+		xsResult = xsNew0(xsGlobal, xsID_Uint8Array);
+		return;
+	}
+
 	src = (uint8_t *)xsmcToString(xsArg(0));
 
 	while (true) {
@@ -76,6 +80,8 @@ void xs_textencoder_encode(xsMachine *the)
 			src += 1;
 			remap = true;
 		}
+		else if ((0xED == c) && (0xA0 <= c_read8(src)))
+			remap = true;		// lone surrogate. replacement is the same length.
 	}
 
 	xsmcSetArrayBuffer(xsResult, NULL, length);
@@ -104,6 +110,12 @@ void xs_textencoder_encode(xsMachine *the)
 				*dst++ = 0;
 				src += 1;
 			}
+			else if ((0xED == c) && (0xA0 <= c_read8(src))) {
+				*dst++ = 0xEF;
+				*dst++ = 0xBF;
+				*dst++ = 0xBD;
+				src += 2;
+			}
 			else
 				*dst++ = c;
 		}
@@ -123,10 +135,9 @@ void xs_textencoder_encodeInto(xsMachine *the)
 	if (!xsmcIsInstanceOf(xsArg(1), xsTypedArrayPrototype))		//@@ limit to Uint8Array
 		xsUnknownError("Uint8Array only");
 
-	xsArg(0) = xsCall1(xsGlobal, xsID_String, xsArg(0));
+	src = (uint8_t *)xsmcToString(xsArg(0));
 	xsmcGetBufferWritable(xsArg(1), (void **)&dst, &dstTotal);
 	dstRemaining = dstTotal; 
-	src = (uint8_t *)xsmcToString(xsArg(0));
 
 	while (dstRemaining) {
 		uint8_t first = c_read8(src++);
@@ -176,9 +187,17 @@ void xs_textencoder_encodeInto(xsMachine *the)
 			if (dstRemaining < 3)
 				break;
 
-			*dst++ = first;
-			*dst++ = c_read8(src++);
-			*dst++ = c_read8(src++);
+			if ((0xED == first) && (0xA0 <= c_read8(src))) {		// lone surrogate
+				*dst++ = 0xEF;
+				*dst++ = 0xBF;
+				*dst++ = 0xBD;
+				src += 2;
+			}
+			else {
+				*dst++ = first;
+				*dst++ = c_read8(src++);
+				*dst++ = c_read8(src++);
+			}
 			
 			dstRemaining -= 3;
 		}
@@ -209,6 +228,11 @@ void xs_textencoder_encodeInto(xsMachine *the)
 	xsmcSet(xsResult, xsID_written, xsVar(0));
 }
 
+void xs_textencoder_get_encoding(xsMachine *the)
+{
+	xsmcSetString(xsResult, "utf-8");
+}
+
 #if !VALIDATE
 void modInstallTextEncoder(xsMachine *the)
 {
@@ -227,6 +251,8 @@ void modInstallTextEncoder(xsMachine *the)
 	xsmcDefine(xsVar(kPrototype), xsID("encode"), xsVar(kScratch), xsDontEnum);
 	xsVar(kScratch) = xsNewHostFunction(xs_textencoder_encodeInto, 2);
 	xsmcDefine(xsVar(kPrototype), xsID("encodeInto"), xsVar(kScratch), xsDontEnum);
+	xsVar(kScratch) = xsNewHostFunction(xs_textencoder_get_encoding, 0);
+	xsmcDefine(xsVar(kPrototype), xsID("encoding"), xsVar(kScratch), xsIsGetter | xsDontEnum);
 
 	xsEndHost(the);
 }
