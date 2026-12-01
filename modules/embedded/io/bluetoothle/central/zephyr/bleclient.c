@@ -39,6 +39,7 @@
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
 #include <string.h>
+#include <errno.h>
 
 static uint8_t gBLEInititalized = 0;
 
@@ -728,7 +729,11 @@ static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, ui
 
 	xsBeginHost(gc->the);
 	xsmcVars(5);
-	if (gc->result) {
+	if (-ENOMEM == gc->result) {		// the host's buffers are full: the caller may try again
+		xsmcSetString(xsResult, "would block");
+		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
+	}
+	else if (gc->result) {
 		xsmcSetInteger(xsResult, gc->result);
 		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
 	}
@@ -891,7 +896,7 @@ static void deliverOnSecured(void *the, void *refcon, uint8_t *message, uint16_t
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, desc.sec_state.bonded);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, desc.sec_state.key_size);			// bt_conn_enc_key_size
+		xsmcSetInteger(tmp, desc.sec_state.key_size * 8);		// bits (bt_conn_enc_key_size is bytes)
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction1(xsReference(gc->onSecured), gc->obj, xsResult);
 	xsEndHost(the);
@@ -1296,7 +1301,9 @@ void xs_gattclient_write(xsMachine *the)
 		gc->writeParams.data = gc->writeBuffer;
 		gc->writeParams.length = count;
 		gc->isWrite = true;
-		bt_gatt_write(gc->conn, &gc->writeParams);
+		int result = bt_gatt_write(gc->conn, &gc->writeParams);
+		if (result)
+			gattClientExecuted(gc, result);
 	}
 	else {
 		int result = bt_gatt_write_without_response(gc->conn, handle, data, count, false);

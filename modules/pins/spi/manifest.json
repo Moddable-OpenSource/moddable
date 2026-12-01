@@ -18,11 +18,6 @@
 				"*": "$(MODULES)/pins/spi/pico/*"
 			}
 		},
-		"gecko": {
-			"modules": {
-				"*": "$(MODULES)/pins/spi/gecko/*"
-			}
-		},
 		"qca4020": {
 			"modules": {
 				"*": "$(MODULES)/pins/spi/qca4020/*"
@@ -31,6 +26,11 @@
 		"nrf52": {
 			"modules": {
 				"*": "$(MODULES)/pins/spi/nrf52/*"
+			}
+		},
+		"gecko2": {
+			"modules": {
+				"*": "$(MODULES)/pins/spi/gecko2/*"
 			}
 		},
 		"...": {

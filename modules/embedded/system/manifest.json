@@ -29,6 +29,18 @@
 				"embedded:system": "./mcu/system"
 			}
 		},
+		"gecko": {
+			"modules": {
+				"*": "./system",
+				"embedded:system": "./mcu/system"
+			}
+		},
+		"gecko2": {
+			"modules": {
+				"*": "./system",
+				"embedded:system": "./mcu/system"
+			}
+		},
 		"zephyr": {
 			"modules": {
 				"*": "./system",

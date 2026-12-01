@@ -12,6 +12,9 @@
 		"nrf52": {
 			"include": "./flash"
 		},
+		"gecko2": {
+			"include": "./gecko2"
+		},
 		"pebble": {
 			"include": "./pebble"
 		},

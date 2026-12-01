@@ -5,44 +5,69 @@ flags: [onlyStrict]
 
 const DigitalBank = device.io.DigitalBank;
 
-// Note: pin numbers can be changed, but the tests below assume that 
-// input pin numbers are 1 less than corresponding output pin numbers
+const pairs = [
+	[$TESTMC.config.digital[0], $TESTMC.config.digital[1]],
+	[$TESTMC.config.digital[2], $TESTMC.config.digital[3]],
+	[$TESTMC.config.digital[4], $TESTMC.config.digital[5]]
+];
 
-const INPUT_PIN_1 = $TESTMC.config.digital[0];
-const OUTPUT_PIN_1 = $TESTMC.config.digital[1];
+function bit(pin) {
+	return 1 << (pin & 31);
+}
+function bankOf(pin) {
+	return pin >> 5;
+}
+function openPins(pins, mode) {
+	const groups = new Map();
+	for (const pin of pins) {
+		const bank = bankOf(pin);
+		let group = groups.get(bank);
+		if (!group)
+			groups.set(bank, group = {bank, mask: 0, io: null});
+		group.mask |= bit(pin);
+	}
+	for (const group of groups.values()) {
+		const options = {pins: group.mask, mode};
+		if (group.bank)
+			options.bank = group.bank;
+		group.io = new DigitalBank(options);
+	}
+	return groups;
+}
 
-const INPUT_PIN_2 = $TESTMC.config.digital[2];
-const OUTPUT_PIN_2 = $TESTMC.config.digital[3];
+const inputs = openPins(pairs.map(pair => pair[0]), DigitalBank.Input);
+const outputs = openPins(pairs.map(pair => pair[1]), DigitalBank.Output);
 
-const INPUT_PIN_3 = $TESTMC.config.digital[4];
-const OUTPUT_PIN_3 = $TESTMC.config.digital[5];
+function writeHigh(high) {
+	for (const [bank, group] of outputs) {
+		let mask = 0;
+		for (const [, output] of pairs) {
+			if ((bankOf(output) === bank) && high.includes(output))
+				mask |= bit(output);
+		}
+		group.io.write(mask);
+	}
+}
+function inputsMatch(high) {
+	for (const [input, output] of pairs) {
+		const level = inputs.get(bankOf(input)).io.read() & bit(input);
+		if (Boolean(level) !== high.includes(output))
+			return false;
+	}
+	return true;
+}
 
-const input = new DigitalBank({
-   pins: (1 << INPUT_PIN_1) | (1 << INPUT_PIN_2 ) | (1 << INPUT_PIN_3),
-   mode: DigitalBank.Input
-});
-
-const output = new DigitalBank({
-   pins: (1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_2 ) | (1 << OUTPUT_PIN_3),
-   mode: DigitalBank.Output
-});
-
-const values = [
-   // Verify that writing just one of the pins works
-   (1 << OUTPUT_PIN_1),
-   (1 << OUTPUT_PIN_2),
-   (1 << OUTPUT_PIN_3),
-   // Verify that writing two of the pins works
-   (1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_2),
-   (1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_3),
-   (1 << OUTPUT_PIN_2) | (1 << OUTPUT_PIN_3),
-   // Verify that writing all three pins works
-   (1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_2) | (1 << OUTPUT_PIN_3),
-   0
-]
-
-for (let value of values) {
-   output.write(value);
-   let read = input.read() << 1;
-   assert.sameValue(read, value, `Read value should be 0b${value.toString(2)}, but is 0b${read.toString(2)}`);
+const cases = [
+	[pairs[0][1]],
+	[pairs[1][1]],
+	[pairs[2][1]],
+	[pairs[0][1], pairs[1][1]],
+	[pairs[0][1], pairs[2][1]],
+	[pairs[1][1], pairs[2][1]],
+	[pairs[0][1], pairs[1][1], pairs[2][1]],
+	[]
+];
+for (const high of cases) {
+	writeHigh(high);
+	assert(inputsMatch(high), `inputs did not match outputs ${high}`);
 }

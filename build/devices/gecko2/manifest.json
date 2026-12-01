@@ -1,0 +1,40 @@
+{
+	"modules": {
+		"*": [
+			"$(MODULES)/base/time/*",
+			"$(MODULES)/base/time/esp/*",
+			"$(MODULES)/base/timer/*",
+			"$(MODULES)/base/timer/mc/*",
+			"$(EMBEDDED)/common/builtinCommon"
+		],
+		"lockdown/device": "$(EMBEDDED)/system/lockdowndevice"
+	},
+	"creation": {
+		"chunk": {
+			"initial": 1536,
+			"incremental": 512
+		},
+		"heap": {
+			"initial": 512,
+			"incremental": 64
+		},
+		"stack": 512
+	},
+	"preload": [
+		"timer",
+		"time",
+		"lockdown/device",
+		"embedded:provider/builtin"
+	],
+	"platforms": {
+		"gecko2": {
+			"error": "gecko2 subplatform required (e.g. -p gecko2/xg26)"
+		},
+		"gecko2/*": {
+			"include": "$(SUBPLATFORMMANIFEST)",
+			"modules": {
+				"embedded:provider/builtin": "$(SUBPLATFORMDIRECTORY)/host/provider"
+			}
+		}
+	}
+}

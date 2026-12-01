@@ -15,11 +15,6 @@
 				"*": "$(MODULES)/pins/digital/esp32/*"
 			}
 		},
-		"gecko": {
-			"modules": {
-				"*": "$(MODULES)/pins/digital/gecko/*"
-			}
-		},
 		"pico": {
 			"modules": {
 				"*": "$(MODULES)/pins/digital/pico/*"
@@ -33,6 +28,11 @@
 		"nrf52": {
 			"modules": {
 				"*": "$(MODULES)/pins/digital/nrf52/*"
+			}
+		},
+		"gecko2": {
+			"modules": {
+				"*": "$(MODULES)/pins/digital/gecko2/*"
 			}
 		},
 		"...": {

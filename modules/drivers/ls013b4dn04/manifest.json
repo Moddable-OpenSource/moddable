@@ -48,18 +48,6 @@
 				}
 			}
 		},
-		"gecko": {
-			"include": [
-				"$(MODULES)/pins/digital",
-				"$(MODULES)/pins/spi"
-			],
-			"modules": {
-				"*": [
-					"$(MODULES)/drivers/ls013b4dn04/*",
-					"$(MODULES)/commodetto/commodettoBitmap.h"
-				]
-			}
-		},
 		"nrf52": {
 			"include": [
 				"$(MODULES)/pins/spi"

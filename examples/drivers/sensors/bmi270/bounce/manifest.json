@@ -6,7 +6,7 @@
 		"$(MODDABLE)/examples/manifest_base.json",
 		"$(MODDABLE)/examples/manifest_commodetto.json",
 		"$(MODDABLE)/modules/drivers/sensors/bmi270",
-		"$(MODDABLE)/modules/io"
+		"$(EMBEDDED)/io"
 	],
 	"modules": {
 		"*": "./main"

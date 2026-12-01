@@ -127,4 +127,17 @@ typedef struct DebugFragmentRecord *DebugFragment;
 
 #endif /* __XS6PLATFORMMINIMAL__ */
 
+#define mxUnalignedAccess 0
+#define mxIntegerDivideOverflowException 0
+#define mxMapSetLength (1)
+#define mxVolatile(type, name, value) type name = value; type *name ## Address __attribute__((unused)) = &name
+
+#ifndef mxFallThrough
+	#define mxFallThrough __attribute__((fallthrough))
+#endif
+
+#ifndef c_abort
+	#define c_abort abort
+#endif
+
 #endif /* __XSPLATFORM__ */

@@ -1,0 +1,10 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(EMBEDDED)/io",
+		"$(MODDABLE)/modules/drivers/sensors/bmp384"
+	],
+	"modules": {
+		"*": "./main"
+	}
+}

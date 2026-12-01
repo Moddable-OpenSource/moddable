@@ -84,6 +84,16 @@
 				]
 			}
 		},
+		"gecko2": {
+			"creation": {
+				"static": 327680,
+				"stack": 512
+			},
+			"defines": {
+				"XS_TEST": 1,
+				"softreset": 1
+			}
+		},
 		"nrf52": {
 			"defines": {
 				"XS_TEST": 1,

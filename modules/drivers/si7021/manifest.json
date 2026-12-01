@@ -13,11 +13,7 @@
 	],
 	"platforms": {
 		"gecko": {
-			"modules": {
-				"*": [
-					"$(MODULES)/drivers/si7021/gecko/*"
-				]
-			}
+			"error": "si7021 unsupported"
 		}
 	}
 }

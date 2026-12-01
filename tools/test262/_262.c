@@ -91,7 +91,7 @@
 	#define fxUnlockMutex(MUTEX) LeaveCriticalSection(MUTEX)
 	#define fxSleepCondition(CONDITION,MUTEX) SleepConditionVariableCS(CONDITION,MUTEX,INFINITE)
 	#define fxWakeCondition(CONDITION) WakeConditionVariable(CONDITION)
-#elif __ZEPHYR__
+#elif __ZEPHYR__ || gecko2
 
 	typedef uint32_t txCondition;
 	typedef void *txMutex;
@@ -394,7 +394,7 @@ void _262_agent_broadcast(txMachine* the)
 		gxAgentCluster.dataValue = xsToInteger(xsArg(1));
 #if mxWindows
 	WakeAllConditionVariable(&(gxAgentCluster.dataCondition));
-#elif PICO_BUILD || __ZEPHYR__
+#elif PICO_BUILD || __ZEPHYR__ || gecko2
 #else
 	pthread_cond_broadcast(&(gxAgentCluster.dataCondition));
 #endif
@@ -481,7 +481,7 @@ void _262_agent_sleep(txMachine* the)
 	xsIntegerValue delay = xsToInteger(xsArg(0));
 #ifdef mxUseFreeRTOSTasks
 	vTaskDelay(pdMS_TO_TICKS(delay));
-#elif PICO_BUILD || __ZEPHYR__
+#elif PICO_BUILD || __ZEPHYR__ || gecko2
 	modDelayMilliseconds(delay);
 #elif mxWindows
 	Sleep(delay);
@@ -514,7 +514,7 @@ void _262_agent_start(txMachine* the)
 	xTaskCreate(_262_agent_start_aux, "agent", kStack, agent, 8, &(agent->thread));
 #elif mxWindows
 	agent->thread = (HANDLE)_beginthreadex(NULL, 0, _262_agent_start_aux, agent, 0, NULL);
-#elif PICO_BUILD || __ZEPHYR__
+#elif PICO_BUILD || __ZEPHYR__ || gecko2
 	_262_agent_start_aux(agent);
 #else	
     pthread_create(&(agent->thread), NULL, &_262_agent_start_aux, agent);
@@ -601,7 +601,7 @@ void _262_agent_stop(txMachine* the)
 				#if mxWindows
 					WaitForSingleObject(agent->thread, INFINITE);
 					CloseHandle(agent->thread);
-				#elif PICO_BUILD || __ZEPHYR__
+				#elif PICO_BUILD || __ZEPHYR__ || gecko2
 				#else
 					pthread_join(agent->thread, NULL);
 				#endif

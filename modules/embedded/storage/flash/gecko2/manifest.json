@@ -1,0 +1,15 @@
+{
+	"platforms": {
+		"gecko2": {
+			"modules": {
+				"*": "$(EMBEDDED)/common/builtinCommon",
+				"embedded:storage/flash": "./flash-gecko2",
+				"config/flash": "../config"
+			},
+			"preload": [
+				"embedded:storage/flash",
+				"config/flash"
+			]
+		}
+	}
+}

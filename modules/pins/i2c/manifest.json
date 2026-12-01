@@ -18,13 +18,6 @@
 			],
 			"preload": "pins/i2c"
 		},
-		"gecko": {
-			"modules": {
-				"*": "$(MODULES)/pins/i2c/gecko/*",
-				"pins/i2c": "$(MODULES)/pins/i2c/i2c"
-			},
-			"preload": "pins/i2c"
-		},
 		"nrf52": {
 			"modules": {
 				"*": "$(MODULES)/pins/i2c/nrf52/*",

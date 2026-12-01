@@ -19,6 +19,31 @@ for (const tagLength of [12, 8, 4]) {
 	const ct = oneShot(optionsFor("AES-GCM", vec, "encrypt", {tagLength}), hex(vec.pt));
 	assert.sameValue(toHex(ct), expectedCiphertext(vec, tagLength), `tagLength ${tagLength} encrypt`);
 	assert.sameValue(toHex(oneShot(optionsFor("AES-GCM", vec, "decrypt", {tagLength}), ct)), vec.pt, `tagLength ${tagLength} decrypt`);
+
+	if (!Cipher.supports({algorithm: "AES-GCM", tagLength, more: true})) continue;
+	// streaming: a 16-byte block, then the rest; decrypt defers tagLength bytes, so the shortened tag is found at the end
+	const pt = hex(vec.pt), ctBytes = new Uint8Array(ct);
+	{
+		using e = new Cipher(optionsFor("AES-GCM", vec, "encrypt", {tagLength}));
+		const a = new Uint8Array(e.encrypt(pt.subarray(0, 16), {more: true}));
+		const b = new Uint8Array(e.encrypt(pt.subarray(16)));
+		assert.sameValue(toHex(a) + toHex(b), toHex(ct), `tagLength ${tagLength} streaming encrypt`);
+	}
+	for (const split of [16, 32, 48]) {
+		using d = new Cipher(optionsFor("AES-GCM", vec, "decrypt", {tagLength}));
+		const out = new Uint8Array(ctBytes.byteLength);
+		let n = d.decrypt(ctBytes.subarray(0, split), {output: out, more: true});
+		n += d.decrypt(ctBytes.subarray(split), {output: out.subarray(n)});
+		assert.sameValue(toHex(out.subarray(0, n)), vec.pt, `tagLength ${tagLength} streaming decrypt, split ${split}`);
+	}
+	{
+		const bad = ctBytes.slice();
+		bad[bad.byteLength - 1] ^= 1;
+		using d = new Cipher(optionsFor("AES-GCM", vec, "decrypt", {tagLength}));
+		const out = new Uint8Array(bad.byteLength);
+		const n = d.decrypt(bad.subarray(0, 32), {output: out, more: true});
+		assert.throws(Error, () => d.decrypt(bad.subarray(32), {output: out.subarray(n)}), `tagLength ${tagLength} streaming bad tag throws`);
+	}
 }
 
 // NIST GCM test case 2: K = 0, IV = 0, P = 0^128

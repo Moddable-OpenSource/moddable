@@ -140,12 +140,13 @@ class PCF8563 {
 			return undefined;
 
 		// yr, mo, day, hr, min, sec
+		// Mask the unused bits, which the data sheet leaves undefined. Some parts read them as 1.
 		return Date.UTC(
 			bcdToDec(reg[6]) + ((reg[5] & Register.CENTURY_BIT) ? 2100 : 2000),
-			bcdToDec(reg[5] & 0x7f) - 1,
-			bcdToDec(reg[3]),
-			bcdToDec(reg[2]),
-			bcdToDec(reg[1]),
+			bcdToDec(reg[5] & 0x1f) - 1,
+			bcdToDec(reg[3] & 0x3f),
+			bcdToDec(reg[2] & 0x3f),
+			bcdToDec(reg[1] & 0x7f),
 			bcdToDec(reg[0] & 0x7f) );
 	}
 	set time(v) {

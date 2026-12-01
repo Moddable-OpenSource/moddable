@@ -65,6 +65,7 @@
 	#if ESP32
 		(char *)"SPI flash erases",
 	#endif
+		(char *)"Turns",
 		(char *)"System bytes free",
 	};
 
@@ -81,6 +82,7 @@
 	#if ESP32
 		(char *)" sectors",
 	#endif
+		(char *)" turns",
 		(char *)" bytes",
 	};
 #endif
@@ -352,163 +354,117 @@ static txBoolean fxFindScript(txMachine* the, txString path, txID* id)
 	txPreparation* preparation = the->preparation;
 	txInteger c = preparation->scriptCount;
 	txScript* script = preparation->scripts;
-	path += preparation->baseLength;
-	c_strcat(path, ".xsb");
+
 	while (c > 0) {
 		if (!c_strcmp(path, script->path)) {
-			path -= preparation->baseLength;
 			*id = fxNewNameC(the, path);
 			return 1;
 		}
 		c--;
 		script++;
 	}
-	*id = XS_NO_ID;
 	return 0;
 }
 
-#if MODDEF_XS_MODS
-#define FOURCC(c1, c2, c3, c4) (((c1) << 24) | ((c2) << 16) | ((c3) << 8) | (c4))
-
-static uint8_t *findMod(txMachine *the, char *name, int *modSize)
-{
-	uint8_t *xsb = (uint8_t *)kModulesStart;
-	int modsSize;
-	uint8_t *mods;
-	int index = 0;
-	int nameLen;
-	char *dot;
-
-	if (!xsb) return NULL;
-
-	mods = findAtom(FOURCC('M', 'O', 'D', 'S'), xsb, c_read32be(xsb), &modsSize);
-	if (!mods) return NULL;
-
-	dot = c_strchr(name, '.');
-	if (dot)
-		nameLen = dot - name;
-	else
-		nameLen = c_strlen(name);
-
-	while (true) {
-		uint8_t *aName = findNthAtom(FOURCC('P', 'A', 'T', 'H'), ++index, mods, modsSize, NULL);
-		if (!aName)
-			break;
-		if (0 == c_strncmp(name, aName, nameLen)) {
-			if (0 == c_strcmp(".xsb", aName + nameLen))
-				return findNthAtom(FOURCC('C', 'O', 'D', 'E'), index, mods, modsSize, modSize);
-		}
-	}
-
-	return NULL;
-}
+#ifndef mxSeparator
+	#define mxSeparator ('/')
 #endif
 
 txID fxFindModule(txMachine* the, txSlot* realm, txID moduleID, txSlot* slot)
 {
-	txPreparation* preparation = the->preparation;
-	char name[128];
-	char path[128];
-	txBoolean absolute = 0, relative = 0, search = 0;
+	char name[256];
+	char buffer[256];
 	txInteger dot = 0;
+	txInteger i = 0;
+	txInteger hash = 0;
 	txString slash;
+	txString path;
 	txID id;
 
 	fxToStringBuffer(the, slot, name, sizeof(name));
-#if MODDEF_XS_MODS
-	if (findMod(the, name, NULL)) {
-		c_strcpy(path, "/");
-		c_strcat(path, name);
-		c_strcat(path, ".xsb");
-		return fxNewNameC(the, path);
+	if (name[0] == '.') {
+		if (name[1] == mxSeparator) {
+			dot = 1;
+			i = 1;
+		}
+		else if ((name[1] == '.') && (name[2] == mxSeparator)) {
+			dot = 2;
+			i = 2;
+			while ((name[i + 1] == '.') && (name[i + 2] == '.') && (name[i + 3] == mxSeparator)) {
+				dot++;
+				i += 3;
+			}
+		}
 	}
-#endif
+	else if (name[0] == '#') {
+		hash = 1;
+	}
+	else if (c_strncmp(name, "moddable:", 9) == 0)
+		c_memmove(name, name + 9, c_strlen(name) - 8);
 
-	if (!c_strncmp(name, "/", 1)) {
-		absolute = 1;
+	slash = c_strrchr(name, mxSeparator);
+	if (!slash)
+		slash = name;
+	slash = c_strrchr(slash, '.');
+	if (slash && (!c_strcmp(slash, ".js") || !c_strcmp(slash, ".mjs")))
+		*slash = 0;
+	if (dot > 0) {
+		if (moduleID == XS_NO_ID)
+			return XS_NO_ID;
+		buffer[0] = mxSeparator;
+		path = buffer + 1;
+		c_strcpy(path, fxGetKeyName(the, moduleID));
+		slash = c_strrchr(buffer, mxSeparator);
+		if (!slash)
+			return XS_NO_ID;
+		*slash = 0;
+		dot--;
+		while (dot > 0) {
+			slash = c_strrchr(buffer, mxSeparator);
+			if (!slash)
+				return XS_NO_ID;
+			*slash = 0;
+			dot--;
+		}
+		if ((c_strlen(buffer) + c_strlen(name + i)) >= sizeof(buffer))
+			mxRangeError("path too long");
+		c_strcat(buffer, name + i);
 	}
-	else if (!c_strncmp(name, "./", 2)) {
-		dot = 1;
-		relative = 1;
+	else if (hash) {
+		if (moduleID == XS_NO_ID)
+			return XS_NO_ID;
+		path = buffer;
+		c_strcpy(path, fxGetKeyName(the, moduleID));
+		slash = c_strchr(buffer, mxSeparator);
+		if (!slash)
+			return XS_NO_ID;
+		if (path[0] == '@') {
+			slash = c_strchr(slash + 1, mxSeparator);
+			if (!slash)
+				return XS_NO_ID;
+		}
+		*(slash + 1) = 0;
+		if ((c_strlen(buffer) + c_strlen(name)) >= sizeof(buffer))
+			mxRangeError("path too long");
+		c_strcat(buffer, name);
 	}
-	else if (!c_strncmp(name, "../", 3)) {
-		dot = 2;
-		relative = 1;
-	}
-	else {
-		relative = 1;
-		search = 1;
-	}
-    if (absolute) {
-        c_strcpy(path, preparation->base);
-        c_strcat(path, name + 1);
-        if (fxFindScript(the, path, &id))
-            return id;
-    }
-    if (relative && (moduleID != XS_NO_ID)) {
-        c_strcpy(path, fxGetKeyName(the, moduleID));
-        slash = c_strrchr(path, '/');
-        if (!slash)
-            return XS_NO_ID;
-        if (dot == 0)
-            slash++;
-        else if (dot == 2) {
-            *slash = 0;
-            slash = c_strrchr(path, '/');
-            if (!slash)
-                return XS_NO_ID;
-        }
-        if (!c_strncmp(path, preparation->base, preparation->baseLength)) {
-            *slash = 0;
-            c_strcat(path, name + dot);
-            if (fxFindScript(the, path, &id))
-                return id;
-        }
-    }
-    if (search) {
-        c_strcpy(path, preparation->base);
-        c_strcat(path, name);
-        if (fxFindScript(the, path, &id))
-            return id;
-    }
-    return XS_NO_ID;
+	else
+		path = name;
+	if (fxFindScript(the, path, &id))
+		return id;
+	return XS_NO_ID;
 }
 
-void fxLoadModule(txMachine* the, txSlot* realm, txID moduleID)
+void fxLoadModule(txMachine* the, txSlot* module, txID moduleID)
 {
 	txPreparation* preparation = the->preparation;
-	txString path = fxGetKeyName(the, moduleID) + preparation->baseLength;
+	txString path = fxGetKeyName(the, moduleID);
 	txInteger c = preparation->scriptCount;
 	txScript* script = preparation->scripts;
-#if MODDEF_XS_MODS
-	uint8_t *mod;
-	int modSize;
 
-	mod = findMod(the, path, &modSize);
-	if (mod) {
-		txScript aScript;
-
-		aScript.callback = NULL;
-		aScript.symbolsBuffer = NULL;
-		aScript.symbolsSize = 0;
-		aScript.codeBuffer = mod;
-		aScript.codeSize = modSize;
-		aScript.hostsBuffer = NULL;
-		aScript.hostsSize = 0;
-		aScript.path = path - preparation->baseLength;
-		aScript.version[0] = XS_MAJOR_VERSION;
-		aScript.version[1] = XS_MINOR_VERSION;
-		aScript.version[2] = XS_PATCH_VERSION;
-		aScript.version[3] = 0;
-
-		fxResolveModule(the, realm, moduleID, &aScript, C_NULL, C_NULL);
-		return;
-	}
-#endif
-    
 	while (c > 0) {
 		if (!c_strcmp(path, script->path)) {
-			fxResolveModule(the,realm,  moduleID, script, C_NULL, C_NULL);
+			fxResolveModule(the, module, moduleID, script, C_NULL, C_NULL);
 			return;
 		}
 		c--;
@@ -572,9 +528,8 @@ void fxQueuePromiseJobs(txMachine* the)
 
 static int32_t modInstrumentationSystemFreeMemory(void *theIn)
 {
-	txMachine *the = theIn;
-//	return (int32_t)xPortGetFreeHeapSize();
-	return (int32_t)0;
+	(void)theIn;
+	return (int32_t)gecko_memory_remaining();
 }
 
 static int32_t modInstrumentationSlotHeapSize(void *theIn)
@@ -615,17 +570,17 @@ static int32_t modInstrumentationStackRemain(void *theIn)
 	return (the->stackTop - the->stackPeak) * sizeof(txSlot);
 }
 
-static modTimer gInstrumentationTimer;
-
 void espDebugBreak(txMachine* the, uint8_t stop)
 {
 	if (stop) {
 		fxCollectGarbage(the);
 		the->garbageCollectionCount -= 1;
-		espSampleInstrumentation(NULL, NULL, 0);
+		/* refcon is the address of a live machine pointer, same as the timer copy.
+		   A null refcon reads the vector table at address 0 and faults. */
+		espSampleInstrumentation(NULL, &the, sizeof(the));
 	}
 	else
-		modTimerReschedule(gInstrumentationTimer, 1000, 1000);
+		modTimerReschedule(the->instrumentationTimer, 1000, 1000);
 }
 
 void espInitInstrumentation(txMachine *the)
@@ -650,6 +605,9 @@ void espSampleInstrumentation(modTimer timer, void *refcon, int refconSize)
 	for (what = kModInstrumentationPixelsDrawn; what <= kModInstrumentationSystemFreeMemory; what++)
 		values[what - kModInstrumentationPixelsDrawn] = modInstrumentationGet_(the, what);
 
+	if (values[kModInstrumentationTurns - kModInstrumentationPixelsDrawn])
+		values[kModInstrumentationTurns - kModInstrumentationPixelsDrawn] -= 1;
+
 	fxSampleInstrumentation(the, espInstrumentCount, values);
 
 	modInstrumentationSet(PixelsDrawn, 0);
@@ -658,6 +616,7 @@ void espSampleInstrumentation(modTimer timer, void *refcon, int refconSize)
 	modInstrumentationSet(PiuCommandListUsed, 0);
 	modInstrumentationSet(NetworkBytesRead, 0);
 	modInstrumentationSet(NetworkBytesWritten, 0);
+	modInstrumentationSet(Turns, 0);
 	espInstrumentMachineReset(the);
 }
 

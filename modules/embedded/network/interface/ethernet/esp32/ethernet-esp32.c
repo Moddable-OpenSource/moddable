@@ -186,7 +186,7 @@ void xs_ethernet_close(xsMachine *the)
 
 	xs_ethernet_destructor(eth);
 	xsmcSetHostData(xsThis, C_NULL);
-	xsSetHostDestructor(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 }
 
 #ifndef MODDEF_ETHERNET_INTERNAL_PHY_ADDRESS

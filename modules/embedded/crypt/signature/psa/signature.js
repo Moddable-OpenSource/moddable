@@ -20,7 +20,8 @@
 
 /*
 	ECMA-419 Crypto Signature — PSA Crypto
-	RSASSA-PKCS1-v1_5, RSA-PSS and ECDSA over a digest; ECDSA with a hash is deterministic (RFC 6979)
+	RSASSA-PKCS1-v1_5, RSA-PSS and ECDSA over a digest; ECDSA with a hash is deterministic (RFC 6979), where the
+	PSA build provides it (PSA_WANT_ALG_DETERMINISTIC_ECDSA). It is optional: gecko2 builds randomized ECDSA only.
 
 	RSA-PSS salt length: PSA signs only with a salt of the hash length, so sign() throws RangeError for any other
 	saltLength; verify() then uses PSA_ALG_RSA_PSS_ANY_SALT and accepts a valid signature of any salt length.
@@ -38,6 +39,7 @@ function setup(material, type, algorithm, hash, saltLength, curve) { return nati
 function closeNative() { return native("xs_signature_close").call(this); }
 function signNative(digest) { return native("xs_signature_sign").call(this, digest); }
 function verifyNative(digest, signature) { return native("xs_signature_verify").call(this, digest, signature); }
+function deterministic() { return native("xs_signature_deterministic")(); }		// the build provides deterministic ECDSA
 
 class Signature extends Native("xs_signature_destructor") {
 	#key;
@@ -59,6 +61,8 @@ class Signature extends Native("xs_signature_destructor") {
 			hash = options.hash;
 			if ((undefined !== hash) && !(Hashes.includes(hash) && Digest.supports({algorithm: hash})))		// known here, and in this build
 				throw new RangeError("unsupported hash");
+			if ((undefined !== hash) && ("private" === i.type) && !deterministic())		// verification is ordinary ECDSA
+				throw new RangeError("deterministic ECDSA not in build");
 			if (undefined !== options.saltLength)
 				throw new RangeError("saltLength not supported by algorithm");
 		}
@@ -88,7 +92,7 @@ class Signature extends Native("xs_signature_destructor") {
 		if ((undefined !== options.hash) && !(Hashes.includes(options.hash) && Digest.supports({algorithm: options.hash})))
 			return false;
 		if ("ECDSA" === options.algorithm)
-			return (undefined === options.saltLength) && Key.supports({algorithm: "EC"});		// with or without a hash: deterministic signing is provided
+			return (undefined === options.saltLength) && Key.supports({algorithm: "EC"}) && ((undefined === options.hash) || deterministic());		// a hash selects deterministic signing
 		if (undefined === options.saltLength)
 			return true;
 		return ("RSA-PSS" === options.algorithm) && (Number(options.saltLength) === HashSizes[Hashes.indexOf(options.hash)]);		// sign: a salt of the hash length only

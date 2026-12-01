@@ -1,0 +1,16 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(EMBEDDED)/update"
+	],
+	"modules": {
+		"*": "./main"
+	},
+	"platforms": {
+		"gecko2": {
+		},
+		"...": {
+			"error": "gecko2 OTA slot example"
+		}
+	}
+}
