@@ -187,89 +187,17 @@ typedef void (*modMessageDeliver)(void *the, void *refcon, uint8_t *message, uin
 #endif
 
 /*
-	sleep
+	schedule
 */
 
-uint32_t geckoGetResetCause();
-uint32_t geckoGetPersistentValue(uint32_t reg);
-void geckoSetPersistentValue(uint32_t reg, uint32_t val);
-void geckoUnlatchPinRetention();
-
-void geckoEnterEM1();
-void geckoEnterEM2();
-void geckoEnterEM3();
-void geckoSleepEM4(uint32_t ms);
-
-void geckoEM1Idle(uint32_t ms);		// idle ms at EM1 (to not disable various peripherals)
-
-void gecko_schedule();			// at next interrupt, stop current gecko_delay
-
-void geckoDisableSysTick();
-
-void geckoStartRTCC();
-
-#define kmdblTag 'mdbl'
-#define kxtimTag 'xtim'
-#define kSleepTagReg    31
-#define kSleepRemainReg 30
+void gecko_schedule(void);		/* wake gecko_delay on the next SysTick or sooner */
+uint32_t gecko_memory_remaining(void);
 
 /*
 	debugger
 */
- 
-void setupDebugger();
-extern int gDebuggerSetup;
 
-extern uint32_t gMsgBuffer[1024];
-extern uint32_t gMsgBufferCnt;
-extern uint32_t gMsgBufferMax;
-#define geckoLogNum(x)	(gMsgBuffer[(gMsgBufferCnt++ > gMsgBufferMax) ? 0 : gMsgBufferCnt] = x)
-
-/*
-	default types
-*/
-
-#if MIGHTY_GECKO || BLUE_GECKO || THUNDERBOARD2
-    #define USE_CRYOTIMER   1   // use cryotimer for EM4 and delay
-    #define USE_RTCC        1   // use RTCC for EM4 and delay and ticks
-    #include "em_cryotimer.h"
-    #include "em_rtcc.h"
-#endif
-#if GIANT_GECKO
-    #define USE_BURTC        1   // use RTCC for EM4 and delay and ticks
-    #define USE_RTC			1
-	#include "em_burtc.h"
-    #include "em_rtc.h"
-#endif
-
-#if 0
-
-#if EFR32MG1P132F256GM48			// MightyGecko - Thunderboard Sense
-	#define geckoDefaultI2C			I2C0
-	#define geckoDefaultI2CClock	cmuClock_I2C0
-	#define geckoNeedsI2CRoute 		0
-	#define geckoDefaultGPIOPort	gpioPortD
-	#define geckoDefaultGPIOPin		11
-	#define geckoNeedsUSARTRoute 	0
-
-#elif EFM32GG990F1024				// Giant Gecko SK3700
-	#define geckoDefaultI2C			I2C1
-	#define geckoDefaultI2CClock	cmuClock_I2C1
-	#define geckoNeedsI2CRoute 		1
-	#define geckoDefaultGPIOPort	gpioPortE
-	#define geckoNeedsUSARTRoute	1
-
-#elif EFR32MG12P332F1024GL125		// Mighty Gecko radio test (BRD4162A)
-	#define geckoDefaultI2C			I2C0
-	#define geckoDefaultI2CClock	cmuClock_I2C0
-	#define geckoNeedsI2CRoute 		0
-	#define geckoDefaultGPIOPort	gpioPortF
-	#define geckoDefaultGPIOPin		4
-	#define geckoNeedsUSARTRoute 	0
-	
-#endif
-
-#endif
+void setupDebugger(void);
 
 /*
 	instrumentation

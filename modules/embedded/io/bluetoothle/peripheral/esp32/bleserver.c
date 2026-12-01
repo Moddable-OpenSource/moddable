@@ -386,20 +386,21 @@ void xs_gattserver_build(xsMachine *the)
 		xsmcGet(xsVar(1), xsVar(0), xsID_bond);
 		bond = xsmcTest(xsVar(1));
 
-		xsmcGet(xsVar(1), xsVar(0), xsID_display);
-		display = xsmcTest(xsVar(1));
-
-		xsmcGet(xsVar(1), xsVar(0), xsID_keyboard);
-		if (xsStringType == xsmcTypeOf(xsVar(1))) {
-			if (c_strcmp("yes/no", xsmcToString(xsVar(1))))
-				xsRangeError("bad value");
-			keyboard = 2;
-			
-			if (0 == display)
-				xsUnknownError("missing display");
+		if (xsmcGet(xsVar(1), xsVar(0), xsID_ioCapabilities)) {
+			char *ioCap = xsmcToString(xsVar(1));
+			if (0 == c_strcmp(ioCap, "display"))
+				display = 1;
+			else if (0 == c_strcmp(ioCap, "numbers"))
+				keyboard = 1;
+			else if (0 == c_strcmp(ioCap, "display+numbers")) {
+				display = 1;
+				keyboard = 1;
+			}
+			else if (0 == c_strcmp(ioCap, "display+confirm")) {
+				display = 1;
+				keyboard = 2;
+			}
 		}
-		else
-			keyboard = xsmcTest(xsVar(1));
 
 		if (authenticate && !(keyboard || display))
 			xsUnknownError("authenticate requires keyboard and/or display");
@@ -563,11 +564,13 @@ void xs_gattserver_addService(xsMachine *the)
 	if (ble_uuid_from_str(&uuid, xsmcToString(xsVar(0))))
 		xsRangeError("bad uuid");
 
-	xsmcGet(xsVar(0), xsArg(0), xsID_characteristics);
-	xsmcGet(xsVar(1), xsVar(0), xsID_length);
-	int characteristicsLength = xsmcToInteger(xsVar(1));
-	if (characteristicsLength <= 0)
-		xsRangeError("invalid characteristics");
+	int characteristicsLength = 0;
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_characteristics)) {
+		xsmcGet(xsVar(1), xsVar(0), xsID_length);
+		characteristicsLength = xsmcToInteger(xsVar(1));
+		if (characteristicsLength < 0)
+			xsRangeError("invalid characteristics");
+	}
 
 	BLEGATTServerService service = c_calloc(1, sizeof(BLEGATTServerServiceRecord) + (characteristicsLength * sizeof(BLEGATTServerCharacteristicRecord)));
 	if (!service)
@@ -586,10 +589,8 @@ void xs_gattserver_addService(xsMachine *the)
 			if (ble_uuid_from_str(&gsc->uuid, xsmcToString(xsVar(2))))
 				xsRangeError("bad uuid");
 
-			xsmcGet(xsVar(2), xsVar(1), xsID_properties);
-			if (!xsmcTest(xsVar(2)))
-				xsUnknownError("properies missing");
-			gsc->properties = xsmcToInteger(xsVar(2));
+			if (xsmcGet(xsVar(2), xsVar(1), xsID_properties))
+				gsc->properties = xsmcToInteger(xsVar(2));
 			if (xsmcGet(xsVar(2), xsVar(1), xsID_value)) {
 				void *data;
 				xsUnsignedValue dataLength;
@@ -1150,7 +1151,7 @@ static void deliverOnSecured(void *theIn, void *refcon, uint8_t *message, uint16
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, desc.sec_state.bonded);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, desc.sec_state.key_size);
+		xsmcSetInteger(tmp, desc.sec_state.key_size * 8);		// bits
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction2(xsReference(server->onSecured), server->obj, xsReference(connection->obj), xsResult);
 	xsEndHost(the);
@@ -1495,6 +1496,17 @@ void xs_gattserverconnection_disconnect(xsMachine *the)
 void xs_gattservercharacteristic_destructor(void *data)
 {
 	// nothing to do? host data is owned by server
+}
+
+void xs_gattservercharacteristic_get_uuid(xsMachine *the)
+{
+	BLEGATTServerCharacteristic gsc = xsmcGetHostDataValidate(xsThis, xs_gattservercharacteristic_destructor);
+	char buffer[BLE_UUID_STR_LEN];
+
+	if (!gsc)
+		xsUnknownError("closed");
+	ble_uuid_to_str(&gsc->uuid.u, buffer);
+	xsmcSetString(xsResult, ('x' == buffer[1]) ? buffer + 2 : buffer);
 }
 
 

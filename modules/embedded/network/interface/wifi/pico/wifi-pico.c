@@ -227,7 +227,7 @@ void xs_wifi419_close(xsMachine *the)
 
 	xs_wifi419_destructor(wf);
 	xsmcSetHostData(xsThis, C_NULL);
-	xsSetHostDestructor(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 }
 
 static void initWiFi(xsMachine *the)

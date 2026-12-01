@@ -3,6 +3,20 @@
 		"mac": {},
 		"win": {},
 		"lin": {},
+		"gecko2": {
+			"modules": {
+				"*": [
+					"$(EMBEDDED)/common/builtinCommon",
+					"$(IO)/spi/$(PLATFORM)/*"
+				],
+				"embedded:io/spi": "$(IO)/spi/spi",
+				"config/spi": "./config"
+			},
+			"preload": [
+				"embedded:io/spi",
+				"config/spi"
+			]
+		},
 		"...": {
 			"include": [
 				"$(MODULES)/pins/spi"

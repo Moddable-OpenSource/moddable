@@ -428,7 +428,7 @@ static void apEventDeliver(void *the, void *refcon, uint8_t *msgIn, uint16_t msg
 			// detach the record from the JS instance and free it — matches BLE server pattern
 			xsResult = xsReference(station->obj);
 			xsmcSetHostData(xsResult, C_NULL);
-			xsSetHostDestructor(xsResult, C_NULL);
+			xsmcSetHostDestructor(xsResult, C_NULL);
 			c_free(station);
 		xsEndHost(the);
 	}
@@ -470,13 +470,13 @@ void xs_wifiaccesspoint_close(xsMachine *the)
 		ap->stations = station->next;
 		xsSlot ref = xsReference(station->obj);
 		xsmcSetHostData(ref, C_NULL);
-		xsSetHostDestructor(ref, C_NULL);
+		xsmcSetHostDestructor(ref, C_NULL);
 		c_free(station);
 	}
 
 	xs_wifiaccesspoint_destructor(ap);
 	xsmcSetHostData(xsThis, C_NULL);
-	xsSetHostDestructor(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 }
 
 void xs_wifiaccesspoint_configure(xsMachine *the)

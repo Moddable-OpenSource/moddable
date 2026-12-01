@@ -15,7 +15,7 @@
 import Timer from "timer";
 
 const analogInput = new device.io.Analog({
-	pin: 0		// change the pin number for your development board
+	pin: device.pin?.analog ?? 0
 });
 
 Timer.repeat(() => {

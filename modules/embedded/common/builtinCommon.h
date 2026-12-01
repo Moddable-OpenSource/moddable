@@ -69,6 +69,19 @@
 		unsigned int __key = irq_lock();
 	#define builtinCriticalSectionEnd() \
 		irq_unlock(__key);
+#elif gecko || gecko2
+	#include "em_core.h"
+
+	#if gecko2
+		#define kPinBanks (2)
+	#else
+		#define kPinBanks (3)
+	#endif
+
+	// CORE_ExitAtomic takes the value saved by CORE_EnterAtomic. One begin per function:
+	// a second begin in the same function redeclares irqState.
+	#define builtinCriticalSectionBegin() CORE_irqState_t irqState = CORE_EnterAtomic()
+	#define builtinCriticalSectionEnd() CORE_ExitAtomic(irqState)
 #endif
 
 enum {

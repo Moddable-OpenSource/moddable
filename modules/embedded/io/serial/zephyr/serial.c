@@ -288,7 +288,7 @@ void xs_serial_close(xsMachine *the)
 		serial->closed = true;
 		xs_serial_destructor(serial);
 		xsmcSetHostData(xsThis, NULL);
-		xsSetHostDestructor(xsThis, NULL);
+		xsmcSetHostDestructor(xsThis, NULL);
 
 		xsForget(serial->obj);
 

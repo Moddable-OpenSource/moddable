@@ -80,6 +80,44 @@
 #elif __ZEPHYR__
 	static uint8_t builtinInitialized = 0;
 	static uint32_t gDigitalAvailable[kPinBanks];
+#elif gecko
+	static uint32_t gDigitalAvailable[kPinBanks] = {
+#if mxDebug || mxInstrument
+		// USART0 VCOM: PA0 TX, PA1 RX, PA5 enable. Bank 0 is PA+PB.
+		~(1u << 0) & ~(1u << 1) & ~(1u << 5),
+#else
+		0xFFFFFFFF,
+#endif
+		0xFFFFFFFF,
+		0xFFFFFFFF
+	};
+#elif gecko2
+	#include "mc.defines.h"
+	#include "em_gpio.h"
+
+	// A pin is port * 16 + index. Bank 0 is PA+PB, bank 1 is PC+PD. Only the pins this part has are available.
+	#ifndef GPIO_PC_MASK
+		#define GPIO_PC_MASK (0)
+	#endif
+	#ifndef GPIO_PD_MASK
+		#define GPIO_PD_MASK (0)
+	#endif
+
+	// Debug and instrumented builds reserve the target's debugger USART pins (defines.debugger.tx/rx)
+	#if mxDebug || mxInstrument
+		#define kDebuggerTX (((uint32_t)MODDEF_DEBUGGER_TX_PORT << 4) | MODDEF_DEBUGGER_TX_PIN)
+		#define kDebuggerRX (((uint32_t)MODDEF_DEBUGGER_RX_PORT << 4) | MODDEF_DEBUGGER_RX_PIN)
+		#define kDebuggerPins(bank) \
+			((((kDebuggerTX >> 5) == (bank)) ? (1u << (kDebuggerTX & 0x1F)) : 0) | \
+			 (((kDebuggerRX >> 5) == (bank)) ? (1u << (kDebuggerRX & 0x1F)) : 0))
+	#else
+		#define kDebuggerPins(bank) (0)
+	#endif
+
+	static uint32_t gDigitalAvailable[kPinBanks] = {
+		(GPIO_PA_MASK | (GPIO_PB_MASK << 16)) & ~kDebuggerPins(0),
+		(GPIO_PC_MASK | (GPIO_PD_MASK << 16)) & ~kDebuggerPins(1)
+	};
 #endif
 
 uint8_t builtinArePinsFree(uint32_t bank, uint32_t pins)
@@ -104,6 +142,12 @@ void builtinFreePins(uint32_t bank, uint32_t pins)
 		for (i=0; i<32; i++) {
 			if (pins & (1 << i))
 				nrf_gpio_cfg_default((bank * 32) + i);
+		}
+#elif gecko2
+		int i;
+		for (i = 0; i < 32; i++) {		// a closed instance stops driving its pins, as on ESP32, Pico, and nrf52
+			if (pins & (1u << i))
+				GPIO_PinModeSet((GPIO_Port_TypeDef)((bank * 2) + (i >> 4)), i & 15, gpioModeDisabled, 0);
 		}
 #endif
 		gDigitalAvailable[bank] |= pins;

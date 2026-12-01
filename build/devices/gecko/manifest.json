@@ -1,19 +1,22 @@
 {
-
+	"build": {
+		"GECKO_SDK_DIR ?=": "$(HOME)/SimplicityStudio/SDKs/gecko_sdk"
+	},
+	"include": [
+		"$(MODULES)/io",
+		"$(MODULES)/io/system"
+	],
 	"modules": {
 		"*": [
 			"$(MODULES)/base/time/*",
 			"$(MODULES)/base/time/esp/*",
 			"$(MODULES)/base/timer/*",
-			"$(MODULES)/base/timer/mc/*"
-		]
+			"$(MODULES)/base/timer/mc/*",
+			"$(IO)/common/builtinCommon"
+		],
+		"lockdown/device": "$(IO)/system/lockdowndevice"
 	},
-	"preload": [
-		"time",
-		"timer"
-	],
 	"creation": {
-		"static": 32768,
 		"chunk": {
 			"initial": 1536,
 			"incremental": 512
@@ -22,14 +25,23 @@
 			"initial": 512,
 			"incremental": 64
 		},
-		"stack": 256
+		"stack": 512
 	},
+	"preload": [
+		"timer",
+		"time",
+		"lockdown/device",
+		"embedded:provider/builtin"
+	],
 	"platforms": {
+		"gecko": {
+			"error": "gecko subplatform required (e.g. -p gecko/mighty)"
+		},
 		"gecko/*": {
-			"build": {
-				"MAKE_FRAGMENT": "$(BUILD)/devices/gecko/targets/$(SUBPLATFORM)/make.$(SUBPLATFORM).mk"
-			},
-			"include": "$(SUBPLATFORMMANIFEST)"
+			"include": "$(SUBPLATFORMMANIFEST)",
+			"modules": {
+				"embedded:provider/builtin": "$(SUBPLATFORMDIRECTORY)/host/provider"
+			}
 		}
 	}
 }

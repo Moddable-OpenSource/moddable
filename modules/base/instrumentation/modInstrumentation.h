@@ -30,7 +30,7 @@
 	#define kModInstrumentationHasSPIFlashErases 1
 #endif
 
-#if (nrf52 && !pebble) || PICO_BUILD || defined(__ets__) || ESP32 || __ZEPHYR__
+#if (nrf52 && !pebble) || PICO_BUILD || defined(__ets__) || ESP32 || __ZEPHYR__ || gecko || gecko2
 	#define kModInstrumentationHasTurns 1
 #endif
 

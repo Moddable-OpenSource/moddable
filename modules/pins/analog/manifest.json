@@ -28,11 +28,6 @@
 				"*": "$(MODULES)/pins/analog/pico/*"
 			}
 		},
-		"gecko": {
-			"modules": {
-				"*": "$(MODULES)/pins/analog/gecko/*"
-			}
-		},
 		"...": {
 			"error": "pins/analog module unsupported"
 		}

@@ -1,0 +1,8 @@
+{
+	"modules": {
+		"embedded:sensor/Magnetometer/SI7210": "$(MODDABLE)/modules/drivers/sensors/si7210/si7210"
+	},
+	"preload": [
+		"embedded:sensor/Magnetometer/SI7210"
+	]
+}

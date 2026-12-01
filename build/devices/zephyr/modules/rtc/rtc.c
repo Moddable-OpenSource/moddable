@@ -95,7 +95,7 @@ void xs_rtc_close(xsMachine *the)
 		xsForget(xr->obj);
 		xs_rtc_destructor(xr);
 		xsmcSetHostData(xsThis, NULL);
-		xsSetHostDestructor(xsThis, NULL);
+		xsmcSetHostDestructor(xsThis, NULL);
 	}
 }
 

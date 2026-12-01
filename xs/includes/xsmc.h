@@ -185,7 +185,7 @@ mxImport xsBooleanValue _xsTest(xsMachine *, xsSlot *);
 #undef xsGetHostChunkValidate
 #define xsmcGetHostChunkValidate(_SLOT, validator)	fxGetHostChunkValidate(the, &_SLOT, validator)
 
-// note yet... #undef xsSetHostDestructor
+#undef xsSetHostDestructor
 #define xsmcSetHostDestructor(_SLOT,_DESTRUCTOR) fxSetHostDestructor(the, &_SLOT, _DESTRUCTOR)
 
 #undef xsVars
@@ -247,6 +247,7 @@ mxImport xsIntegerValue _xsmcGetBuffer(xsMachine *the, xsSlot *slot, void **data
 	#pragma GCC poison xsSetHostChunk
 	#pragma GCC poison xsGetHostChunkValidate
 	#pragma GCC poison xsVars
+	#pragma GCC poison xsSetHostDestructor
 #endif
 
 #ifdef __cplusplus

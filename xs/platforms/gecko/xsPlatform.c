@@ -38,6 +38,12 @@
 #include "xsAll.h"
 #include "xsHost.h"
 
+/* xsHost.h declares these only when __XS__ is already defined. This file
+   includes xsHost.h from xsPlatform.h first, so the prototypes are skipped. */
+extern void modMachineTaskInit(txMachine *the);
+extern void modMachineTaskUninit(txMachine *the);
+extern int modMessagePostToMachine(txMachine *the, uint8_t *message, uint16_t messageLength, modMessageDeliver callback, void *refcon);
+
 #define isSerialIP(ip) ((127 == ip[0]) && (0 == ip[1]) && (0 == ip[2]) && (7 == ip[3]))
 #define kSerialConnection ((void*)0x87654321)
 
@@ -141,7 +147,9 @@ void fx_putpi(txMachine *the, char separator, txBoolean trailingcrlf)
 
 void fxAbort(txMachine* the, int status)
 {
+#ifdef mxDebug
 	fxDisconnect(the);
+#endif
 	c_exit(status);
 }
 

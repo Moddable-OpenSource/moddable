@@ -122,6 +122,20 @@ static void getUUIDList(xsMachine *the, xsSlot *items, int *length, ble_uuid_any
 	}
 }
 
+// ATT is 16-bit and 128-bit UUIDs: promote 32-bit UUID to 128
+static void getATTUUIDList(xsMachine *the, xsSlot *items, int *length, ble_uuid_any_t **uuids)
+{
+	getUUIDList(the, items, length, uuids);
+	for (int i = 0; i < *length; i++) {
+		ble_uuid_any_t *uuid = &(*uuids)[i];
+		if (BLE_UUID_TYPE_32 == uuid->u.type) {
+			const uint32_t value = uuid->u32.value;
+			uuid->u128 = (ble_uuid128_t)BLE_UUID128_INIT(0xFB, 0x34, 0x9B, 0x5F, 0x80, 0x00, 0x00, 0x80, 0x00, 0x10, 0x00, 0x00,
+				(uint8_t)value, (uint8_t)(value >> 8), (uint8_t)(value >> 16), (uint8_t)(value >> 24));
+		}
+	}
+}
+
 static uint8_t uuidInList(const ble_uuid_any_t *uuid, const ble_uuid_any_t *uuids, int length)
 {
 	uint8_t found = 0;
@@ -744,7 +758,11 @@ static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, ui
 
 	xsBeginHost(gc->the);
 	xsmcVars(5);
-	if (gc->result) {
+	if (BLE_HS_ENOMEM == gc->result) {		// the host's buffers are full: the caller may try again
+		xsmcSetString(xsResult, "would block");
+		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
+	}
+	else if (gc->result) {
 		xsmcSetInteger(xsResult, gc->result);
 		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
 	}
@@ -805,6 +823,7 @@ static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, ui
 		c_free(gc->primaryServicesUUIDs);
 		gc->primaryServicesUUIDs = C_NULL;
 	}
+	gc->primaryServicesUUIDsLength = 0;
 	if (gc->primaryServices) {
 		c_free(gc->primaryServices);
 		gc->primaryServices = C_NULL;
@@ -815,6 +834,7 @@ static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, ui
 		c_free(gc->characteristicsUUIDs);
 		gc->characteristicsUUIDs = C_NULL;
 	}
+	gc->characteristicsUUIDsLength = 0;
 	if (gc->characteristics) {
 		c_free(gc->characteristics);
 		gc->characteristics = C_NULL;
@@ -825,6 +845,7 @@ static void deliverExecutionResult(void *the, void *refcon, uint8_t *message, ui
 		c_free(gc->descriptorsUUIDs);
 		gc->descriptorsUUIDs = C_NULL;
 	}
+	gc->descriptorsUUIDsLength = 0;
 	if (gc->descriptors) {
 		c_free(gc->descriptors);
 		gc->descriptors = C_NULL;
@@ -900,7 +921,7 @@ static void deliverOnSecured(void *the, void *refcon, uint8_t *message, uint16_t
 		xsmcSet(xsResult, xsID_authenticated, tmp);
 		xsmcSetBoolean(tmp, desc.sec_state.bonded);
 		xsmcSet(xsResult, xsID_bonded, tmp);
-		xsmcSetInteger(tmp, desc.sec_state.key_size);
+		xsmcSetInteger(tmp, desc.sec_state.key_size * 8);		// bits
 		xsmcSet(xsResult, xsID_keySize, tmp);
 		xsCallFunction1(xsReference(gc->onSecured), gc->obj, xsResult);
 	xsEndHost(the);
@@ -989,8 +1010,13 @@ int onGATTConnectionEvent(struct ble_gap_event *event, void *arg)
 			}
 			gc->connected = true;
 			gc->conn_handle = event->connect.conn_handle;
-			if (gc->mtu)
-				ble_gattc_exchange_mtu(gc->conn_handle, onGATTMCUExchanged, gc);
+			if (gc->mtu) {
+				int rc = ble_gattc_exchange_mtu(gc->conn_handle, onGATTMCUExchanged, gc);
+				if (rc) {		// BLE_HS_EALREADY when the peripheral exchanged the MTU first. NimBLE does not call onGATTMCUExchanged.
+					struct ble_gatt_error error = {.status = rc};
+					onGATTMCUExchanged(gc->conn_handle, &error, 0, gc);
+				}
+			}
 			else {
 				gc->mtu = ble_att_mtu(gc->conn_handle);
 				gattClientExecuted(gc, 0);
@@ -1129,7 +1155,7 @@ void xs_gattclient_getPrimaryServices(xsMachine *the)
 	gc->primaryServicesLength = 0;
 
 	if (xsmcTest(xsArg(1)))
-		getUUIDList(the, &xsArg(1), &gc->primaryServicesUUIDsLength, &gc->primaryServicesUUIDs);
+		getATTUUIDList(the, &xsArg(1), &gc->primaryServicesUUIDsLength, &gc->primaryServicesUUIDs);
 
 	int err;
 	if (1 == gc->primaryServicesUUIDsLength) {
@@ -1185,7 +1211,7 @@ void xs_gattclient_getCharacteristics(xsMachine *the)
 	gc->characteristicsLength = 0;
 
 	if (xsmcTest(xsArg(2)))
-		getUUIDList(the, &xsArg(2), &gc->characteristicsUUIDsLength, &gc->characteristicsUUIDs);
+		getATTUUIDList(the, &xsArg(2), &gc->characteristicsUUIDsLength, &gc->characteristicsUUIDs);
 
 	if (gc->requestSvc.start_handle == gc->requestSvc.end_handle)
 		gattClientExecuted(gc, 0);
@@ -1249,7 +1275,7 @@ void xs_gattclient_getDescriptors(xsMachine *the)
 	gc->descriptorsLength = 0;
 
 	if (xsmcTest(xsArg(2)))
-		getUUIDList(the, &xsArg(2), &gc->descriptorsUUIDsLength, &gc->descriptorsUUIDs);
+		getATTUUIDList(the, &xsArg(2), &gc->descriptorsUUIDsLength, &gc->descriptorsUUIDs);
 
 	if (start_handle == end_handle) {
 		gattClientExecuted(gc, 0);
@@ -1349,12 +1375,13 @@ void xs_gattclient_write(xsMachine *the)
 	xsUnsignedValue count;
 
 	xsmcGetBufferReadable(xsArg(2), &data, &count);
-	if (withResponse)
-		ble_gattc_write_flat(gc->conn_handle, handle, data, count, onGATTWritten, gc);
-	else {
-		ble_gattc_write_no_rsp_flat(gc->conn_handle, handle, data, count);
-		gattClientExecuted(gc, 0);
+	if (withResponse) {
+		int rc = ble_gattc_write_flat(gc->conn_handle, handle, data, count, onGATTWritten, gc);
+		if (rc)
+			gattClientExecuted(gc, rc);
 	}
+	else
+		gattClientExecuted(gc, ble_gattc_write_no_rsp_flat(gc->conn_handle, handle, data, count));
 }
 
 void xs_gattclient_get_maximumWrite(xsMachine *the)

@@ -3,6 +3,19 @@
 		"mac": {},
 		"win": {},
 		"lin": {},
+		"gecko2": {
+			"modules": {
+				"embedded:io/analog": "$(EMBEDDED)/io/analog/$(PLATFORM)/*",
+				"*": [
+					"$(EMBEDDED)/common/builtinCommon"
+				],
+				"config/analog": "./config"
+			},
+			"preload": [
+				"embedded:io/analog",
+				"config/analog"
+			]
+		},
 		"...": {
 			"modules": {
 				"embedded:io/analog": "$(EMBEDDED)/io/analog/$(PLATFORM)/*",

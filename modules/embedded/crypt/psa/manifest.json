@@ -10,8 +10,13 @@
 				"CONFIG_TF_PSA_CRYPTO_USER_CONFIG_FILE": "\"$(EMBEDDED)/crypt/psa/tf-psa-crypto-zephyr.h\""
 			}
 		},
+		"gecko2": {
+			"build": {
+				"GECKO2_PSA": "1"
+			}
+		},
 		"...": {
-			"error": "the PSA crypto backend runs on esp32 and zephyr"
+			"error": "the PSA crypto backend runs on esp32, gecko2, and zephyr"
 		}
 	}
 }

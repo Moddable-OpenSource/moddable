@@ -8,31 +8,30 @@ const DigitalBank = device.io.DigitalBank;
 const INPUT_PIN = $TESTMC.config.digital[0];
 const OUTPUT_PIN = $TESTMC.config.digital[1];
 
-let input = new DigitalBank({
-	pins: 1 << INPUT_PIN,
-	mode: DigitalBank.Input
-});
+function bit(pin) {
+	return 1 << (pin & 31);
+}
+function openPin(pin, mode) {
+	const options = {pins: bit(pin), mode};
+	const bank = pin >> 5;
+	if (bank)
+		options.bank = bank;
+	return new DigitalBank(options);
+}
 
-let output = new DigitalBank({
-	pins: 1 << OUTPUT_PIN,
-	mode: DigitalBank.Output
-});
+let input = openPin(INPUT_PIN, DigitalBank.Input);
+let output = openPin(OUTPUT_PIN, DigitalBank.Output);
 
-let value = (1 << OUTPUT_PIN);
-output.write(value);
-let read = input.read() << 1;
-assert.sameValue(read, value, `Read value should be 0b${value.toString(2)}, but is 0b${read.toString(2)}`);
+output.write(bit(OUTPUT_PIN));
+assert.sameValue(input.read(), bit(INPUT_PIN), "output high should be read on the input");
 
-value = 0;
-output.write(value);
-read = input.read() << 1;
-assert.sameValue(read, value, `Read value should be 0b${value.toString(2)}, but is 0b${read.toString(2)}`);
+output.write(0);
+assert.sameValue(input.read(), 0, "output low should be read on the input");
 
-assert(1 !== OUTPUT_PIN, "output pin of 1 incompatible with test");
-
+const outBit = bit(OUTPUT_PIN);
 const values = [
-	(1 << (OUTPUT_PIN-1)),
-	(1 << (OUTPUT_PIN+1)),
+	outBit >>> 1,
+	(outBit << 1) & 0xFFFFFFFF,
 	0.5,
 	-0,
 	false,

@@ -18,6 +18,9 @@
 		"pebble": {
 			"include": "./pebble"
 		},
+		"gecko2": {
+			"include": "./littlefs"
+		},
 		"zephyr": {
 			"include": "./zephyr"
 		}

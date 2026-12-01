@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2020  Moddable Tech, Inc.
+ * Copyright (c) 2016-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Tools.
  *
@@ -142,37 +142,32 @@ void fxOpenSerial(txSerialTool self)
 
 	tcgetattr(fd, &options);
 
+	/* Raw. ONLCR turns the debugger's LF into CR LF, and the target then
+	   never recognizes a command. */
+	options.c_iflag = 0;
+	options.c_oflag = 0;
+	options.c_lflag = 0;
+	options.c_cflag |= CLOCAL | CREAD;
+	options.c_cflag &= ~(CSIZE | PARENB | PARODD | CSTOPB);
     options.c_cc[VMIN] = 0;
     options.c_cc[VTIME] = 10;
 
-	// baud rate
-    //cfsetspeed(&options, getBaud(baud));
-	// bits per character
-	options.c_cflag &= ~CSIZE;
 	if (self->data == 5)
 		options.c_cflag |= CS5;
 	else if (self->data == 6)
 		options.c_cflag |= CS6;
 	else if (self->data == 7)
 		options.c_cflag |= CS7;
-	else if (self->data == 8)
+	else
 		options.c_cflag |= CS8;
 
-	// parity
-	if (self->parity == 'N')
-		options.c_cflag &= ~(PARENB | PARODD);
-	else {
+	if (self->parity != 'N') {
 		options.c_cflag |= PARENB;
 		if (self->parity == 'O')
 			options.c_cflag |= PARODD;
-		else if (self->parity == 'E')
-			options.c_cflag &= ~PARODD;
 	}
-	// stop bits
-	if (self->stop == 1)
-		options.c_cflag &= ~CSTOPB;
-	else if (self->stop == 2)
-		options.c_cflag |= ~CSTOPB;
+	if (self->stop == 2)
+		options.c_cflag |= CSTOPB;
 
     // Cause the new options to take effect immediately.
     if (tcsetattr(fd, TCSANOW, &options) == -1) {
@@ -328,7 +323,10 @@ void fxRestartSerial(txSerialTool self)
 
 	usleep(5000);
 
-	flags &= ~TIOCM_RTS;
+	if (self->rts)
+		flags |= TIOCM_RTS;
+	else
+		flags &= ~TIOCM_RTS;
 	if (self->dtr)
 		flags |= TIOCM_DTR;
 	ioctl(fd, TIOCMSET, &flags);
@@ -353,11 +351,13 @@ void fxWriteNetwork(txSerialMachine machine, char* buffer, int size)
 
 void fxWriteSerial(txSerialTool self, char* buffer, int size)
 {
+	int fd = CFSocketGetNative(self->serialSocket);
+
 	if (self->trace)
 		fprintf(stderr, "%.*s", size, buffer);
 
 	while (size) {
-		int result = write(CFSocketGetNative(self->serialSocket), buffer, size);
+		int result = write(fd, buffer, (self->maxWrite && (size > self->maxWrite)) ? self->maxWrite : size);
 		if (result < 0) {
 			if (EAGAIN == errno)
 				continue;
@@ -365,6 +365,8 @@ void fxWriteSerial(txSerialTool self, char* buffer, int size)
 			fprintf(stderr, "Error writing serial - %s(%d).\n", strerror(errno), errno);
 			exit(1);
 		}
+		if (self->maxWrite)
+			tcdrain(fd);
 		size -= result;
 		buffer += result;
 	}
