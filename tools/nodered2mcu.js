@@ -566,7 +566,7 @@ export default class extends TOOL {
 				if (/\bnode\.linkcall\b/.test(config.func) || /\bnode\.linkcall\b/.test(config.initialize))		// Node-RED 5
 					throw new Error("node.linkcall unimplemented");
 				const usesURL = /\bnew\s+URL(SearchParams)?\s*\(|(?<![.\w$])URL\s*\.\s*(canParse|parse|createObjectURL|revokeObjectURL)\b/;
-				if (!/\bURL(SearchParams)?\b/.test(libs) && (usesURL.test(config.func) || usesURL.test(config.initialize)))		// Node-RED 4 (unless the Setup tab provides them)
+				if (!/\bURL(SearchParams)?\b/.test(libs) && (usesURL.test(config.func) || usesURL.test(config.initialize) || usesURL.test(config.finalize)))		// Node-RED 4 (unless the Setup tab provides them)
 					throw new Error("URL and URLSearchParams unavailable in function node");
 
 				if (config.func) {
@@ -583,11 +583,15 @@ export default class extends TOOL {
 				else
 					delete config.initialize;
 
+				if (config.finalize)		// On Stop: run by RED.mcu.stop() before the Restart node restarts
+					config.finalize = `function (${params}) {\n${libs}${config.finalize}\n}`;
+				else
+					delete config.finalize;
+
 				if (parseFloat(config.timeout) > 0)		// Node-RED 3.1
 					throw new Error("function timeout unimplemented");
 				delete config.timeout;
 
-				delete config.finalize;		// On Stop: flows on the MCU do not stop
 				delete config.outputs;
 				delete config.noerr;
 				} break;
