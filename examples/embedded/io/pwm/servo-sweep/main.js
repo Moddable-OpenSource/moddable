@@ -12,16 +12,15 @@
  *
  */
 
-import PWM from "embedded:io/pwm";
 import Timer from "timer";
 
 const target_period = 18;
 const degree0 = 0.5;
 const degree180 = 2.0;
 
-const servo = new PWM({
-   pin: 5,
-   hz: Math.floor(1000 / target_period)
+const servo = new device.io.PWM({
+	pin: 5,
+	hz: Math.floor(1000 / target_period)
 });
 
 const range = (2 ** servo.resolution) - 1;
@@ -32,11 +31,11 @@ let value = minValue;
 let step = 2;
 
 Timer.repeat(() => {
-   value += step;
+	value += step;
 
-   if (value < minValue || value > maxValue){
-      step *= -1;
-      value += step;
-   }
-   servo.write(value);
+	if (value < minValue || value > maxValue){
+		step *= -1;
+		value += step;
+	}
+	servo.write(value);
 }, 50);

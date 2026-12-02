@@ -12,7 +12,6 @@
  *
  */
 
-import UDP from "embedded:io/socket/udp";
 import Parser from "dns/parser";
 import Serializer from "dns/serializer";
 import DNS from "dns";
@@ -20,7 +19,7 @@ import DNS from "dns";
 const multicastAddress = "224.0.0.251";
 const port = 5353;
 
-const listener = new UDP({
+const listener = new device.io.UDP({
 	port,
 	onReadable(packets) {
 		do {

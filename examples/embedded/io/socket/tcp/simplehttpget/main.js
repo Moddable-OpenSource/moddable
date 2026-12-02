@@ -12,8 +12,6 @@
  *
  */
 
-import TCP from "embedded:io/socket/tcp";
-
 class HTTPGet {
 	#host;
 	#path;
@@ -39,7 +37,7 @@ class HTTPGet {
 		this.#dns.resolve({
 			host: this.#host,
 			onResolved: (host, address) => {
-				this.#socket = new TCP({
+				this.#socket = new device.io.TCP({
 					target: this,
 					address,
 					port: this.#port,

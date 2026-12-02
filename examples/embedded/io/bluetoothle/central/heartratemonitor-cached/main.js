@@ -13,7 +13,6 @@
  */
 
 import {GAPClient, GATTClient} from "embedded:io/bluetoothle/central"
-import KVP from "embedded:storage/key-value"
 
 new GAPClient({
 	services: [
@@ -41,7 +40,7 @@ function instantiateHeartRateMonitor(address) {
 				trace("caching unsupported on this host\n");
 				return;
 			}
-			const store = KVP.open({path: "ble-hrm"});
+			const store = device.keyValue.open({path: "ble-hrm"});
 
 			const heartRate = store.read("heartRate");
 			if (heartRate) {

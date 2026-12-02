@@ -14,13 +14,12 @@
 
 import WebDAV from "embedded:network/http/server/route/webdav";
 import StaticRoute from "embedded:network/http/server/route/static";
-import files from "embedded:storage/files";
 import Net from "net";
 
 // serve the "dav" directory in the files root
-files.createDirectory("dav");
+device.files.createDirectory("dav");
 const dav = new WebDAV({
-	directory: files.openDirectory({path: "dav"}),
+	directory: device.files.openDirectory({path: "dav"}),
 	prefix: "/dav",
 	log: false,
 	appleDouble: false		// refuse "._" metadata files - macOS Finder copies with far fewer requests, but Finder metadata is not preserved
