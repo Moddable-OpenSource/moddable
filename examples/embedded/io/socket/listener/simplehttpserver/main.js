@@ -12,15 +12,12 @@
  *
  */
 
-import Listener from "embedded:io/socket/listener";
-import TCP from "embedded:io/socket/tcp";
-
 let requests = 0;
-new Listener({
+new device.io.Listener({
 	port: 80,
 	onReadable(count) {
 		while (count--) {
-			new TCP({
+			new device.io.TCP({
 				from: this.read(),
 				onReadable() {
 					const echo = this.read();

@@ -12,8 +12,6 @@
  *
  */
 
-import OTA from "embedded:update";
-import flash from "embedded:storage/flash";
 import WiFi from "embedded:network/interface/wifi";
 import Timer from "timer";
 
@@ -34,7 +32,7 @@ router.set("/ota", {
 		try {
 			this.bytesReceived = 0;
 			this.byteLength = parseInt(request.headers.get("content-length") ?? 0)
-			this.updater = OTA.open({partition: flash.open({path: "nextota"})});
+			this.updater = device.update.open({partition: device.flash.open({path: "nextota"})});
 		}
 		catch {
 			this.status = 500;
