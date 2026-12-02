@@ -19,7 +19,8 @@
  */
 
 /*
-	CHSC6X capacitive touch controller (Seeed Studio Round Display for XIAO).
+	Chipsemi CHSC6X capacitive touch controller (Seeed Studio Round Display for XIAO).
+	Zephyr's binding for the part is "chipsemi,chsc6x".
 
 	No data sheet is available. Seeed's drivers and measurements on the
 	hardware give this: a 5 byte read with no register address.
@@ -36,20 +37,24 @@
 	report, about every 10 ms while touched, with a final pulse for the up report.
 
 	When untouched the controller sleeps and NACKs most reads, waking for
-	about 12 ms every 225 ms. Polling would mostly fail, so the interrupt is
-	required. After an interrupt the controller is awake. There is no ID
-	register, so the constructor cannot check that the part is present.
+	about 12 ms every 225 ms. After an interrupt the controller is awake, so
+	the driver reads each report when its interrupt arrives and sample()
+	returns the latest one. The interrupt is required. onSample is optional:
+	without it, sample() can be polled. There is no ID register, so the
+	constructor cannot check that the part is present.
 */
 
 class CHSC6X {
 	#io;
 	#data = new Uint8Array(5);
 	#touched = false;
+	#sample;
+	#onSample;
 
 	constructor(options) {
 		const {sensor, interrupt, onSample} = options;
-		if (!interrupt || !onSample)
-			throw new Error("interrupt and onSample required");
+		if (!interrupt)
+			throw new Error("interrupt required");
 		if ("target" in options)
 			this.target = options.target;
 
@@ -63,8 +68,14 @@ class CHSC6X {
 			io.interrupt = new interrupt.io({
 				...interrupt,
 				edge: interrupt.io.Falling,
-				onReadable: onSample.bind(this)
+				target: this,
+				onReadable() {
+					const sensor = this.target;
+					if (sensor.#read())
+						sensor.#onSample?.();
+				}
 			});
+			this.#onSample = onSample;
 		}
 		catch (e) {
 			this.close();
@@ -75,20 +86,34 @@ class CHSC6X {
 		this.#io?.interrupt?.close();
 		this.#io?.close();
 		this.#io = undefined;
+		this.#sample = undefined;
 	}
 	configure(/* options */) {
 	}
 	sample() {
+		const sample = this.#sample;
+		this.#sample = undefined;
+		return sample;
+	}
+	#read() {
 		const data = this.#data;
-		this.#io.read(data);
-		if ((1 !== data[0]) || (0x40 === (data[1] & 0xC0))) {		// no touch: [] once to end the touch (as CST816S does), then undefined
-			if (!this.#touched)
-				return;
-			this.#touched = false;
-			return [];
+		try {
+			this.#io.read(data);
 		}
-		this.#touched = true;
-		return [{x: data[2], y: data[4], id: 0}];
+		catch {
+			return false;
+		}
+		if ((1 !== data[0]) || (0x40 === (data[1] & 0xC0))) {		// no touch: [] once to end the touch (as CST816S does)
+			if (!this.#touched)
+				return false;
+			this.#touched = false;
+			this.#sample = [];
+		}
+		else {
+			this.#touched = true;
+			this.#sample = [{x: data[2], y: data[4], id: 0}];
+		}
+		return true;
 	}
 	get configuration() {
 		return {
