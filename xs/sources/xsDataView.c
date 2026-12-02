@@ -1829,7 +1829,7 @@ void fx_TypedArray_of(txMachine* the)
 			mxTypeError("result: too small TypedArray instance");
 		while (index < count) {
 			(*resultDispatch->value.typedArray.dispatch->coerce)(the, mxArgv(index));
-			if (resultBuffer->value.arrayBuffer.address == C_NULL)
+			if (resultBuffer->value.reference->next->value.arrayBuffer.address == C_NULL)
 				mxTypeError("detached buffer");
 			(*resultDispatch->value.typedArray.dispatch->setter)(the, resultBuffer->value.reference->next, resultView->value.dataView.offset + (index << shift), mxArgv(index), EndianNative);
 			index++;
@@ -2295,9 +2295,9 @@ void fx_TypedArray_prototype_map(txMachine* the)
 			mxTypeError("result: too small TypedArray instance");
 		while (index < length) {
 			fxCallTypedArrayItem(the, function, dispatch, view, buffer->value.reference->next, index, C_NULL);
-			if (resultBuffer->value.arrayBuffer.address == C_NULL)
-				mxTypeError("detached buffer");
 			(*resultDispatch->value.typedArray.dispatch->coerce)(the, the->stack);
+			if (resultBuffer->value.reference->next->value.arrayBuffer.address == C_NULL)
+				mxTypeError("detached buffer");
 			(*resultDispatch->value.typedArray.dispatch->setter)(the, resultBuffer->value.reference->next, resultView->value.dataView.offset + (index << shift), the->stack, EndianNative);
 			mxPop();
 			index++;
