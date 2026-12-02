@@ -1,0 +1,19 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(MODDABLE)/examples/manifest_net.json",
+		"$(EMBEDDED)/io",
+		"$(EMBEDDED)/system",
+		"$(MODDABLE)/examples/manifest_commodetto.json"
+	],
+	"modules": {
+		"*": [
+			"./main",
+			"./firmataserver"
+		]
+	},
+	"preload": [
+		"main",
+		"firmataserver"
+	]
+}

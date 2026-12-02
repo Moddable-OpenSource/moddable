@@ -39,7 +39,7 @@ If your project uses the `EventSource` global, `mcpack` automatically includes t
 - Standard
 	- [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) in the WHATWG HTML Standard
 - Example
-	- [EventSource example](../../examples/io/tcp/eventsource/main.js) in Moddable SDK
+	- [EventSource example](../../examples/web/eventsource/main.js) in Moddable SDK
 - Implementation
 	- [EventSource](../../modules/web/eventsource/eventsource.js) in Moddable SDK
 - TypeScript Declaration

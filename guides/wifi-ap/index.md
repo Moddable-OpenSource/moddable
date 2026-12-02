@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: Copyright (c) 2026 Moddable Tech, Inc.
 updated: 2026-11-11
 ---
 
-The Wi-Fi Access Point APIs create a Wi-Fi base station running on an embedded device. Other devices can connect to the access point to access its services. Wi-Fi Access Points on embedded devices are commonly used for local device provisioning flows. The Moddable SDK provides the [Captive Portal module](../../examples/io/wifiaccesspoint/captiveportal/) for provisioning, building on a Wi-Fi Access Point. The Wi-Fi Access Point APIs are an [ECMA-419 Network Interface](https://419.ecma-international.org/#network-interface-class-pattern) with extensions that are expected to be defined as part of ECMA-419 5th Edition.
+The Wi-Fi Access Point APIs create a Wi-Fi base station running on an embedded device. Other devices can connect to the access point to access its services. Wi-Fi Access Points on embedded devices are commonly used for local device provisioning flows. The Moddable SDK provides the [Captive Portal module](../../modules/network/captiveportal/) for provisioning, building on a Wi-Fi Access Point. The Wi-Fi Access Point APIs are an [ECMA-419 Network Interface](https://419.ecma-international.org/#network-interface-class-pattern) with extensions that are expected to be defined as part of ECMA-419 5th Edition.
 
 Most microcontrollers allow a device to be a Wi-Fi Access Point and at the same time also be connected to another Wi-Fi Access Point. Wi-Fi performance is often reduced when both are in use.
 
@@ -46,7 +46,7 @@ import WiFiAccessPoint from "embedded:network/interface/wifi/accesspoint";
 - Implementation
 	- [Wi-Fi Access Point Network Interface](../../modules/embedded/network/interface/wifi/accesspoint/) in Moddable SDK
 - Examples
-	- [Wi-Fi Access Point](../../examples/io/wifiaccesspoint/basic/main.js) in Moddable SDK
-	- [Captive Portal](../../examples/io/wifiaccesspoint/captiveportal/captiveportal.js) in Moddable SDK
+	- [Wi-Fi Access Point](../../examples/embedded/network/interface/wifi/accesspoint/basic/main.js) in Moddable SDK
+	- [Captive Portal](../../modules/network/captiveportal/captiveportal.js) in Moddable SDK
 - TypeScript Declaration
 	- [Wi-Fi Access Point Network Interface](../../typings/embedded_network/interface/wifi/accesspoint.d.ts) in Moddable SDK

@@ -64,7 +64,7 @@ When building with `mcpack`, either add the corresponding manifest to your proje
 	- [class Time](../../documentation/base/base.md#time) in Moddable SDK
 	- [class Timer](../../documentation/base/base.md#timer) in Moddable SDK
 - Example
-	- [NTP example](../../examples/io/udp/ntp/main.js) in Moddable SDK
+	- [NTP example](../../examples/embedded/network/ntp/client/ntp/main.js) in Moddable SDK
 - Standards
 	- [Date Objects](https://tc39.es/ecma262/#sec-date-objects) in ECMAScript
 	- [Real-Time Clock Class Pattern](https://419.ecma-international.org/#real-time-clock-class-pattern) in ECMA-419

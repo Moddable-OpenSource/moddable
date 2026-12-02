@@ -85,8 +85,8 @@ If your project accesses the HTTP Client through `device.network.http.client` or
 	- [HTTP Client](https://419.ecma-international.org/#http-client-class-pattern) in ECMA-419
 	- [HTTP/1.1 specification RFC](https://www.rfc-editor.org/info/rfc9110/)
 - Examples
-	- [fetch() example](../../examples/io/tcp/fetch/main.js) in Moddable SDK
-	- [HTTP Client example](../../examples/io/tcp/httpclient/main.js) in Moddable SDK
+	- [fetch() example](../../examples/web/fetch/main.js) in Moddable SDK
+	- [HTTP Client example](../../examples/embedded/network/http/client/httpclient/main.js) in Moddable SDK
 - Implementations
 	- [fetch()](../../modules/web/fetch/fetch.js) in Moddable SDK
 	- [HTTP Client](../../modules/embedded/network/http/client/httpclient.js) in Moddable SDK

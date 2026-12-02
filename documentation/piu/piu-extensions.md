@@ -934,8 +934,8 @@ sampleSVGImage.translate(10, 20);
 
 [10]: ../../contributed/first-run-moddable-four "first-run-moddable-four"
 [11]: ../../contributed/giphy "giphy"
-[12]: ../../examples/io/imagein/camera/camera-test "camera-test"
-[13]: ../../examples/io/imagein/camera/camera-balls "camera-balls"
+[12]: ../../examples/embedded/io/image/in/camera/camera-test "camera-test"
+[13]: ../../examples/embedded/io/image/in/camera/camera-balls "camera-balls"
 [14]: ../../examples/piu/qrcode "qrcode"
 [15]: ../../examples/piu/outline/clock "clock"
 [16]: ../../examples/piu/outline/figures "figures"

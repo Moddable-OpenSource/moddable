@@ -59,7 +59,7 @@ new CaptivePortal({
 
 The Wi-Fi provisioning process goes through several phases, starting with initializing the Wi-Fi access point and ending with the success or failure of provisioning. The captive portal reports the current phase to `onStatus()` along with any relevant details about the phase.
 
-For example, once the Wi-Fi access point is ready to accept connections, the phase is `"ready"` and the actual SSID and password selected are reported. This status information is useful for projects that display a user interface that reflects the progress of provisioning. See the Captive Portal example's [readme](../../examples/io/wifiaccesspoint/captiveportal/readme.md) for a list of phases.
+For example, once the Wi-Fi access point is ready to accept connections, the phase is `"ready"` and the actual SSID and password selected are reported. This status information is useful for projects that display a user interface that reflects the progress of provisioning. See the Captive Portal module's [readme](../../modules/network/captiveportal/readme.md) for a list of phases.
 
 ```js
 import CaptivePortal from "captiveportal";

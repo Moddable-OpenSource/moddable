@@ -35,8 +35,8 @@ If your project accesses the HTTP Server through `device.network.http.server` an
 - Standards
 	- [WebSocket Handshake route](https://419.ecma-international.org/#http-server-connection-routes-websocket-handshake-route) in ECMA-419
 - Examples
-	- [HTTP Server example (includes WebSocket endpoint)](../../examples/io/listener/httpserver/main.js) in Moddable SDK
-	- [Captive Portal (includes WebSocket endpoint)](../../examples/io/wifiaccesspoint/captiveportal/captiveportal.js) in Moddable SDK
+	- [HTTP Server example (includes WebSocket endpoint)](../../examples/embedded/network/http/server/httpserver/main.js) in Moddable SDK
+	- [Captive Portal (includes WebSocket endpoint)](../../modules/network/captiveportal/captiveportal.js) in Moddable SDK
 - Implementation
 	- [WebSocket Handshake route](../../modules/embedded/network/http/server/route/ws/handshake/handshake.js) in Moddable SDK
 - TypeScript Declaration

@@ -97,8 +97,8 @@ If your project uses the `WebSocketStream` global, `mcpack` automatically includ
 	- [WebSocket](https://websockets.spec.whatwg.org/) in the WHATWG WebSockets Standard
 	- [WebSocket Client](https://419.ecma-international.org/#websocket-client) in ECMA-419
 - Examples
-	- [WebSocket() example](../../examples/io/tcp/websocket/main.js) in Moddable SDK
-	- [WebSocket Client example](../../examples/io/tcp/websocketclient/main.js) in Moddable SDK
+	- [WebSocket() example](../../examples/web/websocket/main.js) in Moddable SDK
+	- [WebSocket Client example](../../examples/embedded/network/ws/client/websocketclient/main.js) in Moddable SDK
 	- [WebSocketStream() example](../../examples/web/streams/websocket/main.js) in Moddable SDK
 	- [Touch over WebSocketStream() example](../../examples/web/streams/touch-websocket/main.js) in Moddable SDK
 - Implementations

@@ -19,5 +19,10 @@
 	"preload": [
 		"streams",
 		"sensorstream"
-	]
+	],
+	"platforms": {
+		"...": {
+			"warning": "examples/io/streams is deprecated; see $(MODDABLE)/examples/web/streams"
+		}
+	}
 }
