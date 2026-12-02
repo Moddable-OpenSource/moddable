@@ -12,11 +12,10 @@
  *
  */
 
-import kvp from "embedded:storage/key-value";
 import WebStorage from "webstorage";
 
 // bind WebStorage to a domain "localStorage" in embedded:storage/key-value
-const localStorage = new WebStorage(kvp.open({path: "localStorage"}));
+const localStorage = new WebStorage(device.keyValue.open({path: "localStorage"}));
 
 localStorage.setItem("1", "one");
 localStorage.setItem("2", "two");
@@ -39,7 +38,7 @@ localStorage persists across sessions, so the storage/key-value instance can be 
 For sessionStorage, the data does not persist. There's no way to ensure the storage is cleared on exit (a crash would prevent this),
 	so clear it on creation instead:
 
-let store = kvp.open({path: "sessionStorage"}
+let store = device.keyValue.open({path: "sessionStorage"}
 store.clear();
 globalThis.sessionStorage = new WebStorage(store);
 
