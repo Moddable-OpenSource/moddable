@@ -1,36 +1,10 @@
 {
 	"include": [
-		"$(EMBEDDED)/network/interface/wifi/accesspoint"
+		"$(MODDABLE)/modules/network/captiveportal"
 	],
-	"preload": "captiveportal",
 	"platforms": {
-		"mac": {
-			"modules": {
-				"captiveportal": "./captiveportal-sim"
-			}
-		},
-		"lin": {
-			"modules": {
-				"captiveportal": "./captiveportal-sim"
-			}
-		},
-		"win": {
-			"modules": {
-				"captiveportal": "./captiveportal-sim"
-			}
-		},
 		"...": {
-			"include": [
-				"$(EMBEDDED)/network/dns/server",
-				"$(EMBEDDED)/network/http/server",
-				"$(EMBEDDED)/network/http/server/route/static",
-				"$(EMBEDDED)/network/http/server/route/ws/handshake",
-				"$(EMBEDDED)/network/ws/client"
-			],
-			"modules": {
-				"captiveportal": "./captiveportal"
-			}
+			"warning": "Captive Portal manifest moved to $(MODDABLE)/modules/network/captiveportal"
 		}
-	},
-	"mcpack": true
+	}
 }

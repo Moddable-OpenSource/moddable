@@ -9,7 +9,7 @@ The web browser on the user's phone or computer displays the captive portal user
 ```json
 {
 	"data": {
-		"provision/index.html": "$(MODDABLE)/examples/io/wifiaccesspoint/captiveportal/site/index.html"
+		"provision/index.html": "$(MODDABLE)/examples/network/captiveportal/site/index.html"
 	}
 }
 ```
@@ -18,7 +18,7 @@ The web browser on the user's phone or computer displays the captive portal user
 
 The captive portal calls `onPage()` to retrieve web pages, images, and other assets needed by the captive portal web page. Your callback returns the `content` as either a string or a byte buffer, along with the MIME type. If you're using the example single-page web site, this is very straightforward as shown in this example.
 
-For more sophisticated provisioning web sites, the main addition is usually to map the file extension to a MIME type. The [Captive Portal example](../../examples/io/wifiaccesspoint/captiveportal/main.js) shows one way to do this.
+For more sophisticated provisioning web sites, the main addition is usually to map the file extension to a MIME type. The [Captive Portal example](../../examples/network/captiveportal/main.js) shows one way to do this.
 
 ```js
 import CaptivePortal from "captiveportal";

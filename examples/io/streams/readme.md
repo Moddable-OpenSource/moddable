@@ -76,7 +76,7 @@ This directory contains several Moddable SDK example applications that use strea
 
 ### button
 
-This example revisits Moddable [IO button example](https://github.com/Moddable-OpenSource/moddable/tree/public/examples/io/digital/button). It turns an LED on and off based on the state of a button.
+This example revisits Moddable [IO button example](https://github.com/Moddable-OpenSource/moddable/tree/public/examples/embedded/io/digital/button). It turns an LED on and off based on the state of a button.
 
 Using to the mixins exported by `iostreams.js`, the `Digital` class becomes both a `ReadableStream` subclass for the button and a `WritableStream` subclass for the LED.
 

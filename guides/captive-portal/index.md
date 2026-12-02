@@ -37,7 +37,7 @@ While the Captive Portal module is not part of the ECMA-419 standard, it follows
 
 Include the Captive Portal's manifest in your project's `manifest.json`:
 
-	$(MODDABLE)/examples/io/wifiaccesspoint/captiveportal/manifest_captiveportal.json
+	$(MODDABLE)/modules/network/captiveportal
 
 Then, import the module in your JavaScript source code:
 
@@ -56,6 +56,6 @@ import CaptivePortal from "captiveportal";
 ## Learn More
 
 - Example
-	- [Captive Portal example](../../examples/io/wifiaccesspoint/captiveportal/main.js) in Moddable SDK
+	- [Captive Portal example](../../examples/network/captiveportal/main.js) in Moddable SDK
 - Implementation
-	- [Captive Portal module](../../examples/io/wifiaccesspoint/captiveportal/captiveportal.js) in Moddable SDK
+	- [Captive Portal module](../../modules/network/captiveportal/captiveportal.js) in Moddable SDK

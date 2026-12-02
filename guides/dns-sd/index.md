@@ -50,7 +50,7 @@ import DNSSD from "embedded:network/dnssd";
 	- [DNS-Based Service Discovery RFC](https://www.rfc-editor.org/info/rfc6763/)
 	- [Multicast DNS RFC](https://www.rfc-editor.org/info/rfc6762/)
 - Example
-	- [DNS-SD example](../../examples/io/dnssd/main.js) in Moddable SDK
+	- [DNS-SD example](../../examples/embedded/network/dnssd/main.js) in Moddable SDK
 - Implementation
 	- [DNS-SD](../../modules/embedded/network/dnssd/dnssd.js) in Moddable SDK
 - TypeScript Declaration

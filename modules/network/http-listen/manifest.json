@@ -1,0 +1,13 @@
+{
+	"include": [
+		"$(MODDABLE)/modules/data/headers",
+		"$(MODDABLE)/modules/data/url",
+		"$(EMBEDDED)/network/http/server"
+	],
+	"modules": {
+		"*": "./listen"
+	},
+	"preload": [
+		"listen"
+	]
+}

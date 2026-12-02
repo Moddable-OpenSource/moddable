@@ -83,7 +83,7 @@ import keyValue from "embedded:storage/key-value";
 	- [Web storage](https://html.spec.whatwg.org/multipage/webstorage.html) in the WHATWG HTML Standard
 	- [Key-Value store](https://419.ecma-international.org/#storage-keyvalue) in ECMA-419
 - Example
-	- [Web Storage example](../../examples/io/storage/webstorage/main.js) in Moddable SDK
+	- [Web Storage example](../../examples/web/webstorage/main.js) in Moddable SDK
 - Implementations
 	- [Web Storage](../../modules/web/webstorage/webstorage.js) in Moddable SDK
 	- [Key-Value store](../../modules/embedded/storage/key-value/) in Moddable SDK
