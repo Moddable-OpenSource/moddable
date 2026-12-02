@@ -1,9 +1,9 @@
 {
 	"include": [
 		"$(MODDABLE)/examples/manifest_base.json",
-		"$(MODULES)/web/streams/all",
-		"$(MODULES)/web/streams/decompression",
-		"$(MODULES)/web/streams/text/decoder"
+		"$(MODDABLE)/modules/web/streams/all",
+		"$(MODDABLE)/modules/web/streams/decompression",
+		"$(MODDABLE)/modules/web/streams/text/decoder"
 	],
 	"creation": {
 		"stack": 1024

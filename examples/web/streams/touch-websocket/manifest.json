@@ -2,8 +2,8 @@
 	"include": [
 		"$(MODDABLE)/examples/manifest_base.json",
 		"$(MODDABLE)/examples/manifest_net.json",
-		"$(MODULES)/web/streams/all",
-		"$(MODULES)/web/streams/websocket"
+		"$(MODDABLE)/modules/web/streams/all",
+		"$(MODDABLE)/modules/web/streams/websocket"
 	],
 	"creation": {
 		"stack": 1024

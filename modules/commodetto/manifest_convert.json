@@ -1,4 +1,7 @@
 {
+	"include": [
+		"$(COMMODETTO)/manifest_bitmap.json"
+	],
 	"modules": {
 		"commodetto/Convert": "$(COMMODETTO)/commodettoConvert"
 	},
