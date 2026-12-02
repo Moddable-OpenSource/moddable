@@ -1,7 +1,8 @@
 {
 	"include": [
 		"$(MODDABLE)/examples/manifest_base.json",
-		"$(EMBEDDED)/io"
+		"$(EMBEDDED)/io/digital",
+		"$(EMBEDDED)/io/spi"
 	],
 	"modules": {
 		"*": "./main"

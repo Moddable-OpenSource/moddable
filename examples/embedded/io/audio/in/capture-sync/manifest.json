@@ -1,7 +1,6 @@
 {
 	"include": [
 		"$(MODDABLE)/examples/manifest_base.json",
-		"$(EMBEDDED)/io",
 		"$(EMBEDDED)/io/audio/in",
 		"$(EMBEDDED)/io/audio/out"
 	],
