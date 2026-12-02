@@ -13,18 +13,18 @@
  */
 
 if (!globalThis.device?.io?.PulseCount)
-   throw new Error("No PulseCount constructor");
+	throw new Error("No PulseCount constructor");
 
 const signal = undefined;     // set the signal pin
 const control = undefined;    // set control signal pin
 if ((undefined === signal) || (undefined === control))
-   throw new Error("Configure signal and control pins");
+	throw new Error("Configure signal and control pins");
 
 new device.io.PulseCount({
-   signal,
-   control,
-   onReadable() {
-      const count = this.read();
-      trace(`count: ${count}\n`);
-   }
+	signal,
+	control,
+	onReadable() {
+		const count = this.read();
+		trace(`count: ${count}\n`);
+	}
 });
