@@ -15,7 +15,7 @@
 import Timer from "timer";
 
 const led1 = new device.io.PWM({
-   pin: device.pin.led
+	pin: device.pin.led
 });
 
 const range = (2 ** led1.resolution) - 1;
@@ -24,11 +24,11 @@ let value = 0;
 let step = 5;
 
 Timer.repeat(() => {
-   value += step;
+	value += step;
 
-   if (value < 0 || value > range) {
-      step *= -1;
-      value += step;
-   }
-   led1.write(value);
+	if (value < 0 || value > range) {
+		step *= -1;
+		value += step;
+	}
+	led1.write(value);
 }, 5);
