@@ -181,7 +181,8 @@ C_DEFINES = \
 	-Wall \
 	-Wno-unused-parameter \
 	-Wno-missing-field-initializers \
-	-Wno-unused-function
+	-Wno-unused-function \
+	-Wno-unknown-pragmas
 
 ifeq ($(DEBUG),1)
 C_DEFINES += -DmxDebug=1 -g3 -gdwarf-2 -Os -DDEBUG_EFM_USER
@@ -276,7 +277,8 @@ BASE_OBJ = \
 	$(TMP_DIR)/debugger.c.o \
 	$(TMP_DIR)/externalFlash.c.o \
 	$(LIB_DIR)/geckoRoute.c.o \
-	$(LIB_DIR)/assert.c.o
+	$(LIB_DIR)/assert.c.o \
+	$(LIB_DIR)/syscalls.c.o
 
 ifeq ($(GECKO2_OTA),1)
 BASE_OBJ += $(LIB_DIR)/ota_stub.c.o
@@ -388,6 +390,10 @@ $(TMP_DIR)/antenna.c.o: $(GECKO2_BASE)/antenna.c $(TMP_DIR)/mc.defines.h | $(TMP
 else
 BLE_LINK =
 endif
+
+# miniz packs several statements on one line. GCC 14 reports that as
+# misleading indentation. The source is third-party.
+$(TMP_DIR)/miniz.c.o $(TMP_DIR)/inflate.c.o $(TMP_DIR)/deflate.c.o: C_FLAGS += -Wno-misleading-indentation
 
 # The XIAO SAMD11 forwards the console only while DTR is asserted.
 # serial2xsbug leaves DTR clear unless -dtr is passed.
