@@ -518,7 +518,14 @@ function runTest(examplePath, target) {
         let lastSampleTime = 0;
         let lastException = null;
         let lastTargetMessage = null;
-        
+
+        // Before declaring success, stop the target once and continue. Every instrumented host
+        // collects garbage when the debugger stops, and XS aborts on a rejected promise that was
+        // collected without being handled. This surfaces an unhandled rejection that would
+        // otherwise go unnoticed until some later collection.
+        let collectCheck;        // undefined, 'interrupting', 'settling'
+        let collectTimer;
+
         let jsonBuffer = '';
         let openBraces = 0;
         let inJson = false;
@@ -529,7 +536,21 @@ function runTest(examplePath, target) {
             const data = obj.data || {};
 
             if (obj.event === 'stopped') {
-                if (typeof data.reason === 'string') {
+                // An interrupt stops a running script at its next step, and an idle target in
+                // the host ("C: xsDebugger"). With exceptions off, nothing else stops here.
+                const ours = ('interrupting' === collectCheck) &&
+                    ((typeof data.reason !== 'string') || !data.reason.startsWith('# Break:') ||
+                     (data.reason === '# Break: step!') || (data.reason === '# Break: breakpoint!') ||
+                     (data.reason === '# Break: C: xsDebugger!'));
+                if (ours) {
+                    // The stop we asked for. The host has collected garbage; resume, and give
+                    // the next job a moment to end, which is when XS reports the rejection.
+                    collectCheck = 'settling';
+                    clearTimeout(collectTimer);
+                    child.stdin.write("c\n");
+                    collectTimer = setTimeout(() => finish(true, 'Successful execution'), 1000);
+                }
+                else if (typeof data.reason === 'string') {
                     const reason = data.reason;
                     if (reason === '# Break: breakpoint!' || reason === '# Break: step!' || reason === '# Break: debugger!') {
                         // Resumes from deliberate programmatic breakpoints
@@ -574,8 +595,12 @@ function runTest(examplePath, target) {
                     if (ipDetected && data.historyCount > previousHistoryCount) {
                         previousHistoryCount = data.historyCount;
                         instrumentationDataCount++;
-                        if (instrumentationDataCount >= 3 && !exceptionOccurred) {
-                            finish(true, 'Successful execution');
+                        if (instrumentationDataCount >= 3 && !exceptionOccurred && !collectCheck) {
+                            collectCheck = 'interrupting';
+                            child.stdin.write("interrupt\n");
+                            // A target that is wedged or inside a long native call does not stop.
+                            // Do not wait on it: keep the result already in hand.
+                            collectTimer = setTimeout(() => finish(true, 'Successful execution'), 2000);
                         }
                     }
                 }
@@ -587,6 +612,7 @@ function runTest(examplePath, target) {
         function cleanup() {
             clearTimeout(runTimeout);
             clearTimeout(launchTimeout);
+            clearTimeout(collectTimer);
             clearInterval(instrumentPoller);
         };
 
