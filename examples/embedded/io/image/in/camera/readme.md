@@ -63,7 +63,7 @@ This example is a new take on the classic Moddable balls app used to introduce t
 
 ### camera-server
 
-This app operates an HTTP server using the ECMA-419 HTTP server. The server provides images from the camera in BMP format. It is based on the [httpserverbmp](https://github.com/Moddable-OpenSource/moddable/tree/public/examples/network/http/httpserverbmp) example. Note that the BMP image displays in Safari and Chrome but not Firefox.
+This app operates an HTTP server using the ECMA-419 HTTP server. The server provides images from the camera in BMP format. The camera captures 16-bit RGB pixels, which the server sends unchanged after a BMP header. Note that the BMP image displays in Safari and Chrome but not Firefox.
 
 Use a web browser to connect to the device to see the camera image. The connection information is displayed in the xsbug console:
 

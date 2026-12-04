@@ -31,6 +31,9 @@
 			}
 		},
 		"esp32": {
+			"include": [
+				"$(EMBEDDED)/io/i2c"
+			],
 			"modules": {
 				"*": "$(EMBEDDED)/common/builtinCommon",
 				"embedded:io/image/in/camera": "./esp32/camera"
