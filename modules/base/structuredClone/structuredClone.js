@@ -18,6 +18,6 @@
  *
  */
  
-function structuredClone(value, options) { return native("fx_structuredClone").call(this, value, options); }
+function structuredClone(value) { return native("fx_structuredClone").call(this, value); }
 
 export default structuredClone;
