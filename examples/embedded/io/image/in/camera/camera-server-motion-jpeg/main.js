@@ -51,23 +51,13 @@ const boundary = "419cameraboundary";
 const server = new device.network.http.server.io({
 	...device.network.http.server,
 	port: 8080,
-	onConnect(connection) {
-		connection.accept({
-			onRequest(request) {
-				const route = router.get(request.path);
-				if (frame && route)
-					this.route = route;
-				else
-					this.close();
-			},
-		})
+	onRoute(request) {
+		if (frame)
+			return router.get(request.path);
 	}
 });
 
 router.set("/camera", {
-	onReadable() {
-		this.read();
-	},
 	onResponse(response) {
 		connections.add(this);
 
@@ -127,10 +117,9 @@ router.set("/camera", {
 	}
 });
 
-//@@ update to use StaticRoute when available
-router.set("/", { 
+router.set("/", {
 	...StaticRoute,
-	msg: ArrayBuffer.fromString(`<img src="./camera">`)
+	data: `<img src="./camera">`
 });
 
 const host = `${Net.get("IP")}:${server.port}`;

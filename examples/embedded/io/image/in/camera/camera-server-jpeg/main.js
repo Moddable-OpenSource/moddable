@@ -38,33 +38,22 @@ width = camera.width;
 height = camera.height;
 camera.start();
 
-const router = new Map;
-
 const port = 8080;
 new device.network.http.server.io({
 	...device.network.http.server,
 	port,
-	onConnect(connection) {
-		connection.accept({
-			onRequest(request) {
-				if (frame && router.get(request.path))
-					this.route = router.get(request.path);
-				else
-					this.close();
-			},
-		})
+	onRoute(request) {
+		if (frame && ("/" === request.path))
+			return jpegRoute;
 	}
-})
+});
 
-router.set("/", {
+const jpegRoute = {
 	onRequest(/* request */) {
 		this.frame = frame;
 		frame.bytes ??= new Uint8Array(frame);
 		frame.inUse += 1;
 		this.position = 0;
-	},
-	onReadable(/* count */) {
-		this.read();
 	},
 	onResponse(response) {
 		response.headers.set("content-length", this.frame.byteLength);
@@ -84,6 +73,6 @@ router.set("/", {
 		if (frame)
 			frame.inUse -= 1;
 	}
-});
+};
 
 trace(`JPEG Camera Server ready at: http://${Net.get("IP")}:${port}\n`);
