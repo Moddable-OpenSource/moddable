@@ -63,6 +63,9 @@ typedef struct {
 	// pebble-files
 	char					*root;
 
+	// key-value storage
+	void					*keyValueStores;
+
 	// app-focus service
 	uint8_t				willFocus:1;
 	uint8_t				didFocus:1;
