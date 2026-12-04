@@ -68,7 +68,7 @@ extern void *xsPreparationAndCreation(xsCreation **creation);
 #if pebble
 	static uint32_t kernelRemaining;
 	#define machine_alloc(size, kind) \
-		(((size <= (txSize)kernelRemaining) && (kind <= 0)) ? (kernelRemaining -= size, pbl_malloc(size)) : app_malloc(size))
+		((((size) <= (txSize)kernelRemaining) && ((kind) <= 0)) ? (kernelRemaining -= (size), pbl_malloc(size)) : app_malloc(size))
 	#define machine_free(ptr) \
 		(pbl_heap_contains(pbl_malloc_heap(), ptr) ? pbl_free(ptr) : app_free(ptr))
 #elif defined(__ZEPHYR__) && defined(CONFIG_SHARED_MULTI_HEAP)
