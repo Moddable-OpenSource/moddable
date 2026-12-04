@@ -973,7 +973,7 @@ void fxStringifyJSONProperty(txMachine* the, txJSONStringifier* theStringifier, 
 	txSlot* aWrapper = the->stack + 2;
 	txSlot* aValue = the->stack + 1;
 	txSlot* aKey = the->stack;
-	txSlot* anInstance;
+	txSlot* anInstance = C_NULL;
 	txSlot* aSlot;
 	txInteger aFlag;
 	txIndex aLength, anIndex;
