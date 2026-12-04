@@ -78,7 +78,7 @@ MACHINE_FLAGS = -march=rv32imc
 !IF "$(ESP32_SUBCLASS)"=="esp32s3"
 ESP32_TARGET = 3
 ESP32_BT_SUBCLASS = esp32
-MACHINE_FLAGS = --machine-fix-esp32-psram-cache-issue --machine-fix-esp32-psram-cache-strategy=memw
+MACHINE_FLAGS =
 !ELSE
 !IF "$(ESP32_SUBCLASS)"=="esp32s2"
 ESP32_TARGET = 2

@@ -80,7 +80,7 @@ else
 						ESP32_TARGET = 3
 						ESP32_BT_SUBCLASS = esp32
 						ESP_ARCH = xtensa
-						MACHINE_FLAGS = --machine-fix-esp32-psram-cache-issue --machine-fix-esp32-psram-cache-strategy=memw
+						MACHINE_FLAGS =
 						GXX_PREFIX = xtensa-$(ESP32_SUBCLASS)
 					else
 						ifeq ("$(ESP32_SUBCLASS)","esp32s2")
