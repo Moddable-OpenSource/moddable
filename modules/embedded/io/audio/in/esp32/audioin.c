@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Moddable Tech, Inc.
+ * Copyright (c) 2024-2026 Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK Runtime.
  *
@@ -125,6 +125,8 @@ struct AudioInputRecord {
 	SemaphoreHandle_t	mutex;
 	TaskHandle_t		task;
 	uint8_t		state;
+	uint8_t		initialized;
+	const char	*failure;
 
 	uint8_t		*recPos;
 	uint8_t		*playPos;
@@ -222,6 +224,10 @@ void xs_audioin_constructor(xsMachine *the)
 
 
 #if MODDEF_AUDIOIN_I2S_PDM
+#if !SOC_I2S_SUPPORTS_APLL
+	if (sampleRate % 8000)
+		xsRangeError("invalid sample rate");
+#endif
 	if (gPDMAudioInBusy)
 		xsUnknownError("already in use");
 
@@ -521,7 +527,11 @@ void audioInLoop(void *pvParameter)
 
 	i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(MODDEF_AUDIOIN_I2S_NUM, I2S_ROLE_MASTER);
 	err = i2s_new_channel(&chan_cfg, C_NULL, &input->handle);
-	if (err) modLog("i2s_new_channel failed");
+	if (err) {
+		input->handle = C_NULL;
+		input->failure = "i2s_new_channel failed";
+		goto ready;
+	}
 
 #if MODDEF_AUDIOIN_I2S_PDM
 	i2s_pdm_rx_config_t pdm_rx_cfg = {
@@ -542,9 +552,8 @@ void audioInLoop(void *pvParameter)
 	pdm_rx_cfg.clk_cfg.clk_src = I2S_CLK_SRC_APLL;
 #else
 	if (input->sampleRate % 8000 != 0) {
-		err = -1;
-		modLog("incompatible I2S PDM sample rate");
-		goto done;
+		input->failure = "incompatible I2S PDM sample rate";
+		goto ready;
 	}
 #endif
 	pdm_rx_cfg.slot_cfg.slot_mask = MODDEF_AUDIOIN_I2S_SLOT;
@@ -552,9 +561,8 @@ void audioInLoop(void *pvParameter)
 
 	err = i2s_channel_init_pdm_rx_mode(input->handle, &pdm_rx_cfg);
 	if (err) {
-		i2s_del_channel(input->handle);
-		input->handle = C_NULL;
-		modLog("i2s_channel_init_pdm_rx_mode failed");
+		input->failure = "i2s_channel_init_pdm_rx_mode failed";
+		goto ready;
 	}
 #else
 	// BOTH captures interleaved left/right frames even when read() returns mono.
@@ -588,22 +596,21 @@ void audioInLoop(void *pvParameter)
 
 	err = i2s_channel_init_std_mode(input->handle, &rx_std_cfg);
 	if (err) {
-		i2s_del_channel(input->handle);
-		modLog("i2s_channel_init failed");
+		input->failure = "i2s_channel_init failed";
+		goto ready;
 	}
 #endif
 
 	err = i2s_channel_enable(input->handle);
 	if (err) {
-		i2s_del_channel(input->handle);
-		input->handle = C_NULL;
-		modLog("i2s_channel_enable failed");
+		input->failure = "i2s_channel_enable failed";
+		goto ready;
 	}
 	enabled = true;
 #endif
 
-	if (C_NULL == input->handle)
-		goto done;
+ready:
+	input->initialized = true;
 
 	while (true) {
 		size_t bytes_read;
@@ -733,7 +740,6 @@ void audioInLoop(void *pvParameter)
 #endif
 	}
 
-done:
 #if MODDEF_AUDIOIN_I2S_PDM
 	gPDMAudioInBusy = 0;
 #endif
@@ -747,6 +753,10 @@ done:
 void xs_audioin_start(xsMachine *the)
 {
 	AudioInput input = xsmcGetHostDataValidate(xsThis, (void *)&xsAudioInHooks);
+	while (!input->initialized)
+		modDelayMilliseconds(1);
+	if (input->failure)
+		xsUnknownError(input->failure);
 	input->state = kStateRecording;
 	xTaskNotify(input->task, kStateRecording, eSetValueWithOverwrite);
 }
