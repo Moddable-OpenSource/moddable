@@ -22,7 +22,6 @@
 	To do:
 
 		- consolidate path concatenation and checking
-		- directory.status() can't return size for open files
 		- openFile can create a file with the name of an existing directory (to avoid it is a full scan of the file system)
  */
 
@@ -53,9 +52,8 @@
 
 #define getPath(s) _getPath(the, &s)
 
-#define kMountPoint "/"
-#define kMountPointLength (sizeof(kMountPoint) - 1)
-#define kMaxPathLength (kMountPointLength + PBL_FS_NAME_MAX)
+// PFS is mounted at the root: paths here are absolute, names in PFS have no leading slash
+#define kMaxPathLength (1 + PBL_FS_NAME_MAX)
 
 enum {
 	kPathStateAny,
@@ -70,10 +68,7 @@ static char *_getPath(xsMachine *the, xsSlot *slot)
 	char *p = path;
 	int state = kPathStateSlash;
 
-	if (0 == c_read8(p)) {
-		xsmcSetStringX(*slot, "./");
-		return xsmcToString(*slot);
-	}
+	// the empty path is the directory itself
 
 	while (true) {
 		switch (c_read8(p++)) {
@@ -103,30 +98,30 @@ static char *_getPath(xsMachine *the, xsSlot *slot)
 	return NULL;		// can never reach here
 }
 
-typedef void (*scanEntry)(xsMachine *the, const char *name, const char *root);
+typedef void (*scanEntry)(xsMachine *the, const char *name, const char *root, void *refcon);
 
 struct scanState {
 	struct pbl_fs_dir dir;
 	struct pbl_fs_dirent entry;
 };
 
-// root is a full path; names in the mount are relative to it
-static void scanFiles(xsMachine *the, const char *root, scanEntry callback)
+// PFS is flat: list every name and let the callback filter by root (an absolute path)
+static void scanFiles(xsMachine *the, const char *root, scanEntry callback, void *refcon)
 {
-	struct scanState *scan = c_malloc(sizeof(*scan));
+	struct scanState *scan = c_malloc(sizeof(*scan));		// too big for the stack
 	if (!scan)
 		xsUnknownError("no memory");
 
-	int err = pbl_fs_opendir(&scan->dir, kMountPoint);
-	if (err) {
+	int err = pbl_fs_opendir(&scan->dir, "/");
+	if (err < 0) {
 		c_free(scan);
 		throwIf(err);
 	}
 
-	const char *relativeRoot = root + kMountPointLength;
+	root += 1;		// names are listed without the leading slash
 	xsTry {
 		while ((0 == pbl_fs_readdir(&scan->dir, &scan->entry)) && scan->entry.name[0])
-			callback(the, scan->entry.name, relativeRoot);
+			callback(the, scan->entry.name, root, refcon);
 	}
 	xsCatch {
 		pbl_fs_closedir(&scan->dir);
@@ -138,16 +133,31 @@ static void scanFiles(xsMachine *the, const char *root, scanEntry callback)
 	c_free(scan);
 }
 
-static void pfsStatus(xsMachine *the, const char *name, const char *root)
+static void pfsStatus(xsMachine *the, const char *name, const char *root, void *refcon)
 {
 	if (xsUndefinedType != xsmcTypeOf(xsVar(0)))
 		return;
 
 	size_t rootLen = c_strlen(root);
 	if (0 == c_strncmp(name, root, rootLen)) {
-		if ('/' == name[rootLen])
+		if (('/' == name[rootLen]) || (rootLen && ('/' == root[rootLen - 1])))
 			xsmcSetInteger(xsVar(0), 2);		// directory
 	}
+}
+
+// returns the size of the file at path, or a negative errno
+static int getFileSize(xsMachine *the, const char *path)
+{
+	struct pbl_fs_dirent *entry = c_malloc(sizeof(*entry));		// too big for the stack
+	if (!entry)
+		xsUnknownError("no memory");
+
+	int result = pbl_fs_stat(path, entry);
+	if (0 == result)
+		result = (int)entry->size;
+	c_free(entry);
+
+	return result;
 }
 
 /*
@@ -156,6 +166,7 @@ static void pfsStatus(xsMachine *the, const char *name, const char *root)
 
 struct xsFileRecord {
 	struct pbl_fs_file	file;
+	uint8_t				writeOnly;
 };
 typedef struct xsFileRecord xsFileRecord;
 typedef struct xsFileRecord *xsFile;
@@ -193,6 +204,9 @@ void xs_filepfs_read(xsMachine *the)
 	xsUnsignedValue length;
 	int position = xsmcToInteger(xsArg(1));
 	uint8_t returnLength = 0;
+
+	if (((xsFile)xsmcGetHostChunkValidate(xsThis, xs_filepfs_destructor))->writeOnly)
+		xsUnknownError("write-only");
 
 	int type = xsmcTypeOf(xsArg(0));
 	if ((xsIntegerType == type) || (xsNumberType == type)) {
@@ -307,9 +321,9 @@ void xs_directorypfs(xsMachine *the)
 
 void xs_directorypfs_bootstrap(xsMachine *the)
 {	
-	char path[kMountPointLength + APP_FILE_NAME_PREFIX_LENGTH * 2 + 1];
-	c_strcpy(path, kMountPoint);
-	app_file_name_make(path + kMountPointLength, sizeof(path) - kMountPointLength, app_get_app_id(), "xs/", 3);
+	char path[1 + APP_FILE_NAME_PREFIX_LENGTH * 2 + 1];
+	path[0] = '/';
+	app_file_name_make(path + 1, sizeof(path) - 1, app_get_app_id(), "xs/", 3);
 	xsmcSetHostChunk(xsArg(0), path, c_strlen(path) + 1);
 }
 
@@ -327,6 +341,7 @@ void xs_directorypfs_openFile(xsMachine *the)
 	xsmcVars(1);
 	xsmcGet(xsVar(0), xsArg(0), xsID_mode);
 	uint32_t flags;
+	uint8_t writeOnly = 0, empty = 0;
 	if (xsUndefinedType == xsmcTypeOf(xsVar(0)))
 		flags = PBL_FS_O_READ;
 	else {
@@ -334,9 +349,16 @@ void xs_directorypfs_openFile(xsMachine *the)
 		if (!c_strcmp(modestr, "r"))
 			flags = PBL_FS_O_READ;
 		else if (!c_strcmp(modestr, "r+"))
+			flags = PBL_FS_O_RDWR;
+		else if (!c_strcmp(modestr, "w")) {
+			flags = PBL_FS_O_RDWR | PBL_FS_O_CREATE;		// write reads first, to check that NOR flash can take the new bytes
+			writeOnly = 1;
+			empty = 1;
+		}
+		else if (!c_strcmp(modestr, "w+")) {
 			flags = PBL_FS_O_RDWR | PBL_FS_O_CREATE;
-		else if (!c_strcmp(modestr, "w+"))
-			flags = PBL_FS_O_RDWR | PBL_FS_O_CREATE;
+			empty = 1;
+		}
 		else if (!c_strcmp(modestr, "overwrite"))
 			flags = PBL_FS_O_REPLACE;
 		else
@@ -352,6 +374,8 @@ void xs_directorypfs_openFile(xsMachine *the)
 	char *filePath = getPath(xsVar(0));
 	char fullPath[kMaxPathLength + 1];
 	buildFullPath(the, fullPath, filePath);
+	if ('/' == fullPath[c_strlen(fullPath) - 1])
+		xsUnknownError("not a file");		// the directory itself, or a path that ends with a slash
 
 	xsmcGet(xsVar(0), xsArg(0), xsID_round);
 	if (xsmcTest(xsVar(0))) {
@@ -362,13 +386,31 @@ void xs_directorypfs_openFile(xsMachine *the)
 	//@@ check for a directory with this name
 
 	xsFileRecord f;
-	int err = pbl_fs_open(&f.file, fullPath, flags);
-	if ((0 == err) && (0 == pbl_fs_size(&f.file))) {
-		err = size ? pbl_fs_truncate(&f.file, size) : -EINVAL;
-		if (err)
+	f.writeOnly = writeOnly;
+
+	// "w" and "w+" empty a file that exists. A PFS file cannot change size, so delete it and create it again, at its old size if none is given.
+	if (empty) {
+		int err = pbl_fs_open(&f.file, fullPath, PBL_FS_O_READ);
+		if (0 == err) {
+			if (!size)
+				size = (int)pbl_fs_size(&f.file);
 			pbl_fs_close(&f.file);
+			throwIf(pbl_fs_unlink(fullPath));
+		}
+		else if (-ENOENT != err)
+			throwIf(err);		// -EBUSY: the file is open, and PebbleOS panics when asked to delete an open file
 	}
-	throwIf(err);
+
+	throwIf(pbl_fs_open(&f.file, fullPath, flags));
+
+	// PFS files have a fixed size, set when they are created: a file that does not exist yet gets its size here
+	if (0 == pbl_fs_size(&f.file)) {
+		int err = size ? pbl_fs_truncate(&f.file, size) : -EINVAL;
+		if (err < 0) {
+			pbl_fs_close(&f.file);
+			throwIf(err);
+		}
+	}
 
 	xsmcSetHostChunk(xsResult, &f, sizeof(f));
 
@@ -385,7 +427,18 @@ void xs_directorypfs_openDirectory(xsMachine *the)
 	char fullPath[kMaxPathLength + 1];
 	buildFullPath(the, fullPath, filePath);
 
-	xsmcSetHostChunk(xsResult, fullPath, c_strlen(fullPath) + 1);
+	// a directory's path ends with a slash, so that names in it are separated from its own
+	size_t len = c_strlen(fullPath);
+	if ('/' != fullPath[len - 1]) {
+		if (getFileSize(the, fullPath) >= 0)
+			xsUnknownError("not a directory");
+		if (len >= kMaxPathLength)
+			xsUnknownError("path too long");
+		fullPath[len++] = '/';
+		fullPath[len] = 0;
+	}
+
+	xsmcSetHostChunk(xsResult, fullPath, len + 1);
 }
 
 void xs_directorypfs_delete(xsMachine *the)
@@ -394,12 +447,20 @@ void xs_directorypfs_delete(xsMachine *the)
 	char fullPath[kMaxPathLength + 1];
 	buildFullPath(the, fullPath, filePath);
 
-	int result = pbl_fs_unlink(fullPath);
+	// PebbleOS panics when asked to delete a file that is open, so check first
+	struct pbl_fs_file file;
+	int result = pbl_fs_open(&file, fullPath, PBL_FS_O_READ);
+	if (-EBUSY == result)
+		xsUnknownError("file is open");
+	if (0 == result)
+		pbl_fs_close(&file);
+
+	result = pbl_fs_unlink(fullPath);
 	if (-ENOENT == result) {
 		xsmcSetFalse(xsResult);
 
 		xsmcVars(1);
-		scanFiles(the, fullPath, pfsStatus);
+		scanFiles(the, fullPath, pfsStatus, C_NULL);
 		if (xsUndefinedType != xsmcTypeOf(xsVar(0)))
 			xsUnknownError("non-empty directory");
 	}
@@ -418,21 +479,17 @@ void xs_directorypfs_status(xsMachine *the)
 	xsmcVars(1);
 	xsResult = xsArg(2);
 
-	struct pbl_fs_dirent *entry = c_malloc(sizeof(*entry));
-	if (!entry)
-		xsUnknownError("no memory");
-	int err = pbl_fs_stat(fullPath, entry);
-	size_t size = entry->size;
-	c_free(entry);
-
-	if (0 == err) {
-		xsmcSetInteger(xsVar(0), (int)size);
+	int size = *filePath ? getFileSize(the, fullPath) : -1;
+	if (size >= 0) {
+		xsmcSetInteger(xsVar(0), size);
 		xsmcSet(xsResult, xsID_size, xsVar(0));
 
 		xsmcSetInteger(xsVar(0), 1);		// file
 	}
+	else if (!*filePath)
+		xsmcSetInteger(xsVar(0), 2);		// the directory itself
 	else {	// could be a directory. 
-		scanFiles(the, fullPath, pfsStatus);
+		scanFiles(the, fullPath, pfsStatus, C_NULL);
 
 		if (xsUndefinedType == xsmcTypeOf(xsVar(0)))
 			xsmcSetInteger(xsVar(0), 0);		// not file, directory, or link
@@ -448,16 +505,11 @@ void xs_directorypfs_createDirectory(xsMachine *the)
 	char fullPath[kMaxPathLength + 1];
 	buildFullPath(the, fullPath, filePath);
 
-	struct pbl_fs_dirent *entry = c_malloc(sizeof(*entry));
-	if (!entry)
-		xsUnknownError("no memory");
-	int err = pbl_fs_stat(fullPath, entry);
-	c_free(entry);
-	if (0 == err)
+	if (getFileSize(the, fullPath) >= 0)
 		xsUnknownError("file exists");
 
 	xsmcVars(1);
-	scanFiles(the, fullPath, pfsStatus);
+	scanFiles(the, fullPath, pfsStatus, C_NULL);
 	if (xsUndefinedType == xsmcTypeOf(xsVar(0)))
 		xsmcSetTrue(xsResult);		// new directory
 	else
@@ -468,33 +520,115 @@ void xs_directorypfs_createDirectory(xsMachine *the)
 	Scan
 */
 
-static void pfsScan(xsMachine *the, const char *name, const char *root)
+struct xsDirectoryIteratorRecord {
+	struct xsDirectoryIteratorRecord *next;
+	char name[];
+};
+typedef struct xsDirectoryIteratorRecord xsDirectoryIteratorRecord;
+typedef struct xsDirectoryIteratorRecord *xsDirectoryIterator;
+
+void xs_directory_iterator_pfs_destructor(void *data)
 {
-	size_t rootLen = c_strlen(root);
-
-	if (0 == c_strncmp(name, root, rootLen)) {
-		char entry[PBL_FS_NAME_MAX + 1];
-		c_strcpy(entry, name + rootLen);
-		char *slash = c_strchr(entry, '/');
-		if (slash)
-			*slash= 0;
-
-		xsmcSetString(xsVar(0), entry);
-		xsVar(1) = xsCall1(xsResult, xsID_includes, xsVar(0));
-		if (!xsmcTest(xsVar(1)))
-			xsCall1(xsResult, xsID_push, xsVar(0));
-//@@		xsmcCall_noResult(xsResult, xsID_push, xsVar(0));
+	xsDirectoryIterator item = data;
+	while (item) {
+		xsDirectoryIterator next = item->next;
+		c_free(item);
+		item = next;
 	}
 }
 
-void xs_directorypfs_scan(xsMachine *the)
+// adds the part of name that follows root, up to the next slash, to the list at refcon, once
+static void pfsScan(xsMachine *the, const char *name, const char *root, void *refcon)
+{
+	xsDirectoryIterator *head = refcon, *link = head;
+	size_t rootLen = c_strlen(root);
+
+	if (0 != c_strncmp(name, root, rootLen))
+		return;
+
+	name += rootLen;
+	const char *slash = c_strchr(name, '/');
+	size_t length = slash ? (size_t)(slash - name) : c_strlen(name);
+	if (0 == length)
+		return;
+
+	for (; *link; link = &(*link)->next) {
+		if ((0 == c_strncmp((*link)->name, name, length)) && (0 == (*link)->name[length]))
+			return;
+	}
+
+	xsDirectoryIterator item = c_malloc(sizeof(xsDirectoryIteratorRecord) + length + 1);
+	if (!item) {
+		xs_directory_iterator_pfs_destructor(*head);
+		*head = C_NULL;
+		xsUnknownError("no memory");
+	}
+	item->next = C_NULL;
+	c_memcpy(item->name, name, length);
+	item->name[length] = 0;
+	*link = item;
+}
+
+void xs_directory_iterator_pfs(xsMachine *the)
+{
+	char fullPath[kMaxPathLength + 1];
+	const char *dirPath = ((xsDirectory)xsmcGetHostChunkValidate(xsArg(0), xs_directorypfs_destructor))->path;
+
+	bool isSelf = true;
+	if (xsmcArgc > 1) {
+		char *filePath = getPath(xsArg(1));
+		isSelf = 0 == *filePath;
+		dirPath = ((xsDirectory)xsmcGetHostChunkValidate(xsArg(0), xs_directorypfs_destructor))->path;		// getPath can move the chunk
+		size_t len = c_strlen(dirPath) + c_strlen(filePath);
+		if (len >= kMaxPathLength)
+			xsUnknownError("path too long");
+		c_strcpy(fullPath, dirPath);
+		c_strcat(fullPath, filePath);
+		if ('/' != fullPath[len - 1]) {
+			fullPath[len] = '/';
+			fullPath[len + 1] = 0;
+		}
+	}
+	else
+		c_strcpy(fullPath, dirPath);
+
+	xsDirectoryIterator head = C_NULL;
+	scanFiles(the, fullPath, pfsScan, &head);
+	if (!head && !isSelf)
+		xsUnknownError("not a directory");		// on PFS a directory exists only while it holds a file
+	xsmcSetHostData(xsThis, head);
+}
+
+static void iteratorResult(xsMachine *the, xsDirectoryIterator item)
 {
 	xsmcVars(2);
-	xsResult = xsmcNewArray(0);
+	if (item) {
+		xsmcSetFalse(xsVar(0));
+		xsmcSetString(xsVar(1), item->name);
+	}
+	else
+		xsmcSetTrue(xsVar(0));
 
-	char fullPath[kMaxPathLength + 1];
-	char *filePath = (xsmcArgc > 0) ? getPath(xsArg(0)) : C_NULL;
-	buildFullPath(the, fullPath, filePath);
+	xsResult = xsNewObject();
+	xsmcDefine(xsResult, xsID_done, xsVar(0), xsDefault);
+	xsmcDefine(xsResult, xsID_value, xsVar(1), xsDefault);
+}
 
-	scanFiles(the, fullPath, pfsScan);
+void xs_directory_iterator_pfs_next(xsMachine *the)
+{
+	xsDirectoryIterator item = xsmcGetHostDataValidate(xsThis, xs_directory_iterator_pfs_destructor);
+	if (item)
+		xsmcSetHostData(xsThis, item->next);
+
+	iteratorResult(the, item);
+	if (item)
+		c_free(item);
+}
+
+void xs_directory_iterator_pfs_return(xsMachine *the)
+{
+	xs_directory_iterator_pfs_destructor(xsmcGetHostDataValidate(xsThis, xs_directory_iterator_pfs_destructor));
+	xsmcSetHostData(xsThis, C_NULL);
+
+	iteratorResult(the, C_NULL);
 }

@@ -43,6 +43,13 @@ class File extends Native("xs_filepfs_destructor"){
 }
 File.prototype.setSize = unimplemented;
 
+class DirectoryIterator extends Native("xs_directory_iterator_pfs_destructor") {
+	constructor(directory, ...path) { super(); native("xs_directory_iterator_pfs").call(this, directory, ...path); }
+	next() { return native("xs_directory_iterator_pfs_next").call(this); }
+	return() { return native("xs_directory_iterator_pfs_return").call(this); }
+}
+Object.setPrototypeOf(DirectoryIterator.prototype, Iterator.prototype);
+
 class Directory extends Native("xs_directorypfs_destructor") {
 	constructor(options) { super(); native("xs_directorypfs").call(this, options); }
 	close() { return native("xs_directorypfs_close").call(this); }
@@ -65,7 +72,7 @@ class Directory extends Native("xs_directorypfs_destructor") {
 	createDirectory(options) { return native("xs_directorypfs_createDirectory").call(this, options); }
 
 	scan(...path) {
-		return (native("xs_directorypfs_scan").call(this, ...path))[Symbol.iterator]();
+		return new DirectoryIterator(this, ...path);
 	}
 
 	static {
