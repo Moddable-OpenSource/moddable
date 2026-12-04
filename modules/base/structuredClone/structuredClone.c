@@ -151,11 +151,12 @@ void fx_structuredCloneEntries(txMachine* the, tx_structuredCloneList* list, txS
 
 	from = fromList->value.list.first;
 	address = &toList->value.list.first;
-	while (from) {
+	while (from != fromList->value.list.last) {
 		to = *address = fxDuplicateSlot(the, from);
 		from = from->next;
 		address = &to->next;
 	}
+	to = *address = fxNewSlot(the);
 	toList->value.list.last = to;
 
 	link.previous = list->last;
@@ -171,7 +172,7 @@ void fx_structuredCloneEntries(txMachine* the, tx_structuredCloneList* list, txS
 	}
 	
 	to = toList->value.list.first;
-	while (to) {
+	while (to != toList->value.list.last) {
 		mxPushSlot(to);
 		fx_structuredCloneSlot(the, list);
 		mxPullSlot(to);
@@ -191,7 +192,7 @@ void fx_structuredCloneEntries(txMachine* the, tx_structuredCloneList* list, txS
 	list->last = link.previous;
 	
 	to = toList->value.list.first;
-	while (to) {
+	while (to != toList->value.list.last) {
 		txSlot* entry = fxNewSlot(the);
 		txU4 sum = fxSumEntry(the, to);
 		txU4 index = sum & (toTable->value.table.length - 1);
