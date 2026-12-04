@@ -147,7 +147,7 @@ txBoolean fx_deepEqualEntries(txMachine* the, txSlot* limit, txBoolean strict, t
 	leftBase = the->stack;
 	leftItem = leftList->value.list.first;
 	leftAddress = &(leftBase->value.list.first);
-	while (leftItem) {
+	while (leftItem != leftList->value.list.last) {
 		leftProperty = *leftAddress = fxDuplicateSlot(the, leftItem);
 		leftItem = leftItem->next;
 		leftAddress = &(leftProperty->next);
@@ -157,7 +157,7 @@ txBoolean fx_deepEqualEntries(txMachine* the, txSlot* limit, txBoolean strict, t
 	rightBase = the->stack;
 	rightItem = rightList->value.list.first;
 	rightAddress = &(rightBase->value.list.first);
-	while (rightItem) {
+	while (rightItem != rightList->value.list.last) {
 		rightProperty = *rightAddress = fxDuplicateSlot(the, rightItem);
 		rightItem = rightItem->next;
 		rightAddress = &(rightProperty->next);
