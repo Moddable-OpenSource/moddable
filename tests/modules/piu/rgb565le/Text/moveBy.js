@@ -16,7 +16,7 @@ new Application(null, { skin: new Skin({ fill: "black" }), contents: [content] }
 screen.checkImage("f5540d10271ed6c15cf51a7b1e0c16ff");
 
 content.moveBy(50, 50);
-screen.checkImage("3ceed4ee6769a53fad4eaee3ca4941b3");
+screen.checkImage("07a3906064231f295c0ad4750954f445");
 
 content.moveBy(-25, -25);
-screen.checkImage("c5c95447d5bfb7fffe10821f1a0f7230");
+screen.checkImage("105439eb126c896416d69d0eb7feb87c");

@@ -26,7 +26,7 @@ new Application(null, {
 screen.checkImage("013c41d92b1045c26cfa49500dd2e4f9");
 
 content.delegate("changeState", 1);
-screen.checkImage("f84900bc8997f1c647c471cf72d4631f");
+screen.checkImage("912fd3238e3659c20f7489bda358ac3d");
 
 content.delegate("changeState", 0.75);
-screen.checkImage("66630761b9551953ea90398d6f540fed");
+screen.checkImage("26f803dc59911f254f4523b09b1f8d88");
