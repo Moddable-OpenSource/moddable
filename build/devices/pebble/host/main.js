@@ -57,7 +57,8 @@ class AppInfo {
 const state = {};		// for mutable runtime state
 
 const blockedWatchFace = Object.freeze([
-	"pebble/button"
+	"pebble/button",
+	"embedded:io/audio/in"
 ]);
 
 globalThis.device = Object.freeze({

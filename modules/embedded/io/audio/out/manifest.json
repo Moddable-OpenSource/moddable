@@ -52,6 +52,11 @@
 				]
 			}
 		},
+		"pebble": {
+			"modules": {
+				"embedded:io/audio/out": "./pebble/audioout"
+			}
+		},
 		"...": {
 			"include": [
 				"$(MODDABLE)/modules/pins/i2s"

@@ -40,6 +40,11 @@
 				{ "idf": "esp_adc" }
 			]
 		},
+		"pebble": {
+			"modules": {
+				"embedded:io/audio/in": "./pebble/audioin"
+			}
+		},
 		"...": {
 			"error": "Audio In unsupported"
 		}
