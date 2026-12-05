@@ -59,20 +59,23 @@ Timer.repeat(() => {
 }, 17)
 
 let flag = true;
+// MODIF 3 by CS w/ Claude: globalThis.button.a/b are not defined by the m5stick_c* targets
+// (setup-target.js only defines globalThis.button.power, and only if enablePowerButton) => crash at startup.
+// Use the buttons exposed by the host's device.peripheral (ECMA-419 style), as other examples do (e.g. m5atom-matrix).
 
-globalThis.button.a.onChanged = () =>{
-	const value = globalThis.button.a.read();
-	if (value) {
-		flag = true
+new device.peripheral.button.A({
+	onPush() {
+		if (this.pressed)
+			flag = true;
 	}
-}
+});
 
-globalThis.button.b.onChanged = () =>{
-	const value = globalThis.button.b.read();
-	if (value) {
-		flag = false
+new device.peripheral.button.B({
+	onPush() {
+		if (this.pressed)
+			flag = false;
 	}
-}
+});
 
 function onReading(values, labelPrefix){
 	const { x, y, z } = values;

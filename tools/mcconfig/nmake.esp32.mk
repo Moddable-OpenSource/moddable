@@ -663,12 +663,18 @@ deploy: DEPLOY_PRE DEPLOY_START DEPLOY_END
 idfVersionCheck:
 	python $(PROJ_DIR_TEMPLATE)\versionCheck.py $(EXPECTED_ESP_IDF) $(IDF_VERSION) || (echo "Expected ESP-IDF $(EXPECTED_ESP_IDF), found $(IDF_VERSION)" && exit 1)
 
-$(SDKCONFIG_H): $(SDKCONFIG_FILE) $(TMP_DIR)\xs_idf_components.txt dependencies
+# MODIF 1 by CS w/ Claude: avoid an ESP-IDF reconfigure (slow) on every build.
+# - removed the "dependencies" prerequisite: it is a phony target (no file), so nmake always saw
+#   $(SDKCONFIG_H) as out of date. "dependencies" still runs before this, via "precursor".
+# - the touch was "COPY /B $(SDKCONFIG_H)+,,": with a path, COPY writes the copy in the current dir
+#   ($(PROJ_DIR) after the "cd" above) instead of touching the file in place; so sdkconfig.h stayed
+#   older than its prerequisites. Now we cd into its dir first, then touch.
+$(SDKCONFIG_H): $(SDKCONFIG_FILE) $(TMP_DIR)\xs_idf_components.txt
 	@echo Reconfiguring ESP-IDF...
 	if exist $(PROJ_DIR)\sdkconfig del $(PROJ_DIR)\sdkconfig
 	cd $(PROJ_DIR) 
 	$(IDF_RECONFIGURE_CMD)
-	COPY /B $(SDKCONFIG_H)+,,
+	pushd $(SDKCONFIG_H_DIR) & COPY /B sdkconfig.h+,, > nul & popd
 
 
 $(LIB_DIR):
@@ -730,6 +736,10 @@ $(PROJ_DIR)\components\bootloader\subproject\main\bootloader_start.c: $(PROJ_DIR
 	copy /b $(PROJ_DIR)\components\bootloader\subproject\main\bootloader_start.c+,, $(PROJ_DIR)\components\bootloader\subproject\main\bootloader_start.c
 
 $(XS_OBJ): $(XS_HEADERS)
+# MODIF 2 by CS w/ Claude: these objects #include "mc.defines.h" (project defines, e.g. MODDEF_XS_MODS)
+# but live in the shared LIB_DIR; w/o this rule, switching between projects w/ different defines (e.g. a
+# mods host vs a plain app) reused stale objects compiled w/ the other project's defines.
+$(LIB_DIR)\xsHost.o $(LIB_DIR)\xsHosts.o $(LIB_DIR)\xsPlatform.o: $(TMP_DIR)\mc.defines.h
 {$(XS_DIR)\sources\}.c{$(LIB_DIR)\}.o:
 	@echo # cc $(@F) (strings in flash)
 	$(CC) $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) $< -o $@
