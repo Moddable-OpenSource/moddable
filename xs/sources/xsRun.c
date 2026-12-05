@@ -2313,6 +2313,7 @@ XS_CODE_JUMP:
 					slot->value.at.index = 0;
 				}
 			}
+			slot->flag = (primitive) ? XS_INTERNAL_FLAG : 0;
 			mxNextCode(1);
 			mxBreak;
 
@@ -2397,6 +2398,7 @@ XS_CODE_JUMP:
 		mxCase(XS_CODE_GET_SUPER_AT)
 			variable = (mxStack + 1)->value.super.reference;
 			slot = (mxStack + 1)->value.super.prototype;
+			primitive = mxStack->flag & XS_INTERNAL_FLAG;
 			offset = mxStack->value.at.id;
 			index = mxStack->value.at.index;
 			mxStack++;
@@ -2441,6 +2443,7 @@ XS_CODE_JUMP:
 			goto XS_CODE_GET_ALL;
 		mxCase(XS_CODE_GET_PROPERTY_AT)
 			variable = (mxStack + 1)->value.reference;
+			primitive = mxStack->flag & XS_INTERNAL_FLAG;
 			offset = mxStack->value.at.id;
 			index = mxStack->value.at.index;
 			mxStack++;
@@ -2478,7 +2481,6 @@ XS_CODE_JUMP:
 					variable = slot->value.reference->next;
 					slot->value = variable->value;
 					mxInitSlotKind(slot, variable->kind);
-					primitive = 0;
 				}
 				offset = 0;
 				goto XS_CODE_RUN_ALL;
@@ -2574,6 +2576,7 @@ XS_CODE_JUMP:
 		mxCase(XS_CODE_SET_SUPER_AT)
 			variable = (mxStack + 2)->value.super.reference;
 			slot = (mxStack + 2)->value.super.prototype;
+			primitive = (mxStack + 1)->flag & XS_INTERNAL_FLAG;
 			offset = (mxStack + 1)->value.at.id;
 			index = (mxStack + 1)->value.at.index;
 			the->stack = mxStack;
