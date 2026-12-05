@@ -507,7 +507,7 @@ export default class extends Tool {
 
 		this.filterRun(this.manifest.run);
 		this.creation = null;
-		this.defines = null;
+		this.defines = this.manifest.defines;
 		this.preloads = null;
 		this.recipes = null;
 		this.strip = this.manifest.strip;
