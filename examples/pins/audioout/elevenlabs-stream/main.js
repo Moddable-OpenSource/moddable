@@ -24,7 +24,7 @@ audio.start();
 
 new ElevenLabsStreamer({
 	key,
-	voice: "AZnzlk1XvdvUeBnXmlld",
+	voice: "WQP7cQUF5aAS6Axh5yaa",
 	latency: 2,
 	text: "The Moddable SDK is a combination of development tools and runtime software to create applications for microcontrollers.",
 	audio: {
