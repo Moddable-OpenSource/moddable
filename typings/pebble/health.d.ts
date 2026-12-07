@@ -125,6 +125,10 @@ declare class Health {
     /** Write-only. Assign desired sample period in milliseconds; assign 0 to restore automatic sampling. */
     samplePeriod: number;
     readonly samplePeriodExpiration: number;
+    /** Write-only. Assign the sample period for beat-to-beat intervals in milliseconds; assign 0 to stop. */
+    variabilitySamplePeriod: number;
+    /** Most recent beat-to-beat interval in milliseconds, updated while a "health" listener is installed; undefined when there is no reading. */
+    readonly variability: number | undefined;
   };
 
   static history: {

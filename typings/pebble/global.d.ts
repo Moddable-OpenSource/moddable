@@ -57,6 +57,14 @@ interface FirmwareVersion {
 interface LaunchInfo {
   reason: number;
   arguments: number;
+  button?: "back" | "up" | "select" | "down";
+  quickLaunch?: "hold" | "tap" | "combo";
+}
+
+interface BacklightColor {
+  r?: number;
+  g?: number;
+  b?: number;
 }
 
 interface WakeupEvent {
@@ -66,9 +74,9 @@ interface WakeupEvent {
 
 type TimeEventType = "secondchange" | "minutechange" | "hourchange" | "daychange";
 
-type HealthEventSubtype = "significant" | "movement" | "sleep" | "metric" | "heart rate";
+type HealthEventSubtype = "significant" | "movement" | "sleep" | "metric" | "heart rate" | "heart rate variability";
 
-type PebbleEventType = TimeEventType | "connected" | "resize" | "willFocus" | "didFocus" | "wakeup" | "health";
+type PebbleEventType = TimeEventType | "connected" | "resize" | "willFocus" | "didFocus" | "wakeup" | "health" | "notifications" | "darkMode" | "backlight";
 
 type TimeChangeCallback = (event: TimeChangeEvent) => void;
 
@@ -81,6 +89,9 @@ type FocusCallback = (inFocus: boolean) => void;
 type WakeupCallback = (event: WakeupEvent) => void;
 
 type HealthCallback = (subtype: HealthEventSubtype) => void;
+type NotificationsCallback = (count: number) => void;
+type DarkModeCallback = (dark: boolean) => void;
+type BacklightCallback = (on: boolean) => void;
 
 interface watch {
   addEventListener(event: TimeEventType, callback: TimeChangeCallback): void;
@@ -90,6 +101,9 @@ interface watch {
   addEventListener(event: "didFocus", callback: FocusCallback): void;
   addEventListener(event: "wakeup", callback: WakeupCallback): void;
   addEventListener(event: "health", callback: HealthCallback): void;
+  addEventListener(event: "notifications", callback: NotificationsCallback): void;
+  addEventListener(event: "darkMode", callback: DarkModeCallback): void;
+  addEventListener(event: "backlight", callback: BacklightCallback): void;
   removeEventListener(event: TimeEventType, callback: TimeChangeCallback): void;
   removeEventListener(event: "connected", callback: ConnectedCallback): void;
   removeEventListener(event: "resize", callback: ResizeCallback): void;
@@ -97,7 +111,15 @@ interface watch {
   removeEventListener(event: "didFocus", callback: FocusCallback): void;
   removeEventListener(event: "wakeup", callback: WakeupCallback): void;
   removeEventListener(event: "health", callback: HealthCallback): void;
-  light(enable?: boolean): void;
+  removeEventListener(event: "notifications", callback: NotificationsCallback): void;
+  removeEventListener(event: "darkMode", callback: DarkModeCallback): void;
+  removeEventListener(event: "backlight", callback: BacklightCallback): void;
+  light: {
+    (enable?: boolean): void;
+    (color: BacklightColor): void;
+    /** True when the backlight can be tinted */
+    readonly isColor: boolean;
+  };
   exit(reason?: number): void;
   readonly connected: ConnectionState;
   readonly hour12: boolean;
@@ -105,6 +127,9 @@ interface watch {
   readonly firmwareVersion: FirmwareVersion;
   readonly launch: LaunchInfo;
   readonly wake: WakeupEvent | undefined;
+  readonly alarm: number | undefined;
+  readonly quietTime: boolean;
+  readonly muted: boolean;
 }
 
 declare const watch: watch;

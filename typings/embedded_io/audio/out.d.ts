@@ -18,7 +18,8 @@
 *
 */
 declare module "embedded:io/audio/out" {
-  type AudioType = "LPCM";
+  // audio/speex is Pebble only: wideband at 9.8 kbit/s, with or without its RFC 5574 parameters
+  type AudioType = "LPCM" | "audio/speex" | `audio/speex;${string}`;
 
   interface AudioOutOptions {
     bitsPerSample?: 8 | 16;
