@@ -66,4 +66,21 @@ class AudioIn extends Native("xs_audioin_destructor") {
 	}
 }
 
+// sends the microphone to the app's PebbleKit JS, which receives 16 kHz, 16-bit, mono LPCM
+AudioIn.Phone = class extends Native("xs_audioin_phone_destructor") {
+	constructor(options) { super(); native("xs_audioin_phone_constructor").call(this, options); }
+	close() { return native("xs_audioin_phone_close").call(this); }
+	start() { return native("xs_audioin_phone_start").call(this); }
+	stop() { return native("xs_audioin_phone_stop").call(this); }
+
+	get audioType() { return "LPCM"; }
+	get bitsPerSample() { return 16; }
+	get channels() { return 1; }
+	get sampleRate() { return 16000; }
+
+	static {
+		this.prototype[Symbol.dispose] = this.prototype.close;
+	}
+};
+
 export default AudioIn;
