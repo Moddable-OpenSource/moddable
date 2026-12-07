@@ -33,7 +33,8 @@
 	PebbleOS gives the microphone to an app when capture starts, not before. start
 	throws if it cannot (permission denied, in use, watchface). If PebbleOS takes the
 	microphone away (the app loses focus, the user revokes permission), capture stops
-	and onError is called. start may be called again.
+	and onError is called with an Error whose message says why. start may be called
+	again.
 
 	With audioType "audio/speex" each frame is encoded with Speex as it arrives and the
 	queue holds the result: one packet for each 20 ms, 25 bytes in place of 640. A
@@ -43,6 +44,13 @@
 	wideband (16 kHz) at mode 3, 9.8 kbit/s, complexity 1: the setting PebbleOS uses
 	for dictation, and the one it sized the scratch memory of its Speex library for.
 	The encoder uses memory only between start and stop.
+
+	AudioIn.Phone is a second class in this module. It sends the microphone to the app's
+	PebbleKit JS instead of the script: PebbleOS encodes the audio and the phone
+	delivers 16 kHz, 16-bit, mono LPCM in audiostream events. There is nothing to read
+	here, so it has start, stop and onError only. The phone can refuse or end the
+	stream, and PebbleOS ends it when the app loses focus: onError is called for each,
+	with an Error whose message says why.
 */
 
 #include "xsmc.h"
@@ -51,6 +59,7 @@
 #include "builtinCommon.h"
 
 #include "applib/mic_capture.h"
+#include "applib/mic_stream.h"
 #ifdef CONFIG_SPEEX
 	#include <speex/speex.h>
 #endif
@@ -443,6 +452,160 @@ void audioInStopped(MicCaptureStopReason reason, void *refcon)
 		return;
 
 	xsBeginHost(the);
-		xsCallFunction0(xsReference(input->onError), input->obj);
+		switch (reason) {
+			case MicCaptureStopReasonFocusLost:
+				xsmcSetStringX(xsResult, "app lost focus");
+				break;
+			case MicCaptureStopReasonInterrupted:
+				xsmcSetStringX(xsResult, "microphone taken by system");
+				break;
+			case MicCaptureStopReasonPermissionRevoked:
+				xsmcSetStringX(xsResult, "microphone permission revoked");
+				break;
+			default:
+				xsmcSetStringX(xsResult, "capture failed");
+				break;
+		}
+		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
+		xsCallFunction1(xsReference(input->onError), input->obj, xsResult);
+	xsEndHost(the);
+}
+
+typedef struct {
+	xsMachine	*the;
+	xsSlot		obj;
+	xsSlot		*onError;
+	uint8_t		running;
+} AudioInputPhoneRecord, *AudioInputPhone;
+
+static void xs_audioin_phone_mark(xsMachine *the, void *it, xsMarkRoot markRoot);
+static void audioInPhoneStopped(MicStreamStopReason reason, void *refcon);
+
+static const xsHostHooks ICACHE_RODATA_ATTR xsAudioInPhoneHooks = {
+	xs_audioin_phone_destructor,
+	xs_audioin_phone_mark,
+	NULL
+};
+
+void xs_audioin_phone_destructor(void *data)
+{
+	AudioInputPhone phone = data;
+	if (!phone)
+		return;
+
+	if (phone->running)
+		mic_stream_to_phone_stop();
+	c_free(phone);
+}
+
+void xs_audioin_phone_mark(xsMachine *the, void *it, xsMarkRoot markRoot)
+{
+	AudioInputPhone phone = it;
+
+	if (phone->onError)
+		(*markRoot)(the, phone->onError);
+}
+
+void xs_audioin_phone_constructor(xsMachine *the)
+{
+#ifndef CONFIG_SERVICE_MIC_STREAM
+	xsUnknownError("no microphone");
+#endif
+
+	// one format: what the phone delivers
+	xsmcVars(1);
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_audioType) && c_strcmp(xsmcToString(xsVar(0)), "LPCM"))
+		xsRangeError("invalid audioType");
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_bitsPerSample) && (16 != xsmcToInteger(xsVar(0))))
+		xsRangeError("invalid bitsPerSample");
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_channels) && (1 != xsmcToInteger(xsVar(0))))
+		xsRangeError("invalid channels");
+	if (xsmcGet(xsVar(0), xsArg(0), xsID_sampleRate) && (kSampleRate != xsmcToInteger(xsVar(0))))
+		xsRangeError("invalid sampleRate");
+	xsSlot *onError = builtinGetCallback(the, xsID_onError);
+
+	AudioInputPhone phone = c_calloc(1, sizeof(AudioInputPhoneRecord));
+	if (!phone)
+		xsUnknownError("no memory");
+
+	phone->the = the;
+	phone->obj = xsThis;
+	phone->onError = onError;
+	xsmcSetHostData(xsThis, phone);
+	xsSetHostHooks(xsThis, (xsHostHooks *)&xsAudioInPhoneHooks);
+
+	builtinInitializeTarget(the);
+
+	xsRemember(phone->obj);
+}
+
+void xs_audioin_phone_close(xsMachine *the)
+{
+	AudioInputPhone phone = xsmcGetHostData(xsThis);
+	if (phone && xsmcGetHostDataValidate(xsThis, (void *)&xsAudioInPhoneHooks)) {
+		xsForget(phone->obj);
+		xs_audioin_phone_destructor(phone);
+		xsmcSetHostData(xsThis, NULL);
+		xsmcSetHostDestructor(xsThis, NULL);
+	}
+}
+
+void xs_audioin_phone_start(xsMachine *the)
+{
+	AudioInputPhone phone = xsmcGetHostDataValidate(xsThis, (void *)&xsAudioInPhoneHooks);
+
+	if (phone->running)
+		return;
+
+	MicStreamStartResult result = mic_stream_to_phone_start((MicStreamHandlers){.stopped = audioInPhoneStopped}, phone);
+	switch (result) {
+		case MicStreamStartOk:					break;
+		case MicStreamStartErrBusy:				xsUnknownError("microphone in use");
+		case MicStreamStartErrNotForeground:	xsUnknownError("app not in foreground");
+		case MicStreamStartErrWatchface:		xsUnknownError("no microphone for watchface");
+		case MicStreamStartErrUnavailable:		xsUnknownError("no microphone");
+		case MicStreamStartErrNoMemory:			xsUnknownError("no memory");
+		default:								xsUnknownError("start failed %d", (int)result);
+	}
+
+	phone->running = 1;
+}
+
+void xs_audioin_phone_stop(xsMachine *the)
+{
+	AudioInputPhone phone = xsmcGetHostDataValidate(xsThis, (void *)&xsAudioInPhoneHooks);
+
+	if (phone->running) {
+		mic_stream_to_phone_stop();
+		phone->running = 0;
+	}
+}
+
+void audioInPhoneStopped(MicStreamStopReason reason, void *refcon)
+{
+	AudioInputPhone phone = refcon;
+	xsMachine *the = phone->the;
+
+	phone->running = 0;
+	if (!phone->onError)
+		return;
+
+	xsBeginHost(the);
+		switch (reason) {
+			case MicStreamStopReasonFocusLost:
+				xsmcSetStringX(xsResult, "app lost focus");
+				break;
+			case MicStreamStopReasonInterrupted:
+				xsmcSetStringX(xsResult, "microphone taken by system");
+				break;
+			case MicStreamStopReasonPhone:
+				xsmcSetStringX(xsResult, "phone refused or ended stream");
+				break;
+			default:
+				xsmcSetStringX(xsResult, "stream failed");
+				break;
+		}
+		xsResult = xsNew1(xsGlobal, xsID_Error, xsResult);
+		xsCallFunction1(xsReference(phone->onError), phone->obj, xsResult);
 	xsEndHost(the);
 }
