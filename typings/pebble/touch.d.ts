@@ -18,11 +18,8 @@
 *
 */
 
-// the Pebble touch screen, as an ECMA-419 Touch sensor (build/devices/pebble/modules/touch)
-
 declare module "embedded:sensor/Touch/pebble" {
 	interface TouchOptions {
-		/** invoked when the touch state changes: call sample() for the touch in progress */
 		onSample?: (this: Touch) => void;
 		target?: any;
 	}
@@ -34,6 +31,7 @@ declare module "embedded:sensor/Touch/pebble" {
 	}
 
 	class Touch implements Disposable {
+		static readonly available: boolean;
 		constructor(options?: TouchOptions);
 		close(): void;
 		configure(options?: {}): void;
