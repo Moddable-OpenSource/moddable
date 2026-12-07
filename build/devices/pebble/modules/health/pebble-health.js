@@ -50,6 +50,8 @@ class Health {
 	static heartRate = {
 		set samplePeriod(value) { native("xs_health_heartrate_set_sample_period").call(this, value); },
 		get samplePeriodExpiration() { return native("xs_health_heartrate_get_expiration").call(this); },
+		set variabilitySamplePeriod(value) { native("xs_health_heartrate_set_variability_sample_period").call(this, value); },
+		get variability() { return native("xs_health_heartrate_get_variability").call(this); },
 	};
 
 	static history = {

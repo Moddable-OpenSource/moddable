@@ -24,6 +24,8 @@ class Touch extends Native("xs_touch_destructor") {
 	configure() {}
 	sample() { return native("xs_touch_sample").call(this); }
 
+	static get available() { return native("xs_touch_available_get").call(this); }
+
 	static {
 		this.prototype[Symbol.dispose] = this.prototype.close;
 	}

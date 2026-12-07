@@ -164,14 +164,15 @@ void xs_accelerometer_sample(xsMachine *the)
 			return;
 	}
 
-	//@@ convert to M^2 per second
+	// PebbleOS gives milli-g, with gravity negative on the axis that points up.
+	// A sample is meters per second squared, with gravity positive on that axis: at rest face up, z is 9.80665.
 	xsSlot tmp;
 	xsmcSetNewObject(xsResult);
-	xsmcSetNumber(tmp, data.x);
+	xsmcSetNumber(tmp, (-data.x * 9.80665) / 1000);
 	xsmcSet(xsResult, xsID_x, tmp);
-	xsmcSetNumber(tmp, data.y);
+	xsmcSetNumber(tmp, (-data.y * 9.80665) / 1000);
 	xsmcSet(xsResult, xsID_y, tmp);
-	xsmcSetNumber(tmp, data.z);
+	xsmcSetNumber(tmp, (-data.z * 9.80665) / 1000);
 	xsmcSet(xsResult, xsID_z, tmp);
 }
 
