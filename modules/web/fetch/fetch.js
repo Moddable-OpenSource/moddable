@@ -97,10 +97,21 @@ function fetchClientRequest(url, options, embedded) {
 		client = undefined;		// TLS options differ (by identity): don't reuse
 	if (!client) {
 		const host = url.hostname;
-		function onError() {
+		function onError(error) {
 			if (clients.get(origin) === this)
 				clients.delete(origin);
+			const pending = this.pending;
+			delete this.pending;
 			this.close();
+			// Each fetch is independent. The client makes one request at a time, in order: the first is the one that failed. The others were never sent.
+			let first = true;
+			pending?.forEach(options => {
+				if (first)
+					options.fail(error ?? new Error("connection closed"));
+				else
+					options.start();
+				first = false;
+			});
 		}
 		if (protocol == "http:") {
 			const port = url.port || 80;
@@ -132,6 +143,8 @@ function fetchClientRequest(url, options, embedded) {
 	options.path = path;
 	options.client = client;
 	options.origin = origin;
+	client.pending ??= new Set;
+	client.pending.add(options);
 	client.request(options);
 	if (("close" === options.headers?.get?.("connection")?.toLowerCase()) && (clients.get(origin) === client))
 		clients.delete(origin);
@@ -230,26 +243,36 @@ function fetch(href, info = {}) {
 					else
 						buffer = this.read(count);
 				},
-				onDone(error) {
-					if (error) {
-						if (responded)
-							rejectBody(error);
-						else
-							rejectResponse(error)
-						return;
+				fail(error) {
+					if (responded)
+						rejectBody(error);
+					else
+						rejectResponse(error);
+				},
+				start() {		// making a client can throw: report, as any other failure
+					try {
+						fetchClientRequest(url, options, info.embedded);
 					}
+					catch (e) {
+						options.fail(e);
+					}
+				},
+				onDone(error) {
+					if (error)		// from a client that reports a failure here, which ECMA-419 does not. It calls the client's onError next: that decides.
+						return;
+					options.client.pending?.delete(options);
 					if (options.close && (clients.get(options.origin) === options.client))
 						clients.delete(options.origin);
 					if (failed)
 						return;
 					if (this.redirected) {
-						fetchClientRequest(url, options, info.embedded);
+						options.start();
 						return;
 					}
 					resolveBody(buffer ?? new ArrayBuffer);
 				}
 			};
-			fetchClientRequest(url, options, info.embedded);
+			options.start();
 		});
 		promiseBody.catch(() => {});
 	});
