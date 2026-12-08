@@ -1,6 +1,6 @@
 # XS Conformance
 Copyright 2016-2026 Moddable Tech, Inc.<BR>
-Revised: January 31, 2026
+Revised: December 7, 2026
 
 ## Caveat
 
@@ -1530,6 +1530,7 @@ Details are here under. The numbers of skipped cases are between parentheses. Th
          110/110 parseInt
          12/12 undefined
 
+<a id="failures"></a>
 ## Failures
 
 Here under are the failed tests. The comments are primarily here for the sake of future versions of XS.
@@ -1634,3 +1635,33 @@ Here under are the skipped features. Tests can be skipped because of several fea
 - Temporal (4380)
 - joint-iteration (78)
 - source-phase-imports (8)
+
+<a id="issues"></a>
+## Open conformance issues
+
+Beyond [test262](https://github.com/tc39/test262.git), several conformance issues have been reported to Moddable [GitHub repo](https://github.com/Moddable-OpenSource/moddable).
+
+We would like to thank developers that take the time to analyze such issues, to provide relevant test cases and, sometimes, to even propose solutions. 
+
+Most issues are fixed shortly after being reported. A few of them are related to choices in the implementation of XS. There is a balance to maintain between  academic conformance, the amount of work involved and the impact on performance. 
+
+If such issues are not already described above under [failues](https://github.com/Moddable-OpenSource/moddable/blob/public/documentation/xs/XS%20Conformance.md#failures), they are listed here for reference. We may come back to address them in the future.
+
+### #1779 – [super assignment reads the home object's prototype after the value](https://github.com/Moddable-OpenSource/moddable/issues/1779)
+
+Like the proposed patch, the fix would require changes to byte codes, which is a stretch for the sake of right hand side expressions manipulating the prototype in super assignments.
+
+### #1804 – [a parameter-expression closure sees the body's var that redeclares the parameter](https://github.com/Moddable-OpenSource/moddable/issues/1804)
+
+XS does not support a separate `var` scope for complex parameters. 
+
+### #1810 – [Number.prototype.toString(radix) output does not round-trip for radices that are not powers of two](https://github.com/Moddable-OpenSource/moddable/issues/1810)
+
+The algorithm of `Number.prototype.toString(radix)` has indeed been adapted from v8, so both v8 and XS have the same issue of course. Waiting for v8 to fix the issue...
+
+### #1824 – [calling next() on a built-in iterator changes the result objects it returned earlier](https://github.com/Moddable-OpenSource/moddable/issues/1824)
+
+Built-in iterators reuse the result object. That is a simple optimization which helps in resource-constrained environment.
+
+
+
