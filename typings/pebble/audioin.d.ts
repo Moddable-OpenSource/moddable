@@ -38,12 +38,12 @@ declare module "embedded:io/audio/in" {
       /** capture ended on its own; error.message says why */
       onError?: (this: AudioIn, error: Error) => void;
     });
-    read(byteLength?: number): ArrayBuffer
+    /** buffer level property:  RMS of samples, from 0 (silence) to 1 (full scale) */
+    read(byteLength?: number): ArrayBuffer & { readonly level: number }
     read(buffer: ByteBuffer): number
     start(): void;
     stop(options?: { flush?: boolean }): void
     close(): void;
-    /** undefined with audio/speex */
     readonly bitsPerSample: 8 | 16;
     readonly channels: 1;
     readonly sampleRate: 16000;
