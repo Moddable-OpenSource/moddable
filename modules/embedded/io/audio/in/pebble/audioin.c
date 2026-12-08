@@ -36,6 +36,10 @@
 	and onError is called with an Error whose message says why. start may be called
 	again.
 
+	A buffer that read returns has a level property: the RMS of the samples in the
+	frames it came from, from 0 for silence to 1 for full scale. It is measured as the
+	audio arrives, before any conversion, so it is there for Speex too.
+
 	With audioType "audio/speex" each frame is encoded with Speex as it arrives and the
 	queue holds the result: one packet for each 20 ms, 25 bytes in place of 640. A
 	packet is one Speex frame padded to a whole number of bytes, the audio/speex
@@ -75,6 +79,7 @@ struct AudioInputBufferRecord {
 	AudioInputBuffer	next;
 	uint16_t			length;			// bytes
 	uint16_t			offset;			// bytes already read
+	uint32_t			power;			// mean of the frame's samples squared
 	uint8_t				data[];
 };
 
@@ -272,6 +277,8 @@ void xs_audioin_read(xsMachine *the)
 	xsUnsignedValue available = input->queued, requested;
 	void *data;
 	uint8_t *buffer, allocate = 1;
+	uint64_t power = 0;
+	uint32_t frames = 0;
 
 	if (!available)
 		return;
@@ -311,6 +318,8 @@ void xs_audioin_read(xsMachine *the)
 		if (use > requested)
 			use = requested;
 		c_memcpy(buffer, b->data + b->offset, use);
+		power += b->power;
+		frames += 1;
 		buffer += use;
 		requested -= use;
 		b->offset += use;
@@ -320,6 +329,12 @@ void xs_audioin_read(xsMachine *the)
 				input->lastBuffer = NULL;
 			c_free(b);
 		}
+	}
+
+	if (allocate) {
+		xsSlot tmp;
+		xsmcSetNumber(tmp, c_sqrt((double)(power / frames)) / 32768.0);		// RMS
+		xsmcSet(xsResult, xsID_level, tmp);
 	}
 }
 
@@ -406,6 +421,13 @@ void audioInData(const int16_t *samples, size_t count, void *refcon)
 	b->next = NULL;
 	b->length = length;
 	b->offset = 0;
+	{
+		uint64_t sum = 0;
+		size_t i;
+		for (i = 0; i < count; i++)
+			sum += (int32_t)samples[i] * samples[i];
+		b->power = (uint32_t)(sum / count);
+	}
 #ifdef CONFIG_SPEEX
 	if (input->speex) {
 		AudioInputEncoder encoder = input->encoder;
