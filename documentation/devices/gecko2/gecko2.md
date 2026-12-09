@@ -1,6 +1,6 @@
 # Using the Moddable SDK with Gecko2
 Copyright 2026 Moddable Tech, Inc.<BR>
-Revised: November 30, 2026
+Revised: December 9, 2026
 
 This document is a guide to building apps for Silicon Labs Series 2 EFR32 parts using the Moddable SDK. Series 1 boards stay on the [gecko](../gecko/GeckoBuild.md) platform.
 
@@ -11,6 +11,7 @@ The first target is `gecko2/xg26`, the xG26 Dev Kit (xG26-DK2608A, board BRD2608
 * [Overview](#overview)
 * [Platforms](#platforms)
 	* [xG26](#platforms-xg26)
+	* [XIAO MG24 Sense](#platforms-xiao-mg24-sense)
 * [Build Types](#builds)
 	* [Debug](#build-debug)
 	* [Instrumented](#build-instrumented)
@@ -72,7 +73,9 @@ EFR32MG26B510F3200IM68 has the following features:
 
 EFR32MG24B220F1536IM48 has 1536 KB of flash and 256 KB of RAM. The C heap is 192 KB and `creation.static` is 128 KB. The console is USART0 on PA8 and PA9, through the onboard SAMD11 CMSIS-DAP. Commander talks only to a J-Link, so this target flashes with OpenOCD. The user LED is PA7, active low. The edge I2C is SDA PC4 and SCL PC5. The LSM6DS3TR-C is at address `0x6A` on that bus. The microphone enable is PC8 and its analog output is PC9. The 4 MB SPI flash is not in this image.
 
-`gecko2/xiao_mg24_gc9a01` is the same part and the same CMSIS-DAP console, with a GC9A01 on the XIAO SPI header. A Bluetooth image on either target powers the FM8625H switch from PB5 and uses the ceramic antenna. Set `defines.ble.antenna.external` to select the U.FL. Leave it out, or set it false, for the ceramic antenna. It merges with the `ble.server` or `ble.client` property the BLE manifest already contributes:
+`gecko2/xiao_mg24_round_128` is the XIAO MG24 Sense with the Seeed Studio Round Display for XIAO, a 1.28-inch, 240 x 240 touch display. 
+
+`gecko2/xiao_mg24_gc9a01` is the same part and the same CMSIS-DAP console, with a GC9A01 on the XIAO SPI header. A Bluetooth image on any of the XIAO MG24 targets powers the FM8625H switch from PB5 and uses the ceramic antenna. Set `defines.ble.antenna.external` to select the U.FL. Leave it out, or set it false, for the ceramic antenna. It merges with the `ble.server` or `ble.client` property the BLE manifest already contributes:
 
 ```json
 "defines": {
@@ -87,6 +90,7 @@ EFR32MG24B220F1536IM48 has 1536 KB of flash and 256 KB of RAM. The C heap is 192
 | Name | Platform identifier | Key features | Links |
 | :---: | :--- | :--- | :--- |
 | <img src="./../assets/devices/xiao_mg24_sense.png" width=125><br>XIAO MG24 Sense | `gecko2/xiao_mg24_sense` | BLE<BR>LSM6DS3TR-C<BR>analog microphone<BR>user LED | <li>[Product page](https://www.seeedstudio.com/Seeed-XIAO-MG24-Sense-p-6248.html)</li><li>[Getting started](https://wiki.seeedstudio.com/xiao_mg24_getting_started/)</li> |
+| XIAO MG24 Sense on<br>Round Display for XIAO | `gecko2/xiao_mg24_round_128` | BLE<BR>1.28" 240 x 240 GC9A01 display<BR>CHSC6X touch<BR>PCF8563 RTC<BR>microSD<BR>user LED | <li>[Product page](https://www.seeedstudio.com/Seeed-Studio-Round-Display-for-XIAO-p-5638.html)</li><li>[Getting started](https://wiki.seeedstudio.com/get_start_round_display/)</li> |
 
 
 <a id="builds"></a>
