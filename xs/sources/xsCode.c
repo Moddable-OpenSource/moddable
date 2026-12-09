@@ -4631,8 +4631,10 @@ void fxTryNodeCode(void* it, void* param)
 		fxCoderAdd(param, 0, catchTarget);
 		catchTarget = fxCoderCreateTarget(param);
 		fxCoderAddBranch(param, 0, XS_CODE_CATCH_1, catchTarget);
-		fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
-		fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
+		if (coder->programFlag) {
+			fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
+			fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
+		}
 		fxNodeDispatchCode(self->catchBlock, param);
 		fxCoderAddBranch(param, 0, XS_CODE_BRANCH_1, normalTarget);
 	}
@@ -4652,17 +4654,13 @@ void fxTryNodeCode(void* it, void* param)
 	fxCoderAddIndex(param, 0, XS_CODE_SET_LOCAL_1, exception);
 	fxCoderAddByte(param, -1, XS_CODE_POP);
 	if (self->finallyBlock) {
-		if (coder->programFlag) {
-			fxCoderAddByte(param, 1, XS_CODE_GET_RESULT);
-			fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, result);
-			fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
-			fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
-		}
+		fxCoderAddByte(param, 1, XS_CODE_GET_RESULT);
+		fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, result);
+		fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
+		fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
 		fxNodeDispatchCode(self->finallyBlock, param);
-		if (coder->programFlag) {
-			fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, result);
-			fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
-		}		
+		fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, result);
+		fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
 	}
 	catchTarget = fxCoderCreateTarget(param);
 	fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, selector);
