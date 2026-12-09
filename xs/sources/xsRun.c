@@ -1166,7 +1166,7 @@ XS_CODE_JUMP:
 			mxSaveState;
 			variable = gxDefaults.newAsyncGeneratorInstance(the);
 			mxRestoreState;
-			mxFrameResult->kind = XS_UNINITIALIZED_KIND;
+			mxFrameResult->kind = XS_UNDEFINED_KIND;
 			slot = mxFrameEnd;
 			mxPushKind(XS_INTEGER_KIND);
 			mxStack->value.integer = mxPtrDiff(mxCode - mxFrameFunction->value.reference->next->value.code.address);
