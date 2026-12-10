@@ -779,8 +779,8 @@ void fx_Set_prototype_difference(txMachine* the)
 	fxNewSetResult(the, table, list, &resultTable, &resultList);
 	if (size <= otherSize) {
 		mxPushList();
-		value = the->stack->value.list.first = list->value.list.first;
-		while (value != list->value.list.last) {
+		value = the->stack->value.list.first = resultList->value.list.first;
+		while (value != resultList->value.list.last) {
 			if (!(value->flag & XS_DONT_ENUM_FLAG)) {
 				if (fxSetRecordHas(the, other, otherHas, value))
 					fxDeleteEntry(the, resultTable, resultList, value, 0, 0);
