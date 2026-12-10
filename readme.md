@@ -1,8 +1,8 @@
 # Moddable SDK
 
 Copyright 2017-2026 Moddable Tech, Inc.<BR>
-Revised: November 12, 2026
-Moddable SDK: [Version 10.1.1](https://github.com/Moddable-OpenSource/moddable/releases)
+Revised: December 9, 2026
+Moddable SDK: [Version 10.5](https://github.com/Moddable-OpenSource/moddable/releases)
 
 ## Modern software development for microcontrollers
 
@@ -116,7 +116,7 @@ The Moddable SDK supports [many devices](./documentation/devices/esp32.md#platfo
 > <sup>[8]</sup> *See also: [Moddable Six Developer Guide](./documentation/devices/moddable-six.md), Moddable [product page](https://www.moddable.com/product)*<BR>
 <sup>[9]</sup> *See also: [Using the Moddable SDK with ESP32](./documentation/devices/esp32.md)*<BR>
 
-### Pico by Raspberry Pi
+### Pico and Pico 2 by Raspberry Pi
 
 To use the Moddable SDK with Pico devices, you need to:
 
@@ -149,10 +149,18 @@ The Moddable SDK supports [many devices](./documentation/devices/nrf52.md#platfo
 <a id="footnotes4"></a>
 > <sup>[10]</sup> *See also: [Moddable Four Developer Guide](./documentation/devices/moddable-four.md), Moddable [product page](https://www.moddable.com/product)*<BR>
 
+### Gecko Series 2 by Silicon Labs
+
+1. Install the [Moddable SDK](./documentation/Moddable%20SDK%20-%20Getting%20Started.md)
+2. Install [Gecko Series 2 tools](./documentation/devices/gecko/GeckoBuild.md)
+
+| | | |
+| :---: | :---: | :---: |
+| <a href="./documentation/devices/gecko2/gecko2.md"><img src="./documentation/assets/devices/xg26_dev_kit.png" width=125></a><br>Silicon Labs<br>xg26 Dev Kit | <a href="./documentation/devices/gecko2/gecko2.md"><img src="./documentation/assets/devices/xiao_mg24_sense.png" width=125></a><BR>seeed XIAO-mg24 | <a href="./documentation/devices/gecko2/gecko2.md"><img src="./documentation/assets/devices/xiao_round.png" width=125></a><BR>seeed XIAO-mg24 |
 
 ### Mighty Gecko by Silicon Labs
 
-The command-line targets are the EFR32MG12 Mighty Gecko starter kit (`mcconfig -m -p gecko/mighty`, radio board BRD4162A on WSTK mainboard BRD4001A) and Thunderboard Sense 2 (`mcconfig -m -p gecko/thunderboard2`, BRD4166A). Giant Gecko, Blue Gecko, and the original Thunderboard remain as pin skeletons and do not build an image.
+> Note: Gecko Series 2 is recommended for new designs.
 
 To use the Moddable SDK with Mighty Gecko, you need to:
 

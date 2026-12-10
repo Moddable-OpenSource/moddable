@@ -1,6 +1,6 @@
 # Using the Moddable SDK with Gecko
 Copyright 2016-2026 Moddable Tech, Inc.<BR>
-Revised: October 27, 2026
+Revised: December 9, 2026
 
 This document describes how to build and flash Moddable applications for Silicon Labs EFR32 boards from the command line. Series 2 parts, including the xG26 Dev Kit, are built with the gecko2 platform. See [Using the Moddable SDK with Gecko2](../gecko2/gecko2.md).
 
@@ -11,6 +11,8 @@ Three targets build an image:
 - `gecko/blue` is radio board BRD4100A. Part `EFR32BG1P232F256GM48` (Cortex-M4, 256 KB flash, 31 KB RAM).
 
 `mcconfig` compiles, links, and flashes the image. There is no Simplicity Studio project step and no `xs_gecko.a` archive.
+
+> Note: [Gecko Series 2](../gecko2/gecko2.md) is recommended for new designs.
 
 ## Requirements
 
