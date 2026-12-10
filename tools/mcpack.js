@@ -550,7 +550,7 @@ export default class extends TOOL {
 						let packageName = packageJSON.name;
 						if (from.startsWith('/') || from.startsWith('./') || from.startsWith('../')) {
 							if (fileURL.indexOf(packageURL) == 0)
-								from = packageName + "/" + fileURL.slice(packageURL.length + 1);
+								from = packageName + "/" + decodeURIComponent(fileURL.slice(packageURL.length + 1));
 							else
 								this.throwInvalidModuleSpecifierError();
 						}
@@ -718,7 +718,7 @@ export default class extends TOOL {
 					this.manifests.set(packageURL, manifestPath);
 				}
 				
-				let from = packageName + "/" + fileURL.slice(packageURL.length + 1);
+				let from = packageName + "/" + decodeURIComponent(fileURL.slice(packageURL.length + 1));
 				let source = decodeURIComponent(fileURL.slice(this.windows ? 8 : 7));
 				let target = fileURL.endsWith(".json") ? from : from.slice(0, from.lastIndexOf('.'));
 				item.specifiers = item.specifiers.filter(specifier => {
