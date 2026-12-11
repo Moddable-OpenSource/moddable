@@ -1,0 +1,8 @@
+{
+	"modules": {
+		"embedded:sensor/PresenceMotion/STHS34PF80": "./sths34pf80"
+	},
+	"preload": [
+		"embedded:sensor/PresenceMotion/STHS34PF80"
+	]
+}
