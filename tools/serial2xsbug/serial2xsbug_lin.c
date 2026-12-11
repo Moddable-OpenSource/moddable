@@ -237,7 +237,10 @@ void fxRestartSerial(txSerialTool self)
 
 	usleep(5000);
 
-	flags &= ~TIOCM_RTS;
+	if (self->rts)
+		flags |= TIOCM_RTS;
+	else
+		flags &= ~TIOCM_RTS;
 	if (self->dtr)
 		flags |= TIOCM_DTR;
 	ioctl(fd, TIOCMSET, &flags);

@@ -27,7 +27,7 @@ export default class {
 		const {key, voice, latency, format, text, model, voice_settings, ...o} = options;
 		const body = ArrayBuffer.fromString(JSON.stringify({
 			text,
-			model_id: model ?? "eleven_monolingual_v1",
+			model_id: model ?? "eleven_flash_v2_5",
 			voice_settings: voice_settings ?? {
 				stability: 0,
 				similarity_boost: 0

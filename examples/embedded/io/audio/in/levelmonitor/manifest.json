@@ -1,0 +1,22 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(EMBEDDED)/io/audio/in"
+	],
+	"config": {
+		"led": {
+			"rainbow": false
+		},
+		"startupSound": false
+	},
+	"defines": {
+		"audioIn": {
+			"sampleRate": 16000,
+			"numChannels": 1,
+			"bitsPerSample": 16
+		}
+	},
+	"modules": {
+		"*": "./main"
+	}
+}

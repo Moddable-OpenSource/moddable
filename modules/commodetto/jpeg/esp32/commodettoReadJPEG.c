@@ -172,7 +172,7 @@ void xs_JPEG_close(xsMachine *the)
 	JPEG jpeg = xsmcGetHostChunkValidate(xsThis, (void *)&xsJPEGHooks);
 	xs_JPEG_destructor(jpeg);
 	xsmcSetHostChunk(xsThis, NULL, 0);
-	xsSetHostDestructor(xsThis, NULL);
+	xsmcSetHostDestructor(xsThis, NULL);
 }
 
 void xs_JPEG_read(xsMachine *the)

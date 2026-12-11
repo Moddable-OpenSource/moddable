@@ -1,0 +1,8 @@
+{
+	"modules": {
+		"embedded:sensor/Touch/CHSC6X": "./chsc6x"
+	},
+	"preload": [
+		"embedded:sensor/Touch/CHSC6X"
+	]
+}

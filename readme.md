@@ -1,8 +1,8 @@
 # Moddable SDK
 
 Copyright 2017-2026 Moddable Tech, Inc.<BR>
-Revised: November 3, 2026
-Moddable SDK: [Version 10.1.0](https://github.com/Moddable-OpenSource/moddable/releases)
+Revised: December 9, 2026
+Moddable SDK: [Version 10.5](https://github.com/Moddable-OpenSource/moddable/releases)
 
 ## Modern software development for microcontrollers
 
@@ -116,7 +116,7 @@ The Moddable SDK supports [many devices](./documentation/devices/esp32.md#platfo
 > <sup>[8]</sup> *See also: [Moddable Six Developer Guide](./documentation/devices/moddable-six.md), Moddable [product page](https://www.moddable.com/product)*<BR>
 <sup>[9]</sup> *See also: [Using the Moddable SDK with ESP32](./documentation/devices/esp32.md)*<BR>
 
-### Pico by Raspberry Pi
+### Pico and Pico 2 by Raspberry Pi
 
 To use the Moddable SDK with Pico devices, you need to:
 
@@ -149,24 +149,25 @@ The Moddable SDK supports [many devices](./documentation/devices/nrf52.md#platfo
 <a id="footnotes4"></a>
 > <sup>[10]</sup> *See also: [Moddable Four Developer Guide](./documentation/devices/moddable-four.md), Moddable [product page](https://www.moddable.com/product)*<BR>
 
-
-### Gecko by Silicon Labs
-
-To use the Moddable SDK with Gecko devices, you need to:
+### Gecko Series 2 by Silicon Labs
 
 1. Install the [Moddable SDK](./documentation/Moddable%20SDK%20-%20Getting%20Started.md)
-2. Install [Gecko tools](./documentation/devices/gecko/GeckoBuild.md)
+2. Install [Gecko Series 2 tools](./documentation/devices/gecko/GeckoBuild.md)
 
-The following developer resources are also available:
+| | | |
+| :---: | :---: | :---: |
+| <a href="./documentation/devices/gecko2/gecko2.md"><img src="./documentation/assets/devices/xg26_dev_kit.png" width=125></a><br>Silicon Labs<br>xg26 Dev Kit | <a href="./documentation/devices/gecko2/gecko2.md"><img src="./documentation/assets/devices/xiao_mg24_sense.png" width=125></a><BR>seeed XIAO-mg24 | <a href="./documentation/devices/gecko2/gecko2.md"><img src="./documentation/assets/devices/xiao_round.png" width=125></a><BR>seeed XIAO-mg24 |
 
-- [Silicon Labs Gecko support in Moddable SDK](https://blog.moddable.com/blog/gecko/) blog post
-- [Bluetooth Low Energy Support Now Available in Moddable SDK](https://blog.moddable.com/blog/ble/) blog post
+### Mighty Gecko by Silicon Labs
 
-The Moddable SDK supports four Gecko boards, shown below.
+> Note: Gecko Series 2 is recommended for new designs.
 
-| | | | |
-| :---: | :---: | :---: | :---: |
-| <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://www.silabs.com/content/dam/siliconlabs/images/products/microcontrollers/32-bit_mcus/giant_gecko/giant-gecko-starter-kit.jpg" width=125></a><BR>Giant Gecko | <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://blog.moddable.com/blog/uploads/2018/05/gecko-1-300x179.jpg" width=125></a><BR>Mighty Gecko | <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://siliconlabs-h.assetsadobe.com/is/image//content/dam/siliconlabs/images/products/Bluetooth/thunderboard/thunderbord-sense-down-2.jpg?" width=125></a><BR>Thunderboard Sense 2 | <a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://siliconlabs-h.assetsadobe.com/is/image//content/dam/siliconlabs/images/products/Bluetooth/bluetooth_low_energy/bluegiga_bluetooth_low_energy_modules/blue-gecko-soc-kit.jpg?" width=125></a><BR>Blue Gecko
+To use the Moddable SDK with Mighty Gecko, you need to:
+
+1. Install the [Moddable SDK](./documentation/Moddable%20SDK%20-%20Getting%20Started.md)
+2. Install [Simplicity Studio 5, Gecko SDK 4.4.x, and the GNU Arm toolchain](./documentation/devices/gecko/GeckoBuild.md)
+
+<a href="./documentation/devices/gecko/GeckoBuild.md"><img src="https://blog.moddable.com/blog/uploads/2018/05/gecko-1-300x179.jpg" width=175></a><BR>Mighty Gecko
 
 ### QCA4020 by Qualcomm
 

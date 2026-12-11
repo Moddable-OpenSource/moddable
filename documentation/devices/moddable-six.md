@@ -330,7 +330,7 @@ GPIO 46 enables the PAM8302A amplifier connected to the onboard speaker. Power t
 <a id="microphone"></a>
 #### Microphone
 
-Examples: [conversationalAI](https://github.com/Moddable-OpenSource/moddable/tree/public/contributed/conversationalAI), [capture-sync](https://github.com/Moddable-OpenSource/moddable/tree/public/examples/io/audioin/capture-sync)
+Examples: [conversationalAI](https://github.com/Moddable-OpenSource/moddable/tree/public/contributed/conversationalAI), [capture-sync](https://github.com/Moddable-OpenSource/moddable/tree/public/examples/embedded/io/audio/in/capture-sync)
 
 The built-in  MEMS microphone is a ([TDK T3902](https://invensense.tdk.com/products/digital/t3902/)). It high-quality audio capture through a PDM audio interface. 
 

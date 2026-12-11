@@ -28,6 +28,15 @@
 				"CONFIG_PSA_WANT_ALG_CHACHA20_POLY1305": "y",
 				"CONFIG_MBEDTLS_AES_ROM_TABLES": "y"
 			}
+		},
+		"gecko2": {
+			"defines": {
+				"crypt": {
+					"cipher": {
+						"gcm_iv_length": 12
+					}
+				}
+			}
 		}
 	}
 }

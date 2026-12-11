@@ -86,6 +86,7 @@ struct TCPRecord {
 	uint8_t			*output;			// written bytes Zephyr's TCP has not queued yet: sendBufferSize bytes, while in use
 	uint32_t			outputBytes;
 	uint8_t			waiting;			// for send space: holds tcp until tcpDeliver sees kTCPSendable
+	uint8_t			closing;			// closed with output pending: tcpDeliver keeps flushing, then releases the close's hold
 	struct k_work_poll	sendable;
 	struct k_poll_event	sendableEvent;
 
@@ -247,8 +248,11 @@ void xs_tcp_constructor(xsMachine *the)
 		triggered |= kTCPError;
 
 	if (connect) {
-		if (net_context_connect(context, (struct sockaddr *)&remote, sizeof(remote), tcpConnect, K_FOREVER, tcp))
-			xsUnknownError("connect error");
+		result = net_context_connect(context, (struct sockaddr *)&remote, sizeof(remote), tcpConnect, K_NO_WAIT, tcp);		// K_NO_WAIT: tcpConnect reports the result, without blocking the XS thread for the handshake
+		if ((result < 0) && (-EINPROGRESS != result) && !tcp->error) {		// failed without tcpConnect (a refusal can arrive before net_context_connect returns, through tcpConnect): reported to onError, as tcpConnect would
+			tcp->error = true;
+			tcpTrigger(tcp, kTCPError);
+		}
 	}
 	else if (triggered)
 		tcpTrigger(tcp, triggered);
@@ -316,14 +320,16 @@ void doClose(xsMachine *the, xsSlot *instance)
 {
 	TCP tcp = xsmcGetHostData(*instance);
 	if (tcp && xsmcGetHostDataValidate(*instance, (void *)&xsTCPHooks)) {
-		tcp->ready = false;
-
 		removeTCPCallbacks(tcp);
 		tcp->triggerable = 0;
 
 		xsmcSetHostData(*instance, NULL);
 		xsForget(tcp->obj);
 		xsmcSetHostDestructor(*instance, NULL);
+		if (tcp->closing)
+			return;		// tcpDeliver releases tcp once the output is with Zephyr's TCP
+
+		tcp->ready = false;
 		atomic_and(&tcp->triggered, kTCPSendable);		// a wait that already ended still releases its hold in tcpDeliver
 		if (tcp->waiting && (0 == k_work_poll_cancel(&tcp->sendable))) {
 			tcp->waiting = false;
@@ -336,8 +342,11 @@ void doClose(xsMachine *the, xsSlot *instance)
 void xs_tcp_close(xsMachine *the)
 {
 	TCP tcp = xsmcGetHostData(xsThis);
-	if (tcp && xsmcGetHostDataValidate(xsThis, (void *)&xsTCPHooks) && tcp->ready && tcp->outputBytes)
-		tcpFlush(tcp);		// what Zephyr's TCP queues now is sent; the rest is lost
+	if (tcp && xsmcGetHostDataValidate(xsThis, (void *)&xsTCPHooks) && tcp->ready && tcp->outputBytes) {
+		tcpFlush(tcp);
+		if (tcp->outputBytes)
+			tcp->closing = true;		// Zephyr's TCP queues only what its send window holds: the rest is sent as the window opens, and Zephyr's TCP sends FIN after it
+	}
 	doClose(the, &xsThis);
 }
 
@@ -547,6 +556,16 @@ void tcpDeliver(void *the, void *refcon, uint8_t *message, uint16_t messageLengt
 		xsBeginHost(the);
 			xsCallFunction0(xsReference(tcp->onError), tcp->obj);
 		xsEndHost(the);
+	}
+
+	if (tcp->closing && (tcp->error || !tcp->outputBytes)) {		// closed: output sent (or failed)
+		tcp->closing = false;
+		tcp->ready = false;
+		if (tcp->waiting && (0 == k_work_poll_cancel(&tcp->sendable))) {
+			tcp->waiting = false;
+			tcpRelease(tcp);
+		}
+		tcpRelease(tcp);		// the close's hold
 	}
 
 	tcpRelease(tcp);

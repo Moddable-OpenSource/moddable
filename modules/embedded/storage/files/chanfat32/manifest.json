@@ -1,0 +1,61 @@
+{
+	"include": [
+		"$(MODULES)/base/modules"
+	],
+	"platforms": {
+		"mac": {
+			"modules": {
+				"embedded:x-files-implementation": "./files-chanfat",
+				"*": [
+					"./ff",
+					"./ffunicode",
+					"./diskio-ram"
+				],
+				"embedded:storage/files": "./files",
+				"config/files": "../config"
+			},
+			"preload": [
+				"embedded:x-files-implementation",
+				"config/files"
+			],
+			"defines": {
+				"file": {
+					"fat": {
+						"format": 1
+					}
+				}
+			}
+		},
+		"gecko2": {
+			"include": [
+				"$(MODULES)/pins/spi"
+			],
+			"modules": {
+				"embedded:x-files-implementation": "./files-chanfat",
+				"*": [
+					"./ff",
+					"./ffunicode",
+					"./diskio-sdspi",
+					"$(MODULES)/pins/digital/$(PLATFORM)/modGPIO"
+				],
+				"embedded:storage/files": "./files",
+				"config/files": "../config"
+			},
+			"preload": [
+				"embedded:x-files-implementation",
+				"config/files"
+			],
+			"defines": {
+				"file": {
+					"fat": {
+						"format": 0
+					}
+				}
+			}
+		},
+		"...": {
+			"error": "chanfat32: no block device for this platform"
+		}
+	},
+	"mcpack": false
+}

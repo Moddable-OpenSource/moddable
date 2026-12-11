@@ -1,0 +1,73 @@
+{
+	"build": {
+		"GECKO2_READY": "1",
+		"GECKO2_BOARD": "xiao_mg24_round_128",
+		"GECKO2_PART": "EFR32MG24B220F1536IM48",
+		"GECKO2_HEAP_SIZE": "0x30000",
+		"GECKO2_STACK_SIZE": "0x2000",
+		"GECKO2_LD": "$(MODDABLE)/build/devices/gecko2/base/efr32mg24b220.ld",
+		"GECKO2_DEBUGGER": "cmsis-dap",
+		"SERIAL2XSBUG_MAXWRITE": "63"
+	},
+	"include": [
+		"$(IO)/digital",
+		"$(IO)/i2c",
+		"$(IO)/spi",
+		"$(IO)/pwm",
+		"$(IO)/analog",
+		"$(MODULES)/drivers/peripherals/led/digital",
+		"$(MODULES)/drivers/gc9a01",
+		"$(MODULES)/drivers/sensors/chsc6x",
+		"$(MODULES)/drivers/peripherals/pcf8563",
+		"$(EMBEDDED)/storage/key-value"
+	],
+	"modules": {
+		"setup/rtc": "$(BUILD)/devices/gecko2/setup/rtc"
+	},
+	"preload": [
+		"setup/rtc"
+	],
+	"config": {
+		"screen": "gc9a01",
+		"format": "RGB565BE"
+	},
+	"defines": {
+		"spi": {
+			"sck_pin": 3,
+			"miso_pin": 4,
+			"mosi_pin": 5
+		},
+		"file": {
+			"fat": {
+				"sd": {
+					"cs_pin": 34,
+					"hz": 10000000
+				}
+			}
+		},
+		"ili9341": {
+			"cs_pin": 33,
+			"dc_pin": 35,
+			"backlight_pin": 38,
+			"backlight_on": 1,
+			"software_reset": 1,
+			"hz": 19500000,
+			"spi_port": 0
+		}
+	},
+	"platforms": {
+		"gecko2/xiao_mg24_round_128": {
+			"creation": {
+				"static": 131072
+			},
+			"defines": {
+				"debugger": {
+					"interface": { "USART": 0 },
+					"baud": 115200,
+					"tx": { "pin": 8, "port": "gpioPortA" },
+					"rx": { "pin": 9, "port": "gpioPortA" }
+				}
+			}
+		}
+	}
+}

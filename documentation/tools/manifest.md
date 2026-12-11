@@ -1,6 +1,6 @@
 # Manifest
 Copyright 2017-2026 Moddable Tech, Inc.<BR>
-Revised: October 27, 2026
+Revised: December 4, 2026
 
 A manifest is a JSON file that describes the modules and resources necessary to build a Moddable app. This document explains the properties of the JSON object and how manifests are processed by the Moddable SDK build tools.
 
@@ -207,6 +207,24 @@ The Moddable SDK sdkconfig defaults files are located in the `$MODDABLE/build/de
 4. The application `$(SDKCONFIGPATH)/sdkconfig.defaults` options, when provided, are merged.
 5. On release builds, the application `$(SDKCONFIGPATH)/sdkconfig.defaults.release` options, when provided,  are merged.
 6. On release instrumented builds, the application `$(SDKCONFIGPATH)/sdkconfig.inst` options, when provided, are merged.
+
+<a id="esp32Config"></a>
+#### `esp32Config`
+
+The `esp32Config` property of the `esp32` platform object sets sdkconfig options in the manifest, without a separate sdkconfig file. Modules use it to configure ESP-IDF options they depend on.
+
+```json
+"platforms": {
+	"esp32": {
+		"esp32Config": {
+			"CONFIG_ESP_WIFI_SOFTAP_SUPPORT": "y",
+			"CONFIG_LWIP_DHCPS": "y"
+		}
+	}
+}
+```
+
+The `esp32Config` settings are merged after the Moddable SDK sdkconfig files (step 3 above) and before the `SDKCONFIGPATH` files. When two manifests set the same option to different values, the last one is used and a warning is logged.
 
 ### `USE_USB`
 

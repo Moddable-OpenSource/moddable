@@ -364,9 +364,6 @@ static void setStepDoneFulfilled(xsMachine *the)
 		xsCallFunction0(xsResult, xsGlobal);
 
 	xsCollectGarbage();
-
-	txScreen* screen = the->host;
-	screen->start(screen, 5);
 }
 
 static void setStepDoneRejected(xsMachine *the)
@@ -403,10 +400,8 @@ static void setStepDone(txMachine *the)
 #endif
 	xsEndHost(the);
 
-#if !MODDEF_MAIN_ASYNC
 	txScreen* screen = the->host;
 	screen->start(screen, 5);
-#endif
 }
 
 void fxScreenLaunch(txScreen* screen)

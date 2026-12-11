@@ -1,0 +1,19 @@
+{
+	"platforms": {
+		"gecko2": {
+			"include": "$(EMBEDDED)/storage/flash",
+			"modules": {
+				"*": "$(EMBEDDED)/common/builtinCommon",
+				"embedded:update": "./update-gecko2",
+				"config/update": "../config"
+			},
+			"build": {
+				"GECKO2_OTA ?=": "1"
+			}
+		}
+	},
+	"preload": [
+		"embedded:update",
+		"config/update"
+	]
+}

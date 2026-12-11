@@ -49,6 +49,12 @@ class GAPClient extends Native("BLEScanner_destructor") {
 	close() { return native("BLEScanner_close").call(this); }
 	read() { return native("BLEScanner_read").call(this); }
 
+	get format() { return "buffer"; }
+	set format(value) {
+		if ("buffer" !== value)
+			throw new RangeError("unsupported format");
+	}
+
 	static {
 		this.prototype[Symbol.dispose] = this.prototype.close;
 	}
@@ -148,6 +154,11 @@ class GATTClient extends Native("BLEClient_destructor") {
 	}
 	
 	get maximumWrite() { return native("BLEClient_get_maximumWrite").call(this); }
+	get format() { return "buffer"; }
+	set format(value) {
+		if ("buffer" !== value)
+			throw new RangeError("unsupported format");
+	}
 
 	static properties = Object.freeze({
 		authenticatedSignedWrites: (1 << 6),
@@ -157,7 +168,8 @@ class GATTClient extends Native("BLEClient_destructor") {
 		read: (1 << 1),
 		reliableWrite: (1 << 7),
 		write: (1 << 3),
-		writeWithOutResponse: (1 << 2),
+		writeWithOutResponse: (1 << 2),		// obsolete
+		writeWithoutResponse: (1 << 2),
 	})
 
 	static {

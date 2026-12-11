@@ -1,6 +1,6 @@
 # Using the Moddable SDK with ESP32
 Copyright 2016-2026 Moddable Tech, Inc.<BR>
-Revised: October 23, 2026
+Revised: December 7, 2026
 
 This document provides a guide to building apps for the ESP32 line of SoCs from Espressif. The Moddable SDK supports [ESP32](https://www.espressif.com/en/products/socs/esp32), [ESP32-S2](https://www.espressif.com/en/products/socs/esp32-s2), [ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3), [ESP32-C3](https://www.espressif.com/en/products/socs/esp32-c3), [ESP32-C5](https://www.espressif.com/en/products/socs/esp32-c5), [ESP32-C6](https://www.espressif.com/en/products/socs/esp32-c6), [ESP32-H2](https://www.espressif.com/en/products/socs/esp32-h2), and [ESP32-P4](https://www.espressif.com/en/products/socs/esp32-p4).
 
@@ -148,12 +148,15 @@ The Moddable SDK supports devices built on ESP32-S3. The following table lists e
 |<img src="./../assets/devices/atoms3_lite.png" width=125><BR>AtomS3 Lite| `esp32/m5atom_s3_lite` | Neopixel, 1 button |<li>[Product page](https://docs.m5stack.com/en/core/AtomS3%20Lite)</li>|
 | <img src="./../assets/devices/m5atom_s3r.png" width=140></a><BR>M5 Atom S3R | `esp32/m5atom_s3r` | 0.85" IPS display<BR> 128 x 128 16-bit color<BR> 1 button<BR>BMI270 IMU<Br>8MB PSRAM| <li>[Product info](https://shop.m5stack.com/products/atoms3r-dev-kit)</li> |
 | <img src="./../assets/devices/m5stick_s3.png" width=125><BR>M5StickS3 | `esp32/m5stick_s3` | 1.14" IPS display<BR>135 x 240 16-bit color<BR>2 buttons<BR>BMI270 IMU<BR>Microphone<BR>Speaker<BR>8MB PSRAM<BR>Battery | <li>[Product page](https://docs.m5stack.com/en/core/StickS3)</li> |
+| <img src="./../assets/devices/m5stopwatch.png" width=125><br>M5Stack StopWatch | `esp32/m5stopwatch` | 1.75" round AMOLED<BR>468 x 468 16-bit color<BR>Capacitive touch<BR>2 buttons<BR>BMI270 IMU<BR>RX8130CE RTC<BR>Microphone<BR>Speaker<BR>8MB PSRAM<BR>Battery | <li>[Product page](https://docs.m5stack.com/en/core/StopWatch)</li> |
 |<img src="./../assets/devices/m5dial.png" width=125><BR>M5Dial| `esp32/m5dial` | 1.28" IPS 240×240 Round Display, Touch, 1 button,Rotary Encoder, RTC |<li>[Product page](https://docs.m5stack.com/en/core/M5Dial)</li>|
 |<img src="./../assets/devices/m5dualkey.png" width=125><BR>M5Dualkey| `esp32/m5dualkey` | 2 button<BR>2 LED<BR>Battery |<li>[Product page](https://docs.m5stack.com/ja/chain/Chain_DualKey)</li>|
 |<img src="./../assets/devices/m5stamp_s3.png" width=125><BR>M5Stamp S3| `esp32/m5stamp_s3` | Neopixel, 1 button |<li>[Product page](https://shop.m5stack.com/products/m5stamp-esp32s3-module)</li>|
 | <img src="./../assets/devices/lilygo-qt-pro-s3.png" width=100><BR>Lilygo T-QT ESP32-S3 | `esp32/lilygo_t_qt` | 0.85" LCD display<br>128 x 128 16 bit color<br>2 buttons<br>Qwiic connector | <li>[Product page](https://www.lilygo.cc/products/t-qt-v1-1)</li>|
+| LILYGO T-Circle S3 | `esp32/lilygo_tcircle_s3` | 160 x 160 round LCD<br>CST816D touch<br>BOOT button<br>Speaker, PDM microphone (V1.1)<br>APA102 RGB LED | <li>[Board notes](../../examples/drivers/lilygo-tcircle-s3/readme.md#lilygo-tcircle-s3)</li><li>[Hardware test](../../examples/drivers/lilygo-tcircle-s3)</li> |
 | <img src="./../assets/devices/lilygo-t-display-s3.png" width=100><BR>Lilygo T-Display-S3 | `esp32/lilygo_tdisplay_s3` | 1.9" LCD display<br>170 x 320 16 bit color<br>8-bit parallel display<br>Touch<br>2 buttons<br>Qwiic connector<br> | <li>[Product page](https://www.lilygo.cc/products/t-display-s3)</li>|
 | <img src="./../assets/devices/lilygo-t-display-s3-amoled.png" width=100><BR>Lilygo T-Display-S3 AMOLED | `esp32/lilygo_tdisplay_s3_amoled` | 1.91" AMOLED display<br>240 x 536 16 bit color<br>QSPI display<br>2 buttons<br>Qwiic connector<br> | <li>[Product page](https://www.lilygo.cc/products/t-display-s3-amoled)</li>|
+| <img src="./../assets/devices/lilygo-t-display-s3-amoled-143.png" width=100 alt="Lilygo T-Display-S3 AMOLED 1.43"><BR>Lilygo T-Display-S3 AMOLED 1.43 | `esp32/lilygo_tdisplay_s3_amoled_143` | 1.43" round AMOLED display<BR>466 x 466 16-bit color<BR>QSPI display<BR>Capacitive touch<BR>PCF8563 RTC<BR>SD card slot<BR>16MB Flash / 8MB PSRAM | <li>[Board guide](./lilygo-t-display-s3-amoled-143.md)</li><li>[Product page](https://lilygo.cc/en-us/products/t-display-s3-amoled-1-64?variant=44507650556085)</li> |
 | <img src="./../assets/devices/xiao-esp32c3.png" width=125><BR>Seeed Studio<BR>XIAO ESP32S3 | `esp32/xiao_esp32s3` | 1 button | <li>[Product page](https://www.seeedstudio.com/XIAO-ESP32S3-p-5627.html)</li>|
 | <img src="../assets/devices/xiao-qtpy-ili9341-thumbnail.png" width=140></a><BR>ili9341 | `esp32/qtpys3_ili9341`<br>`esp32/xiao_esp32s3_ili9341` | ili9341 QVGA display<BR>320 x 240<BR>16-bit color | <li>[Wiring Guide](../displays/images/xiao-qtpy-ili9341-wiring.png)</li> |
 | <img src="./../assets/devices/waveshare_s3_amoled_1.75.jpg" width=140><BR>Waveshare<BR>ESP32-S3-Touch-AMOLED-1.75 | `esp32/waveshare_amoled_175` | 1.75" round AMOLED display<BR>466 x 466<BR>16-bit color<BR>QSPI display bus<BR>CST9217 capacitive touch<BR>IMU<BR>RTC<BR>PMU<BR>Speaker | <li>[Product page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75.htm)</li> |
@@ -236,6 +239,7 @@ The Moddable SDK supports these ESP32-C6 development kits:
 | :---: | :--- | :--- | :--- |
 |  <img src="./../assets/devices/esp32-c6-devkitc.png" width=125><BR>ESP32-C6-DevKitC-1 | `esp32/esp32c6` | NeoPixel, Button | <li>[Product page](https://docs.espressif.com/projects/espressif-esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html)</li> |
 |  <img src="./../assets/devices/m5nanoc6.png" width=125><BR>M5NanoC6 | `esp32/m5nanoc6` | LED, NeoPixel, Button | <li>[Product page](https://docs.m5stack.com/en/core/M5NanoC6)</li> |
+| <img src="./../assets/devices/nesso-n1.png" width=125 alt="Arduino Nesso N1"><BR>Arduino Nesso N1 | `esp32/nesso_n1` | 1.14" touch LCD<BR>135 x 240 16-bit color<BR>2 buttons<BR>BMI270 IMU<BR>Buzzer<BR>16 MB flash<BR>Battery monitoring | <li>[Arduino documentation](https://docs.arduino.cc/hardware/nesso-n1/)</li> |
 |  <img src="./../assets/devices/ws_c6_147.jpg" width=125><BR>Waveshare<br>ESP32-C6-LCD-1.47 | `esp32/ws_esp32c6_1_47` | 1.47" 172x320<br>Display<br>NeoPixel, Button | <li>[Product page](https://docs.waveshare.com/ESP32-C6-LCD-1.47)</li> |
 | <img src="./../assets/devices/xiao-esp32c6.jpg" width=125><BR>Seeed Studio<BR>XIAO ESP32C6 | `esp32/xiao_esp32c6` | User LED, 1 button | <li>[Product page](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C6-p-5884.html)</li> |
 | <img src="./../assets/devices/ws-c6-zero.png" width=125><BR>Waveshare<br>ESP32-C6-Zero | `esp32/ws_esp32c6_zero` | NeoPixel, Button | <li>[Product page](https://www.waveshare.com/esp32-c6-zero.htm)</li> |
@@ -274,6 +278,7 @@ The Moddable SDK supports these ESP32-P4 development kits:
 | :---: | :--- | :--- | :--- |
 | <img src="./../assets/devices/ws_p4_pico.png" width=125><br>Waveshare<br>ESP32-P4-Pico | `esp32/ws_p4_pico` | ES8311 microphone and speaker<br>32 MB flash<br>32 MB PSRAM | <li>[Product page](https://docs.waveshare.com/ESP32-P4-Pico)</li> |
 | <img src="./../assets/devices/ws_esp32p4_wifi_3_5.png" width=125><br>Waveshare<br>ESP32-P4-WIFI6-Touch-LCD-3.5 | `esp32/ws_esp32p4_wifi_3_5` | 3.5" 320 x 480 ST7796<br>FT6336 touch<br>ESP32-C6 hosted Wi-Fi and BLE<br>ES8311 microphone and speaker<br>OV5647 MIPI camera<br>microSD 4-bit (some cards need width 1)<br>16 MB flash<br>32 MB PSRAM | <li>[Product page](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-3.5)</li> |
+| <img src="./../assets/devices/p4x-eye.png" width=125><br>ESP32-P4-EYE | `esp32/esp32_p4x_eye` | 240 x 240 ST7789<br>Buttons and jog dial<br>ESP32-C6 hosted Wi-Fi and BLE<br>OV2710 MIPI camera<br>microSD 4-bit<br>16 MB flash<br>32 MB PSRAM | <li>[User guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4-eye/user_guide.html)</li> |
 
 The microSD slot on `esp32/ws_esp32p4_wifi_3_5` is 4-bit. Some cards may require width 1 (`sdcard.width` in the target manifest).
 
@@ -1170,6 +1175,7 @@ These are some of the devices use this technique:
 | `esp32/xiao_esp32c5` | Seeed Xiao ESP32-C5 |
 | `esp32/xiao_esp32c6` | Seeed Xiao ESP32C6 |
 | `esp32/ws_esp32c6_zero` | Waveshare ESP32-C6-Zero |
+| `esp32/nesso_n1` | Arduino Nesso N1 |
 
 
 <a id="idf-components"></a>

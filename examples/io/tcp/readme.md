@@ -1,7 +1,9 @@
 # Moddable SDK - TCP IO Examples
 
 Copyright 2022-2024 Moddable Tech, Inc.<BR>
-Revised: December 11, 2024
+Revised: December 2, 2026
+
+> **Note**: This document is obsolete. The examples it describes have moved to [`examples/embedded/io/socket`](../../embedded/io/socket), [`examples/embedded/network`](../../embedded/network), and [`examples/web`](../../web), so the links below no longer work. See the [guides](../../../guides) for current information.
 
 The examples in this directory use the [TCP socket](https://419.ecma-international.org/#-10-io-classes-tcp-socket) defined by ECMA-419.
 

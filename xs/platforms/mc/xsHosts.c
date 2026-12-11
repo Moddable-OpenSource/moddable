@@ -61,14 +61,73 @@ extern void *xsPreparationAndCreation(xsCreation **creation);
 
 /*
 	XS memory 
+
+	machine_alloc kind: -1 static block, -2 stack, 0 slots, 1 chunks
 */
 
 #if pebble
 	static uint32_t kernelRemaining;
 	#define machine_alloc(size, kind) \
-		(((size <= (txSize)kernelRemaining) && (kind <= 0)) ? (kernelRemaining -= size, pbl_malloc(size)) : app_malloc(size))
+		((((size) <= (txSize)kernelRemaining) && ((kind) <= 0)) ? (kernelRemaining -= (size), pbl_malloc(size)) : app_malloc(size))
 	#define machine_free(ptr) \
 		(pbl_heap_contains(pbl_malloc_heap(), ptr) ? pbl_free(ptr) : app_free(ptr))
+#elif defined(__ZEPHYR__) && defined(CONFIG_SHARED_MULTI_HEAP)
+	// vm in external memory
+	#include <zephyr/multi_heap/shared_multi_heap.h>
+
+	#ifndef MODDEF_XS_INTERNAL_RESERVE
+		#define MODDEF_XS_INTERNAL_RESERVE (32 * 1024)
+	#endif
+
+	#define kMachineAllocHeader (2 * sizeof(void *))
+
+	static int machine_internal_available(size_t size)
+	{
+	#if defined(CONFIG_SYS_HEAP_RUNTIME_STATS) && (K_HEAP_MEM_POOL_SIZE > 0)
+		extern struct k_heap _system_heap;
+		struct sys_memory_stats stats;
+
+		sys_heap_runtime_stats_get(&_system_heap.heap, &stats);
+		return stats.free_bytes >= (size + MODDEF_XS_INTERNAL_RESERVE);
+	#else
+		return 1;
+	#endif
+	}
+
+	static void *machine_alloc(size_t size, int kind)
+	{
+		uint8_t *block = NULL;
+		uint8_t external = 0;
+
+		size += kMachineAllocHeader;
+		if ((-2 == kind) || machine_internal_available(size))
+			block = c_malloc(size);
+		if (!block) {
+			block = shared_multi_heap_alloc(SMH_REG_ATTR_EXTERNAL, size);
+			if (block)
+				external = 1;
+			else
+				block = c_malloc(size);
+			if (!block)
+				return NULL;
+		}
+
+		*block = external;
+		return block + kMachineAllocHeader;
+	}
+
+	static void machine_free(void *ptr)
+	{
+		uint8_t *block = ptr;
+		if (!block)
+			return;
+
+		block -= kMachineAllocHeader;
+		if (*block)
+			shared_multi_heap_free(block);
+		else
+			c_free(block);
+	}
 #else
 	#define machine_alloc(size, kind) c_malloc(size)
 	#define machine_free(ptr) c_free(ptr)
@@ -123,13 +182,13 @@ txSlot *fxAllocateSlots(txMachine* the, txSize theCount)
 
 	if (NULL == the->heap) {
 #ifndef modGetLargestMalloc
-		return machine_alloc(needed, 0);
+		return machine_alloc(needed, (NULL == the->stack) ? -2 : 0);
 #else
 		extern void fxGrowSlots(txMachine* the, txSize theCount); 
 		static uint8_t *pending;		//@@ not thread safe...
 
 		if (NULL == the->stack)
-			return machine_alloc(needed, 0);
+			return machine_alloc(needed, -2);
 
 		if (pending) {
 			txSlot *result = (txSlot *)pending;

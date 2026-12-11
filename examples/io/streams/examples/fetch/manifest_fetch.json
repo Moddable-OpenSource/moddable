@@ -14,5 +14,10 @@
 	"preload": [
 		"fetch",
 		"streams"
-	]
+	],
+	"platforms": {
+		"...": {
+			"warning": "examples/io/streams is deprecated; use $(MODDABLE)/modules/web/fetch/streams"
+		}
+	}
 }

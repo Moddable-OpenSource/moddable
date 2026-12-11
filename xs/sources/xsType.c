@@ -484,6 +484,9 @@ txBoolean fxOrdinaryDefineOwnProperty(txMachine* the, txSlot* instance, txID id,
 				}
 			}
 		}
+		else if (property->kind == XS_ACCESSOR_KIND) {
+			property->kind = XS_UNDEFINED_KIND;
+		}
 	}
 	return 1;
 }
@@ -852,7 +855,6 @@ txBoolean fxOrdinarySetPropertyValue(txMachine* the, txSlot* instance, txID id, 
 	}
 	if (property->flag & XS_DONT_SET_FLAG)
 		goto bail;
-	value->flag = property->flag;
 	if (receiver->kind != XS_REFERENCE_KIND)
 		goto bail;
 	if (mxBehaviorGetOwnProperty(the, receiver->value.reference, id, index, property)) {
@@ -861,6 +863,7 @@ txBoolean fxOrdinarySetPropertyValue(txMachine* the, txSlot* instance, txID id, 
 		if (property->flag & XS_DONT_SET_FLAG)
 			goto bail;
 	}
+	value->flag = property->flag;
 	result = mxBehaviorDefineOwnProperty(the, receiver->value.reference, id, index, value, XS_GET_ONLY);
 bail:
 	mxPop();

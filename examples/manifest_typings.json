@@ -36,9 +36,6 @@
 		"embedded:io/*": [
 			"$(TYPINGS)/embedded_io/*"
 		],
-		"embedded:io/audio/*": [
-			"$(TYPINGS)/embedded_io/audio/*"
-		],
 		"embedded:io/image/in/*": [
 			"$(TYPINGS)/embedded_io/image/in/*"
 		],
@@ -164,6 +161,8 @@
 	"platforms": {
 		"pebble": {
 			"modules": {
+				"embedded:io/audio/in": "$(TYPINGS)/pebble/audioin",
+				"embedded:io/audio/out": "$(TYPINGS)/embedded_io/audio/out",
 				"embedded:sensor/Accelerometer": "$(TYPINGS)/pebble/accelerometer",
 				"embedded:sensor/Battery": "$(TYPINGS)/pebble/battery",
 				"embedded:sensor/Compass": "$(TYPINGS)/pebble/compass",
@@ -196,6 +195,9 @@
 		},
 		"...": {
 			"modules": {
+				"embedded:io/audio/*": [
+					"$(TYPINGS)/embedded_io/audio/*"
+				],
 				"embedded:provider/*": [
 					"$(TYPINGS)/embedded_provider/*"
 				]

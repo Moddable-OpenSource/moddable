@@ -25,7 +25,10 @@
 	PKCS#7 is applied here over the NO_PADDING algorithms so that the output size is known before allocation.
 	Decrypt defers a possible trailer (one block for PKCS#7, tagLength bytes for AEAD) across calls with more: true.
 	Every psa_*_update call except the last of an operation is kept 16-byte aligned: the ESP32 hardware GCM driver
-	produces wrong output for a non-final unaligned chunk.
+	produces wrong output for a non-final unaligned chunk. A driver may hold back the end of an unaligned update
+	until finish (the Silicon Labs Secure Engine's GCM releases whole blocks only); that output is collected from finish.
+	So a streaming AES-GCM decrypt also returns whole blocks: with a shortened tag, up to 15 bytes of plaintext wait
+	in held with the tag, and are returned by a later call.
 */
 
 #include "xsPlatform.h"
@@ -83,6 +86,10 @@ typedef struct {
 #ifndef MODDEF_CRYPT_CIPHER_CHACHA20_POLY1305
 	#define MODDEF_CRYPT_CIPHER_CHACHA20_POLY1305 1
 #endif
+// a platform whose GCM takes only one nonce length sets it (crypt.cipher.gcm_iv_length); 0 accepts 1 to kMaxIV bytes
+#ifndef MODDEF_CRYPT_CIPHER_GCM_IV_LENGTH
+	#define MODDEF_CRYPT_CIPHER_GCM_IV_LENGTH 0
+#endif
 
 static const CipherAlgEntry gCipherAlgs[] = {
 #if MODDEF_CRYPT_CIPHER_AES_ECB
@@ -124,7 +131,7 @@ typedef struct {
 	psa_key_id_t key;
 	psa_algorithm_t psaAlg;	// without tag length
 	uint8_t iv[kMaxIV];
-	uint8_t held[16];
+	uint8_t held[32];		// the deferred trailer, plus up to 15 bytes that keep AES-GCM decrypt output whole blocks
 	uint8_t lastCt[16];		// CBC decrypt: last ciphertext block fed (the chaining value), for the padding peek
 	uint8_t *aad;
 	uint32_t aadLen;
@@ -211,58 +218,67 @@ static void startOperation(xsMachine *the, Cipher cipher)
 	}
 }
 
-// one update call. in and out may be the same bytes. Output must equal input for the algorithms and alignment used here.
-static void feed(xsMachine *the, Cipher cipher, const uint8_t *in, uint8_t *out, uint32_t count)
+// where the output of a call goes. A driver may hold back the end of an unaligned update until the next update or
+// finish (the Silicon Labs Secure Engine's GCM releases only whole blocks), so output is appended at a running position.
+typedef struct {
+	uint8_t *out;
+	uint32_t written;
+	uint32_t capacity;
+} OutputRecord, *Output;
+
+// one update call. in and the output may be the same bytes: output never runs ahead of input.
+static void feed(xsMachine *the, Cipher cipher, const uint8_t *in, uint32_t count, Output output)
 {
 	if (!count)
 		return;
 
+	uint8_t lastCt[16];
+	uint8_t trackCt = (kAlgAESCBC == cipher->alg) && (kDirectionDecrypt == cipher->direction) && (count >= 16);
+	if (trackCt)
+		c_memcpy(lastCt, in + count - 16, 16);		// before the update, which may overwrite in
+
 	size_t produced = 0;
+	uint8_t *out = output->out + output->written;
+	size_t outSize = output->capacity - output->written;
 	psa_status_t status;
 	if (cipher->aead)
-		status = psa_aead_update(&cipher->op.aead, in, count, out, count, &produced);
+		status = psa_aead_update(&cipher->op.aead, in, count, out, outSize, &produced);
 	else
-		status = psa_cipher_update(&cipher->op.cipher, in, count, out, count, &produced);
+		status = psa_cipher_update(&cipher->op.cipher, in, count, out, outSize, &produced);
 	if (PSA_SUCCESS != status) {
 		abortOperation(cipher);
 		cipher->state = kStateDone;
 		psaCheck(the, status, "psa update");
 	}
-	if (produced != count) {
-		abortOperation(cipher);
-		cipher->state = kStateDone;
-		xsUnknownError("internal: update produced %d of %d", (int)produced, (int)count);
-	}
-	if ((kAlgAESCBC == cipher->alg) && (kDirectionDecrypt == cipher->direction) && (count >= 16))
-		c_memcpy(cipher->lastCt, in + count - 16, 16);
+	output->written += produced;
+	if (trackCt)
+		c_memcpy(cipher->lastCt, lastCt, 16);
 }
 
-// feed held || data[0..dataCount) keeping every update 16-byte aligned (the last update of the operation may be unaligned).
-// Writes heldLen + dataCount bytes to out.
-static void feedHeld(xsMachine *the, Cipher cipher, const uint8_t *data, uint32_t dataCount, uint8_t *out)
+// feed held || data[0..dataCount) keeping every update 16-byte aligned (the last update of the operation may be unaligned)
+static void feedHeld(xsMachine *the, Cipher cipher, const uint8_t *data, uint32_t dataCount, Output output)
 {
 	uint8_t heldLen = cipher->heldLen;
+	uint8_t whole = heldLen & ~15;
+	if (whole)
+		feed(the, cipher, cipher->held, whole, output);
+	heldLen -= whole;
 	if (!heldLen) {
-		feed(the, cipher, data, out, dataCount);
-		return;
-	}
-	if (0 == (heldLen % 16)) {
-		feed(the, cipher, cipher->held, out, heldLen);
-		feed(the, cipher, data, out + heldLen, dataCount);
+		feed(the, cipher, data, dataCount, output);
 		return;
 	}
 	uint8_t block[16];
 	uint32_t take = 16 - heldLen;
 	if (take > dataCount)
 		take = dataCount;
-	c_memcpy(block, cipher->held, heldLen);
+	c_memcpy(block, cipher->held + whole, heldLen);
 	c_memcpy(block + heldLen, data, take);
-	feed(the, cipher, block, out, heldLen + take);
-	feed(the, cipher, data + take, out + heldLen + take, dataCount - take);
+	feed(the, cipher, block, heldLen + take, output);
+	feed(the, cipher, data + take, dataCount - take, output);
 }
 
-// out/outLen: plaintext written by this call, zeroed if verification fails
-static void finishOperation(xsMachine *the, Cipher cipher, uint8_t *tag, const uint8_t *expectedTag, uint8_t *out, uint32_t outLen)
+// output held back by the driver is appended to output. If verification fails, the output is zeroed.
+static void finishOperation(xsMachine *the, Cipher cipher, uint8_t *tag, const uint8_t *expectedTag, Output output)
 {
 	uint8_t trailing[16];
 	size_t trailingLen = 0, tagLen = 0;
@@ -278,13 +294,17 @@ static void finishOperation(xsMachine *the, Cipher cipher, uint8_t *tag, const u
 	cipher->active = 0;		// finish and verify end the operation, success or not
 	cipher->state = kStateDone;
 	if (PSA_ERROR_INVALID_SIGNATURE == status) {
-		if (outLen)
-			c_memset(out, 0, outLen);
+		c_memset(output->out, 0, output->capacity);		// all of this call's output, including what the driver held back
 		xsUnknownError("authentication failed");
 	}
 	psaCheck(the, status, "psa finish");
-	if (trailingLen)
-		xsUnknownError("internal: unexpected trailing output");
+	if (trailingLen) {
+		if (trailingLen > (output->capacity - output->written))
+			xsUnknownError("internal: unexpected trailing output");
+		c_memcpy(output->out + output->written, trailing, trailingLen);
+		output->written += trailingLen;
+		c_memset(trailing, 0, trailingLen);
+	}
 }
 
 static int overlaps(const uint8_t *a, uint32_t aLen, const uint8_t *b, uint32_t bLen)
@@ -337,8 +357,13 @@ static void setIV(xsMachine *the, Cipher cipher, const uint8_t *iv, uint32_t ivL
 				xsRangeError("iv must be 16 bytes");
 			break;
 		case kAlgAESGCM:
+#if MODDEF_CRYPT_CIPHER_GCM_IV_LENGTH
+			if (MODDEF_CRYPT_CIPHER_GCM_IV_LENGTH != ivLen)
+				xsRangeError("iv must be %d bytes", MODDEF_CRYPT_CIPHER_GCM_IV_LENGTH);
+#else
 			if ((ivLen < 1) || (ivLen > kMaxIV))
 				xsRangeError("iv must be 1 to 32 bytes");
+#endif
 			break;
 		case kAlgChaCha20:
 		case kAlgChaCha20Poly1305:
@@ -596,6 +621,8 @@ static void cipherProcess(xsMachine *the, uint8_t method)
 		if (dataLen % blockSize)
 			xsRangeError("data length must be a multiple of blockSize");
 		emitMax = (total > trailerHold) ? (total - trailerHold) : 0;
+		if (trailerHold && (kAlgAESGCM == cipher->alg))
+			emitMax &= ~15;		// whole blocks: a shortened tag leaves the end of the body unaligned
 	}
 	else if (kDirectionEncrypt == direction) {
 		if (aead)
@@ -656,11 +683,12 @@ static void cipherProcess(xsMachine *the, uint8_t method)
 		xsRangeError("in-place not permitted with deferred output");
 
 	uint32_t emitted = 0;
+	OutputRecord output = { out, 0, emitMax };
 
 	if (more) {
 		cipher->state = kStateMore;
 		if (!trailerHold)
-			feed(the, cipher, data, out, dataLen);
+			feed(the, cipher, data, dataLen, &output);
 		else if (total <= trailerHold) {
 			c_memcpy(cipher->held + heldLen, data, dataLen);
 			cipher->heldLen = (uint8_t)total;
@@ -668,21 +696,21 @@ static void cipherProcess(xsMachine *the, uint8_t method)
 		else {
 			uint32_t fromHeld = (heldLen < emitMax) ? heldLen : emitMax;
 			uint32_t fromData = emitMax - fromHeld;
-			if (fromHeld < heldLen) {	// only part of held is emitted: shuffle so feedHeld sees exactly the emitted prefix
-				uint8_t keep[16];
-				c_memcpy(keep, cipher->held + fromHeld, heldLen - fromHeld);
-				cipher->heldLen = (uint8_t)fromHeld;
-				feedHeld(the, cipher, data, fromData, out);
-				c_memcpy(cipher->held, keep, heldLen - fromHeld);
-				c_memcpy(cipher->held + (heldLen - fromHeld), data + fromData, dataLen - fromData);
-			}
-			else {
-				feedHeld(the, cipher, data, fromData, out);
-				c_memcpy(cipher->held, data + fromData, dataLen - fromData);
-			}
-			cipher->heldLen = (uint8_t)trailerHold;
+			uint32_t keepLen = heldLen - fromHeld;
+			uint8_t keep[sizeof(cipher->held)];
+			c_memcpy(keep, cipher->held + fromHeld, keepLen);	// feedHeld sees exactly the emitted prefix of held
+			cipher->heldLen = (uint8_t)fromHeld;
+			feedHeld(the, cipher, data, fromData, &output);
+			c_memcpy(cipher->held, keep, keepLen);
+			c_memcpy(cipher->held + keepLen, data + fromData, dataLen - fromData);
+			cipher->heldLen = (uint8_t)(total - emitMax);		// trailerHold, plus the unaligned end of the body for AES-GCM
 		}
-		emitted = emitMax;
+		emitted = output.written;
+		if (emitted != emitMax) {		// a driver held back output that more: true has to return now
+			abortOperation(cipher);
+			cipher->state = kStateDone;
+			xsUnknownError("internal: update produced %d of %d", (int)emitted, (int)emitMax);
+		}
 	}
 	else if (kDirectionEncrypt == direction) {
 		if (padding) {
@@ -691,15 +719,22 @@ static void cipherProcess(xsMachine *the, uint8_t method)
 			uint8_t padLen = (uint8_t)(16 - (dataLen % 16));
 			c_memcpy(block, data + full, dataLen - full);
 			c_memset(block + (dataLen - full), padLen, padLen);
-			feed(the, cipher, data, out, full);
-			feed(the, cipher, block, out + full, 16);
-			finishOperation(the, cipher, NULL, NULL, NULL, 0);
+			feed(the, cipher, data, full, &output);
+			feed(the, cipher, block, 16, &output);
+			finishOperation(the, cipher, NULL, NULL, &output);
+			emitted = output.written;
+		}
+		else if (aead) {
+			output.capacity = dataLen;		// the tag follows the ciphertext
+			feed(the, cipher, data, dataLen, &output);
+			finishOperation(the, cipher, out + dataLen, NULL, &output);
+			emitted = output.written + tagLength;
 		}
 		else {
-			feed(the, cipher, data, out, dataLen);
-			finishOperation(the, cipher, out + dataLen, NULL, NULL, 0);
+			feed(the, cipher, data, dataLen, &output);
+			finishOperation(the, cipher, NULL, NULL, &output);
+			emitted = output.written;
 		}
-		emitted = emitMax;
 	}
 	else {
 		uint32_t trailer = aead ? tagLength : (padding ? 16 : 0);
@@ -711,20 +746,28 @@ static void cipherProcess(xsMachine *the, uint8_t method)
 		c_memcpy(tail + (heldLen - fromHeld), data + fromData, dataLen - fromData);
 
 		cipher->heldLen = (uint8_t)fromHeld;
-		feedHeld(the, cipher, data, fromData, out);
-		emitted = bodyLen;
+		output.capacity = bodyLen;
+		feedHeld(the, cipher, data, fromData, &output);
 
-		if (aead)
-			finishOperation(the, cipher, NULL, tail, out, bodyLen);		// throws on mismatch, zeroing out
+		if (aead) {
+			finishOperation(the, cipher, NULL, tail, &output);		// throws on mismatch, zeroing the output
+			emitted = output.written;
+		}
 		else if (padding) {
 			uint8_t block[16];
-			feed(the, cipher, tail, block, 16);
-			finishOperation(the, cipher, NULL, NULL, NULL, 0);
+			OutputRecord last = { block, 0, 16 };
+			feed(the, cipher, tail, 16, &last);
+			finishOperation(the, cipher, NULL, NULL, &last);
+			if ((16 != last.written) || (bodyLen != output.written))
+				xsUnknownError("internal: output size");
 			c_memcpy(out + bodyLen, block, 16 - pad);
-			emitted += 16 - pad;
+			c_memset(block, 0, sizeof(block));
+			emitted = bodyLen + 16 - pad;
 		}
-		else
-			finishOperation(the, cipher, NULL, NULL, NULL, 0);
+		else {
+			finishOperation(the, cipher, NULL, NULL, &output);
+			emitted = output.written;
+		}
 	}
 
 	if (!more) {
@@ -781,7 +824,11 @@ static int supportsOptions(xsMachine *the, const CipherAlgEntry *entry)
 			case kAlgAESECB: return 0;
 			case kAlgAESCBC:
 			case kAlgAESCTR: if (16 != ivLen) return 0; break;
+#if MODDEF_CRYPT_CIPHER_GCM_IV_LENGTH
+			case kAlgAESGCM: if (MODDEF_CRYPT_CIPHER_GCM_IV_LENGTH != ivLen) return 0; break;
+#else
 			case kAlgAESGCM: if ((ivLen < 1) || (ivLen > kMaxIV)) return 0; break;
+#endif
 			default: if (12 != ivLen) return 0; break;
 		}
 	}

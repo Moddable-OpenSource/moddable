@@ -92,7 +92,7 @@ export class MakeFile extends FILE {
 		this.line("");
 		this.generateRules(tool)
 		if (tool.platform == "zephyr") {
-			if (tool.xsbugLaunch !== "log") {
+			if (tool.debug && ("app" === tool.xsbugLaunch)) {
 				let start_xsbug_command;
 				if (tool.currentPlatform === "mac")
 					start_xsbug_command = `open --env XSBUG_PROJECT=${tool.mainPath} -a ${tool.buildPath}/bin/mac/release/xsbug.app -g `;
@@ -170,9 +170,19 @@ export class MakeFile extends FILE {
 			}
 		}
 		tool.nodeRedExtracts?.forEach((source, target) => {
-			this.line("$(DATA_DIR)", tool.slash, target, ": ", source);
-			this.echo(tool, "extract from Node-RED ", target);
-			this.line(`\tnodered2mcu -e ${target} -o $(@D) ${source}`);
+			if (tool.platform == "zephyr") {
+				this.line("add_custom_command(");
+				this.line("\tOUTPUT ${DATA_DIR}/" + target);
+				this.line(`\tCOMMAND nodered2mcu -e ${target} -o \${DATA_DIR} ${source}`);
+				this.line("\tDEPENDS " + source);
+				this.line("\tVERBATIM)");
+				this.line("");
+			}
+			else {
+				this.line("$(DATA_DIR)", tool.slash, target, ": ", source);
+				this.echo(tool, "extract from Node-RED ", target);
+				this.line(`\tnodered2mcu -e ${target} -o $(@D) ${source}`);
+			}
 		});
 		this.line("");
 	}
@@ -692,6 +702,7 @@ otadata, data, ota, , ${OTADATA_SIZE},`;
 
 				this.line(`cmake_path(CONVERT ${source} TO_NATIVE_PATH_LIST the_source NORMALIZE)`);
 				this.line(`cmake_path(CONVERT ${output} TO_NATIVE_PATH_LIST the_output NORMALIZE)`);
+				this.line(`cmake_path(GET the_output PARENT_PATH the_output)`);		// nodered2mcu -o takes a directory
 				this.line("add_custom_command(");
 				this.line("\tOUTPUT " + output);
 				this.line("\tCOMMAND nodered2mcu ${the_source} -o ${the_output}");
@@ -2969,11 +2980,17 @@ export class Tool extends TOOL {
 						credentials = JSON.parse(this.readFileString(path)).credentials;
 				}
 
+				const disabledFlows = new Set(flows.filter(node => ("tab" === node.type) && node.disabled).map(node => node.id));
 				flows.forEach((node, i) => {
+					if (disabledFlows.has(node.z))		// skip disabled nodes, as nodered2mcu does: their manifests may not support this platform
+						return;
+
 					let manifest;
 					if(("comment" === node.type)&&(node.name?.startsWith("moddable_manifest"))&&(node.info?.startsWith("{"))){
 						manifest = JSON.parse(node.info);
 					}
+					else if (node.d)
+						return;
 					else if (node.moddable_manifest)
 						manifest = {...node.moddable_manifest};
 					else if (nodeTypes[node.type])
@@ -2990,6 +3007,10 @@ export class Tool extends TOOL {
 							if (node.key || credentials?.[node.id]?.keydata)
 								this.nodeRedExtracts.set(`${node.id}-key.der`, source)
 							break;
+						case "mqtt-broker":
+							if (node.broker?.startsWith("ws://") || node.broker?.startsWith("wss://"))		// MQTT over WebSocket
+								manifest.include = [manifest.include ?? [], "$(MODDABLE)/modules/embedded/network/ws/client"].flat();
+							break;
 					}
 
 					manifest.directory = this.currentDirectory; 
@@ -3000,6 +3021,15 @@ export class Tool extends TOOL {
 				});
 			}
 		});
+
+		// if manifest sets "network": true, include manifest_net.json (as does mcpack)
+		const net = this.resolveFilePath(this.resolveVariable("$(MODDABLE)/examples/manifest_net.json"));
+		if (!manifests.already[net] && manifests.some(manifest => true === manifest.network)) {
+			this.report("# mcconfig include: $(MODDABLE)/examples/manifest_net.json");
+			const save = this.currentDirectory;
+			this.includeManifestPath(net);
+			this.currentDirectory = save;
+		}
 	}
 	mergePlatform(all, platform) {
 		this.mergeProperties(all.config, platform.config);

@@ -31,6 +31,7 @@ declare module "embedded:crypt/signature" {
   interface ECDSASignatureOptions {
     algorithm: "ECDSA";
     key: Key;
+    hash?: SignatureHash;		// present: deterministic signing (RFC 6979) over this hash, where the implementation provides it
   }
   export type SignatureOptions = RSASignatureOptions | ECDSASignatureOptions;
   class Signature implements Disposable {

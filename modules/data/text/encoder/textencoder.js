@@ -21,4 +21,5 @@
 export default class {
 	encode(value) { return native("xs_textencoder_encode").call(this, value); };
 	encodeInto(value, buffer) { return native("xs_textencoder_encodeInto").call(this, value, buffer); };
+	get encoding() { return native("xs_textencoder_get_encoding").call(this); };
 }

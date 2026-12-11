@@ -48,7 +48,7 @@ If your project accesses the HTTP Server through `device.network.http.server`, `
 	- [HTTP Server Connection routes](https://419.ecma-international.org/#http-server-connection-routes) in ECMA-419
 	- [HTTP/1.1 specification RFC](https://www.rfc-editor.org/info/rfc9112/)
 - Example
-	- [HTTP Server example](../../examples/io/listener/httpserver/main.js) in Moddable SDK
+	- [HTTP Server example](../../examples/embedded/network/http/server/httpserver/main.js) in Moddable SDK
 - Implementation
 	- [HTTP Server](../../modules/embedded/network/http/server/httpserver.js) in Moddable SDK
 	- [static route](../../modules/embedded/network/http/server/route/static/static.js) in Moddable SDK

@@ -7,6 +7,8 @@ if [[ "$UPLOAD_PORT" ]]; then
 		echo $UPLOAD_PORT
 		exit
 	fi
+	>&2 echo "UPLOAD_PORT $UPLOAD_PORT not found. Check your connections or correct UPLOAD_PORT"
+	exit 1
 fi
 
 CACHED_DIR=$MODDABLE/build/tmp/esp32

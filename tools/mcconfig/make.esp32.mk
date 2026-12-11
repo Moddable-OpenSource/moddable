@@ -80,7 +80,7 @@ else
 						ESP32_TARGET = 3
 						ESP32_BT_SUBCLASS = esp32
 						ESP_ARCH = xtensa
-						MACHINE_FLAGS = --machine-fix-esp32-psram-cache-issue --machine-fix-esp32-psram-cache-strategy=memw
+						MACHINE_FLAGS =
 						GXX_PREFIX = xtensa-$(ESP32_SUBCLASS)
 					else
 						ifeq ("$(ESP32_SUBCLASS)","esp32s2")
@@ -525,7 +525,8 @@ KILL_SERIAL2XSBUG = $(shell pkill serial2xsbug)
 
 BUILD_CMD = bash -c "export KCONFIG_REPORT_VERBOSITY=quiet; idf.py $(IDF_PY_LOG_FLAG) build"
 BUILD_ERR = "ESP-IDF Build Failed"
-DEPLOY_CMD = idf.py -p `$(PLATFORM_DIR)/config/idfSerialPort` -b $(UPLOAD_SPEED) $(IDF_PY_LOG_FLAG) flash -D mxDebug=$(DEBUG) -D INSTRUMENT=$(INSTRUMENT) -D TMP_DIR=$(TMP_DIR) -D SDKCONFIG_HEADER="$(SDKCONFIG_H)" -D CMAKE_MESSAGE_LOG_LEVEL=$(CMAKE_LOG_LEVEL) -D DEBUGGER_SPEED=$(DEBUGGER_SPEED)
+DEPLOY_PORT = PORT_USED=$$($(PLATFORM_DIR)/config/idfSerialPort) || exit 1 ;
+DEPLOY_CMD = idf.py -p $$PORT_USED -b $(UPLOAD_SPEED) $(IDF_PY_LOG_FLAG) flash -D mxDebug=$(DEBUG) -D INSTRUMENT=$(INSTRUMENT) -D TMP_DIR=$(TMP_DIR) -D SDKCONFIG_HEADER="$(SDKCONFIG_H)" -D CMAKE_MESSAGE_LOG_LEVEL=$(CMAKE_LOG_LEVEL) -D DEBUGGER_SPEED=$(DEBUGGER_SPEED)
 IDF_RECONFIGURE_CMD = idf.py $(IDF_PY_LOG_FLAG) reconfigure -D mxDebug=$(DEBUG) -D INSTRUMENT=$(INSTRUMENT) -D TMP_DIR=$(TMP_DIR) -D SDKCONFIG_DEFAULTS=$(SDKCONFIG_FILE) -D SDKCONFIG_HEADER="$(SDKCONFIG_H)" -D CMAKE_MESSAGE_LOG_LEVEL=$(CMAKE_LOG_LEVEL) -D DEBUGGER_SPEED=$(DEBUGGER_SPEED) -D ESP32=$(ESP32_TARGET) -D IDF_TARGET=$(ESP32_SUBCLASS) -D ESP32_SUBCLASS=$(ESP32_SUBCLASS) $(IDF_BUILD_OPTIONS)
 RELEASE_LAUNCH_CMD = idf.py $(PORT_SET) $(IDF_PY_LOG_FLAG) monitor
 PARTITIONS_BIN = partition-table.bin
@@ -541,11 +542,11 @@ BUILD_IDF_PARTS = cd $(PROJ_DIR) ; \
 	cp $(BLD_DIR)/bootloader/bootloader.bin $(BIN_DIR) 2> /dev/null || true ; \
 	cp $(BLD_DIR)/ota_data_initial.bin $(BIN_DIR) 2>/dev/null || true 
 
-DO_PROGRAM = cd $(PROJ_DIR) ; bash -c "set -o pipefail; $(DEPLOY_CMD) | tee $(PROJ_DIR)/flashOutput"
+DO_PROGRAM = cd $(PROJ_DIR) ; $(DEPLOY_PORT) bash -c "set -o pipefail; $(DEPLOY_CMD) | tee $(PROJ_DIR)/flashOutput"
 
 
 # CONNECT_XSBUG = cd $(PROJ_DIR); PORT_USED=$$(grep 'Serial port' $(PROJ_DIR)/flashOutput | awk 'END{print($$3)}'); $(DO_LAUNCH)
-CONNECT_XSBUG = cd $(PROJ_DIR); PORT_USED=$$($(PLATFORM_DIR)/config/idfSerialPort) ; $(DO_LAUNCH)
+CONNECT_XSBUG = cd $(PROJ_DIR); PORT_USED=$$($(PLATFORM_DIR)/config/idfSerialPort) || exit 1 ; $(DO_LAUNCH)
 
 ifeq ($(DEBUG),1)
 	ifeq ($(HOST_OS),Darwin)
@@ -558,6 +559,7 @@ ifeq ($(DEBUG),1)
 			LOG_LAUNCH = serial2xsbug $(SERIAL2XSBUG_PORT) $(DEBUGGER_SPEED) 8N1 -elf $(PROJ_DIR)/build/xs_esp32.elf -bin $(GXX_PREFIX)-elf-gdb
 		else
 			ifeq ($(USE_USB),1)
+				DEPLOY_PORT =
 				DEPLOY_CMD = idf.py -p `cat $(PORT_NAME_PATH)` -b $(UPLOAD_SPEED) $(IDF_PY_LOG_FLAG) flash -D mxDebug=$(DEBUG) -D INSTRUMENT=$(INSTRUMENT) -D TMP_DIR=$(TMP_DIR) -D SDKCONFIG_HEADER="$(SDKCONFIG_H)" -D CMAKE_MESSAGE_LOG_LEVEL=$(CMAKE_LOG_LEVEL) -D DEBUGGER_SPEED=$(DEBUGGER_SPEED)
 				SET_PROGRAMMING_MODE = $(PLATFORM_DIR)/config/waitForNewSerial $(PROGRAMMING_VID) $(PROGRAMMING_PID) $(PORT_NAME_PATH) 0 $(PROGRAMMING_MODE_MESSAGE)
 				DO_LAUNCH = $(PLATFORM_DIR)/config/waitForNewSerial $(USB_VENDOR_ID) $(USB_PRODUCT_ID) $(PORT_NAME_PATH) 1 $(BEFORE_DEBUGGING_MESSAGE)
@@ -601,6 +603,7 @@ ifeq ($(DEBUG),1)
 
 			# USB connection
 			ifeq ($(USE_USB),1)
+				DEPLOY_PORT =
 				DEPLOY_CMD = idf.py -p `cat $(PORT_NAME_PATH)` -b $(UPLOAD_SPEED) $(IDF_PY_LOG_FLAG) flash -D mxDebug=$(DEBUG) -D INSTRUMENT=$(INSTRUMENT) -D TMP_DIR=$(TMP_DIR) -D SDKCONFIG_HEADER="$(SDKCONFIG_H)" -D CMAKE_MESSAGE_LOG_LEVEL=$(CMAKE_LOG_LEVEL) -D DEBUGGER_SPEED=$(DEBUGGER_SPEED)
 				SET_PROGRAMMING_MODE = bash -c "PATH=\"$(PLATFORM_DIR)/config:$$PATH\"; waitForNewSerialLinux $(PROGRAMMING_VID) $(PROGRAMMING_PID) $(PORT_NAME_PATH) 0 $(PROGRAMMING_MODE_MESSAGE)"
 				DO_LAUNCH = bash -c "PATH=\"$(PLATFORM_DIR)/config:$$PATH\"; waitForNewSerialLinux $(USB_VENDOR_ID) $(USB_PRODUCT_ID) $(PORT_NAME_PATH) 1 $(BEFORE_DEBUGGING_MESSAGE)"

@@ -1,0 +1,36 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(MODDABLE)/examples/manifest_piu.json",
+		"$(EMBEDDED)/io/image/in/camera",
+		"$(MODDABLE)/modules/piu/MC/imageBuffer"
+	],
+	"config": {
+		"rotation": 0,
+		"startupSound": false
+	},
+	"creation": {
+		"static": 0,
+        "chunk": {
+            "initial": 1048576,
+            "incremental": 0
+        },
+		"heap": {
+			"initial": 8192,
+			"incremental": 0
+		},
+		"stack": 512
+	},
+	"modules": {
+		"*": [
+			"./main"
+		]
+	},
+	"resources":{
+		"*": [
+		],
+		"*-alpha": [
+			"$(MODDABLE)/examples/assets/fonts/OpenSans-Semibold-28"
+		]
+	}
+}

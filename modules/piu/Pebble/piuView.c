@@ -66,8 +66,8 @@ void PiuViewDrawString(PiuView* self, xsSlot* string, xsIntegerValue offset, xsI
 		GRect box = GRect(
 				x,
 				y - fonts_get_font_cap_offset((*font)->gfont) + 1,	// +1 for leading applied by modFindPebbleFont
-				stringWidth ? stringWidth : 10000,
-				127);
+				width ? width : (stringWidth ? stringWidth : 10000),
+				width ? fonts_get_font_height((*font)->gfont) : 127);
 
 		GColor saveColor = ctx->draw_state.text_color; 
 		ctx->draw_state.text_color.argb = (*self)->color.argb;

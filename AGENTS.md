@@ -1,6 +1,6 @@
 # AGENTS.md
 Copyright 2026 Moddable Tech, Inc.<BR>
-Revised: October 27, 2026
+Revised: December 2, 2026
 
 > **Note**: This document was written by an LLM for LLMs.
 
@@ -180,7 +180,7 @@ Reference: the `xsdb` section of [documentation/tools/tools.md](./documentation/
 - [**build**](./build): Files required for specific microcontroller targets, the simulator, and make files for build tools in the `tools` directory.
 - [**contributed**](./contributed): Unofficial projects and modules. See the caution below.
 - [**documentation**](./documentation): All the documentation for the Moddable SDK, in markdown.
-- [**examples**](./examples): Example applications. [examples/readme.md](./examples/readme.md) is a guide to building them.
+- [**examples**](./examples): Example applications. [examples/readme.md](./examples/readme.md) is a guide to building them, and [Examples follow the same tiers](#examples-follow-the-same-tiers) explains how the tree is organized.
 - [**guides**](./guides): Task-oriented how-to pages, newer than most of `documentation`. Each topic directory has an `index.md` giving the manifest include path and module specifier for the topic.
 - [**licenses**](./licenses): License agreements, including the Contributor License Agreements.
 - [**modules**](./modules): The software modules that make up the runtime — networking, graphics, user interface, hardware access, cryptographic primitives, and device drivers. All have a JavaScript API; many are implemented in part using C.
@@ -204,9 +204,23 @@ There are roughly three tiers, newest first:
 	- [**modules/pins**](./modules/pins) — superseded by `embedded:io/*` (`digital`, `analog`, `i2c`, `smbus`, `spi`, `pwm`, `pulsecount`, `pulsewidth`, `serial`). Treat the whole directory as deprecated.<BR>
 	**Exception: audio.** AudioOut is current. It already lives at [modules/embedded/io/audio/out](./modules/embedded/io/audio/out) as `embedded:io/audio/out`, with a `pins/` compatibility shim inside it, and [documentation/pins/audioout.md](./documentation/pins/audioout.md) remains the reference.
 	- [**modules/files**](./modules/files) — the original `file`, `flash`, and `preference` APIs. Prefer `embedded:storage/files` and `embedded:storage/flash`.
-	- [**modules/network**](./modules/network) — the original networking stack. Prefer `embedded:io/socket/*` and `embedded:network/*`, or the web standard tier above.
+	- [**modules/network**](./modules/network) — the original networking stack: `socket`, `http`, `websocket`, `mqtt`, `dns`, `sntp`, `wifi`, and their neighbors. Prefer `embedded:io/socket/*` and `embedded:network/*`, or the web standard tier above.<BR>
+	**Unlike `modules/pins`, the directory as a whole is not deprecated.** It remains the home for network services and for protocols that ECMA-419 and the Web Platform do not define, including ones built on ECMA-419: [captiveportal](./modules/network/captiveportal), [http-listen](./modules/network/http-listen), and [services/chatAudioIO](./modules/network/services/chatAudioIO) are current.
 
 Existing examples and tests still use the legacy modules, so you will encounter them. The guidance above is about what to write, not a claim that the old modules are broken.
+
+### Examples follow the same tiers
+
+The examples tree is organized like `modules`, so an example's directory tells you which tier it belongs to:
+
+- [**examples/web**](./examples/web) — web standard APIs, one directory per module in `modules/web` (`examples/web/fetch`, `examples/web/websocket`).
+- [**examples/embedded**](./examples/embedded) — ECMA-419, mirroring `modules/embedded` path for path. The examples for `embedded:network/http/client` are in `examples/embedded/network/http/client/`, and those for `embedded:io/digital` in `examples/embedded/io/digital/`.
+- [**examples/pins**](./examples/pins), [**examples/files**](./examples/files), and [**examples/network**](./examples/network) — the legacy APIs. Do not use them as a model for new code. The exceptions are in `examples/network`: `captiveportal`, `http-listen`, and `firmata` are built on ECMA-419.
+- [**examples/io**](./examples/io) — no longer holds examples. They moved to `examples/embedded` and `examples/web` in December 2026. What remains are forwarding manifests and the deprecated `streams` experiment, superseded by [examples/web/streams](./examples/web/streams).
+
+**Under `examples/embedded`, a mirrored directory is a folder of projects, not a project.** Each example keeps a distinctive directory name inside it (`…/http/client/httpclient`), because a project is identified by the name of its directory — see [Build and run](#build-and-run). A project placed directly at `…/http/client` would be named `client` and collide with the MQTT and WebSocket clients. `io/analog` and `network/dnssd` are the exceptions: each is a single project at its class's path.
+
+A driver's example is with the other driver examples, under [examples/drivers](./examples/drivers), not under the IO class the driver uses.
 
 ### Preferences is replaced by Key-Value storage
 
@@ -219,7 +233,7 @@ const kvp = device.keyValue.open({path: "local"});
 globalThis.localStorage = new WebStorage(kvp);
 ```
 
-[guides/key-value/index.md](./guides/key-value/index.md) explains both APIs and how to choose between them. The Web Storage implementation is [modules/web/webstorage](./modules/web/webstorage), and [examples/io/storage/webstorage](./examples/io/storage/webstorage) uses it; typings are in `typings/web/webstorage.d.ts`.
+[guides/key-value/index.md](./guides/key-value/index.md) explains both APIs and how to choose between them. The Web Storage implementation is [modules/web/webstorage](./modules/web/webstorage), and [examples/web/webstorage](./examples/web/webstorage) uses it; typings are in `typings/web/webstorage.d.ts`.
 
 ## Documentation that describes legacy APIs
 
@@ -246,6 +260,7 @@ A manifest describes the modules and resources of an application. Its properties
 - **Every module in the build must be listed in `modules`.** A file that is present on disk but unlisted is simply not in the build.
 - **Same-named properties concatenate across includes rather than replacing.** You cannot override a value inherited from an included manifest by redeclaring it.
 - **An `include` that names a directory means that directory's `manifest.json`.** Prefer this short form over spelling out `/manifest.json`.
+- **Include the modules a project uses, not all of IO.** `$(EMBEDDED)/io` on its own pulls in every built-in IO class for the platform. It is legacy: many manifests still have it, but do not copy it. Include the class instead — `$(EMBEDDED)/io/digital`, `$(EMBEDDED)/io/i2c`, `$(EMBEDDED)/storage/key-value` — one include per module the code uses. Sockets come with [examples/manifest_net.json](./examples/manifest_net.json).
 
 **To see what a build actually resolved to, read the generated `manifest_flat.json`** in the project's `build/tmp/<platform>/<target>/<build>/<project>/` directory, rather than reasoning about the merge by hand. It is the fully merged manifest — `modules`, `include`, `preload`, `creation`, and the rest — after every include and platform section has been applied, which is the only practical way to answer "is this module actually in the build?" or "where did this value come from?". `mcconfig` writes it even without `-m`, so it is a fast check on device targets where a real build is slow.
 
@@ -262,6 +277,8 @@ See also [documentation/tools/defines.md](./documentation/tools/defines.md) for 
 **HTTP server routes have their own manifests**, under `modules/embedded/network/http/server/route/`. The server manifest includes none of them; include only the routes the project uses.
 
 **Shared modules moved out of `examples/`** into `modules/io` and `modules/web` (October 2026), and `modules/io` then became `modules/embedded`, organized by ECMA-419 specifier (November 2026). The old manifest paths remain as forwarding manifests that warn `… moved to …`; when you see that warning, update the include. Never delete a forwarding manifest: projects outside this repository may include it. Manifests refer to the tree as `$(EMBEDDED)`, defined in [examples/manifest_base.json](./examples/manifest_base.json) alongside `$(IO)`, which is `$(EMBEDDED)/io`.
+
+**The examples moved too** (December 2026). Everything under `examples/io` went to `examples/embedded` and `examples/web`, and the two modules that still lived inside an example went to `modules/network`: `captiveportal`, and `listen` as `http-listen` (its specifier is still `"listen"`). Forwarding manifests cover the manifests, but an example cannot be forwarded: an `examples/io/…` path in older documentation, or anywhere outside this repository, now leads to a directory holding only a forwarding manifest, or to nothing. Look for the example at the path of the module it demonstrates — see [Examples follow the same tiers](#examples-follow-the-same-tiers).
 
 ### `creation` — configuring RAM
 
@@ -324,11 +341,32 @@ The same commands run the tests on a device — build the app with `-p esp32/<ta
 Also available headless:
 
 - `xst` runs test262 cases directly on the host, and is by far the fastest way to iterate while writing one. It looks for the harness at `../harness` relative to the working directory, so run it from a `test` directory that has a sibling `harness` — a scratch tree holding a copy of the harness and the cases works, and leaves the checkout alone. See [documentation/xs/xst.md](./documentation/xs/xst.md).
-- [tools/test-examples](./tools/test-examples) builds, installs, and launches every project in a tree, passing if nothing throws. It drives execution through xsdb.
+- [tools/test-examples](./tools/test-examples) builds, installs, and launches every project in a tree, passing if nothing throws. It drives execution through xsdb. See [Checking a tree of projects](#checking-a-tree-of-projects).
 
 ### The two test apps are not interchangeable
 
 **[tools/test262](./tools/test262) preloads nothing, while [tools/testmc](./tools/testmc) preloads modules — and preloading freezes the built-ins** (see [`preload`](#preload--code-that-runs-at-build-time)). Under `testmc`, `Object.isFrozen(Math)` is therefore `true` and the properties of `Math` are neither writable nor configurable; under the test262 app they are. A language test that checks property attributes passes in one app and fails in the other with `descriptor should be writable`, which reads as an engine bug rather than as the wrong app. Run `tests/xs` under the test262 app.
+
+### Checking a tree of projects
+
+**When a change could break many projects at once — moving or renaming them, editing a shared manifest, updating a platform — run [tools/test-examples](./tools/test-examples) over the affected trees.** Do not write your own loop of `mcconfig -t build` calls instead. An unresolved import is not a build error (see [Manifests](#manifests)), so a tree can build cleanly and still be broken; test-examples launches each project and watches it run, which is the check a build cannot give.
+
+```shell
+cd $MODDABLE/tools/test-examples
+node ./index.js sim/moddable_six --dir $MODDABLE/examples/embedded
+node ./index.js esp32/moddable_six --example $MODDABLE/examples/web/fetch --ssid "<ssid>" --password "<password>"
+```
+
+What is easy to get wrong:
+
+- **It requires the release tools first on `PATH`**, and exits at once if `mcconfig` resolves to the debug tools.
+- **It takes over the simulator and the debugger.** Between projects it kills every `mcsim`, `xsdb`, `xsbug-log`, and `serial2xsbug` process on the machine, not only its own. Check that nothing else is using them before you start, and say so to whoever shares the machine or the device.
+- **Every run overwrites `tools/test-examples/report.json`**, including a run of a single `--example`. Copy the report aside before the next run if you need more than one. The file is gitignored.
+- **On a device, network examples are launched only when you pass `--ssid` and `--password`.** Without them they are built and reported as passing with `Launch skipped due to missing Wi-Fi credentials`, which is a build check, not a run.
+- **A pass does not mean the example works.** test-examples is not a test suite: it never checks that an example does what it is supposed to. It detects unexpected and catastrophic failures — a build that breaks, a launch that crashes, an unhandled exception in the first seconds. That is far more than a build tells you, and far less than correctness. An example that quietly fails to connect, or whose unhandled rejection has not been garbage-collected yet, passes. To claim an example works, run it under xsdb and read its trace against what its `main.js` should print.
+- **A failure is a reason to read the report, not a verdict on your change.** Many examples need hardware that a given target lacks: the simulator has no pins, so the digital, analog, PWM, serial, and SPI examples throw at startup there, and a board with no camera cannot compile the camera examples. Each result's `reason` in `report.json` names the exception and its source line. Sort the failures by cause before concluding anything, and to show that a move or a manifest refactor changed nothing, also diff flat manifests from before and after.
+
+A project takes a few seconds on the simulator and roughly 30 to 60 seconds on an ESP32, so run a tree in the background. Reference: the `test-examples` section of [documentation/tools/tools.md](./documentation/tools/tools.md).
 
 ## Native code
 
@@ -362,7 +400,7 @@ How the guides are structured, which is not obvious from any one page:
 
 **ECMA-419 is not yet documented in this repository.** For the `embedded:*` APIs, use the standard itself: <https://419.ecma-international.org> — a single HTML page covering the whole specification. Read it rather than guessing at an API shape. The guides deep-link into it with anchors (`#http-client-class-pattern`, `#storage-keyvalue`, `#byte-buffer`, and so on), so the relevant guide topic is usually the fastest way to the right part of the spec. Download the page and search it locally rather than relying on a fetched summary: the class-pattern rules in §8 — options object required, `this` in callbacks, completion-callback arguments — are stated once, apply to every class, and are what summaries drop.
 
-**Module specifiers map to directories under `modules/embedded`, approximately.** `embedded:storage/key-value` is implemented in `modules/embedded/storage/key-value`, `embedded:network/http/client` in `modules/embedded/network/http/client`. The mapping is not exact — platform implementations sit in subdirectories, `embedded:network/websocket/client` lives under `network/ws/client` (the directory follows the standard; the specifier has yet to catch up), and `https`, `mqtts`, and `wss` are bundles with no specifier of their own. When in doubt, search the manifests for the quoted specifier.
+**Module specifiers map to directories under `modules/embedded`, approximately.** `embedded:storage/key-value` is implemented in `modules/embedded/storage/key-value`, `embedded:network/http/client` in `modules/embedded/network/http/client`. The mapping is not exact — platform implementations sit in subdirectories, `embedded:network/websocket/client` lives under `network/ws/client` (the directory follows the standard; the specifier has yet to catch up), and `https`, `mqtts`, and `wss` are bundles with no specifier of their own. When in doubt, search the manifests for the quoted specifier. The examples for a module are at the same path under `examples/embedded`.
 
 Note that [documentation/io/io.md](./documentation/io/io.md) is *not* a reference for ECMA-419: it is a 2021 introduction written while the IO Class Pattern was still a proposal, and it targets only ESP8266.
 

@@ -58,6 +58,9 @@ void xs_touch(xsMachine *the)
 {
 	xsSlot *onSample = builtinGetCallback(the, xsID_onSample);
 
+	if (!touch_service_is_enabled())
+		xsUnknownError("touch unavailable");
+
 	builtinInitializeTarget(the);
 
 	PebbleTouch pt = c_calloc(1, sizeof(PebbleTouchRecord));
@@ -74,6 +77,11 @@ void xs_touch(xsMachine *the)
 	xsSetHostHooks(xsThis, (xsHostHooks *)&xsTouchHooks);
 
 	touch_service_subscribe(prv_touch_event_handler, pt);
+}
+
+void xs_touch_available_get(xsMachine *the)
+{
+	xsmcSetBoolean(xsResult, touch_service_is_enabled());
 }
 
 void xs_touch_close(xsMachine *the)

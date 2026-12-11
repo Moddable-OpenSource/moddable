@@ -79,7 +79,7 @@ class Screen extends config.Screen {
 
 		let touchCount = config.touchCount ?? 1;
 		const Touch = config.Touch || globalThis.device?.sensor?.Touch;
-		if (!Touch || !touchCount) {
+		if (!Touch || !touchCount || (false === Touch.available)) {
 			this.#touch = {context: it};
 			return;
 		}

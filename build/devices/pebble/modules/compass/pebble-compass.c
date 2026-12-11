@@ -18,10 +18,6 @@
  *
  */
 
-/*
-	warning: untested
-*/
-
 #include "xsmc.h"
 #include "xsHost.h"
 #include "mc.xs.h"      // for xsID_ values
@@ -71,7 +67,11 @@ static const xsHostHooks xsCompassHooks = {
 void xs_compass(xsMachine *the)
 {
 	PebbleCompass pc;
-	
+
+#ifndef CONFIG_SENSOR_MAG
+	xsUnknownError("no compass");
+#endif
+
 	if (getModdableAppState(compass))
 		xsUnknownError("only one");
 	
@@ -98,6 +98,15 @@ void xs_compass(xsMachine *the)
 		compass_service_subscribe(C_NULL);
 }
 
+void xs_compass_available_get(xsMachine *the)
+{
+#ifdef CONFIG_SENSOR_MAG
+	xsmcSetTrue(xsResult);
+#else
+	xsmcSetFalse(xsResult);
+#endif
+}
+
 void xs_compass_close(xsMachine *the)
 {
 	PebbleCompass pc = xsmcGetHostData(xsThis);
@@ -117,13 +126,13 @@ void xs_compass_configure(xsMachine *the)
 
 	if (xsmcGet(tmp, xsArg(0), xsID_filter)) {
 		int filter = xsmcToNumber(tmp);
-		compass_service_set_heading_filter(normalize_angle(DEG_TO_TRIGANGLE(filter)));
+		compass_service_set_heading_filter(normalize_angle(PBL_DEG_TO_TRIGANGLE(filter)));
 	}
 }
 
 void xs_compass_sample(xsMachine *the)
 {
-#if CAPABILITY_HAS_MAGNETOMETER
+#ifdef CONFIG_SENSOR_MAG
 	PebbleCompass pc = xsmcGetHostDataValidate(xsThis, (void *)&xsCompassHooks);
 	CompassHeadingData data;
 
@@ -138,19 +147,29 @@ void xs_compass_sample(xsMachine *the)
 			return;
 	}
 
-	//@@ unit conversion?
+	// no sample until the compass has a valid heading
+	if ((data.compass_status < CompassStatusCalibrating) || (data.magnetic_heading < 0))
+		return;
+
+	// PebbleOS measures the heading counterclockwise from magnetic north.
+	// heading is degrees clockwise from magnetic north, from 0 up to 360.
 	xsSlot tmp;
 	xsmcSetNewObject(xsResult);
-	
-	xsmcSetNumber(tmp, TRIGANGLE_TO_DEG(data.magnetic_heading));
+
+	xsmcSetNumber(tmp, (normalize_angle(-data.magnetic_heading) * 360.0) / TRIG_MAX_ANGLE);
 	xsmcSet(xsResult, xsID_heading, tmp);
 #endif
 }
 
 void compassData(CompassHeadingData data)
 {
-#if CAPABILITY_HAS_MAGNETOMETER
+#ifdef CONFIG_SENSOR_MAG
 	PebbleCompass pc = getModdableAppState(compass); 
+
+	// no callback until the compass has a valid heading
+	if (data.compass_status < CompassStatusCalibrating)
+		return;
+
 	pc->sample = data;
 	pc->haveSample = true;
 

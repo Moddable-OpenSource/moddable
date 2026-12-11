@@ -49,11 +49,11 @@ class WebSocketStream {
 		let scheme = url.protocol;
 		let port, config;
 		if (scheme == "ws:") {
-			port = url.port ?? 80;
+			port = url.port || 80;
 			config = {...(options?.ws ?? device.network.ws)};
 		}
 		else if (scheme == "wss:") {
-			port = url.port ?? 443;
+			port = url.port || 443;
 			config = {...(options?.wss ?? device.network.wss)};
 		}
 		else

@@ -1,0 +1,108 @@
+{
+	"build": {
+		"ESP32_SUBCLASS": "esp32p4",
+		"ESP32P4_HWVER": "hw_ver3",
+		"USE_USB": "2",
+		"SDKCONFIGPATH": "./sdkconfig",
+		"PARTITIONS_FILE_FOR_TARGET": "./sdkconfig/partitions.csv",
+		"PROGRAMMING_MODE_MESSAGE": "INSTRUCTIONS: Hold the BOOT button and press then release the RESET button.",
+		"BEFORE_DEBUGGING_MESSAGE": "Press and release the RESET button."
+	},
+	"include": [
+		"$(MODULES)/drivers/st7789",
+		"$(MODULES)/drivers/peripherals/backlight",
+		"$(MODULES)/drivers/peripherals/button",
+		"$(MODULES)/drivers/peripherals/led/digital",
+		"$(MODULES)/drivers/peripherals/jogdial",
+		"$(IO)/digital",
+		"$(IO)/i2c",
+		"$(IO)/pwm",
+		"$(IO)/pulsecount"
+	],
+	"modules": {
+		"setup/target": "./setup-target"
+	},
+	"preload": [
+		"setup/target"
+	],
+	"config": {
+		"screen": "st7789",
+		"format": "RGB565LE",
+		"backlight": 20,
+		"jogdial": {
+			"signal": 48,
+			"control": 47,
+			"button": 2
+		}
+	},
+	"creation": {
+		"static": 0,
+		"chunk": {
+			"initial": 78848,
+			"incremental": 0
+		},
+		"heap": {
+			"initial": 4928,
+			"incremental": 0
+		},
+		"stack": 512
+	},
+	"defines": {
+		"i2c": {
+			"sda_pin": 14,
+			"scl_pin": 13
+		},
+		"spi": {
+			"miso_pin": -1,
+			"mosi_pin": 16,
+			"sck_pin": 17
+		},
+		"sdcard": {
+			"slot": 0,
+			"width": 4,
+			"clk": 43,
+			"cmd": 44,
+			"d0": 39,
+			"d1": 40,
+			"d2": 41,
+			"d3": 42,
+			"cd": 45,
+			"hz": 40000000,
+			"ldo": 4
+		},
+		"ili9341": {
+			"width": 240,
+			"height": 240,
+			"hz": 20000000,
+			"cs_pin": 18,
+			"dc_pin": 19,
+			"rst_pin": 15,
+			"spi_port": "SPI2_HOST",
+			"spi_mode": "3",
+			"registers": [
+				"kDelayMS, 120,",
+				"0x11, 1, 0x00,",
+				"kDelayMS, 120,",
+				"0xB2, 5, 0x0C, 0x0C, 0x00, 0x33, 0x33,",
+				"0x35, 1, 0x00,",
+				"0x36, 1, 0x00,",
+				"0x3A, 1, 0x05,",
+				"0xB7, 1, 0x35,",
+				"0xBB, 1, 0x2D,",
+				"0xC0, 1, 0x2C,",
+				"0xC2, 1, 0x01,",
+				"0xC3, 1, 0x15,",
+				"0xC4, 1, 0x20,",
+				"0xC6, 1, 0x0F,",
+				"0xD0, 2, 0xA4, 0xA1,",
+				"0xD6, 1, 0xA1,",
+				"0xE0, 14, 0x70, 0x05, 0x0A, 0x0B, 0x0A, 0x27, 0x2F, 0x44, 0x47, 0x37, 0x14, 0x14, 0x29, 0x2F,",
+				"0xE1, 14, 0x70, 0x07, 0x0C, 0x08, 0x08, 0x04, 0x2F, 0x33, 0x46, 0x18, 0x15, 0x15, 0x2B, 0x2D,",
+				"0x21, 1, 0x00,",
+				"0x29, 1, 0x00,",
+				"0x2C, 1, 0x00,",
+				"kDelayMS, 0"
+			]
+		}
+	}
+}

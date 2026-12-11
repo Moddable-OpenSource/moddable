@@ -22,13 +22,21 @@
 #include "xsHost.h"
 #include "mc.xs.h"      // for xsID_ values
 #include "moddableAppState.h"
-#include "services/clock.h"
+#include "pebble/services/clock.h"
+#include "applib/alarm_service.h"
+#include "applib/app_launch_button.h"
 #include "applib/app_launch_reason.h"
 #include "applib/app_light.h"
 #include "applib/app_watch_info.h"
+#include "applib/backlight_service.h"
 #include "applib/connection_service.h"
+#include "applib/dark_mode_service.h"
+#include "applib/notification_service.h"
+#include "applib/platform.h"
 #include "applib/ui/app_window_stack.h"
+#include "applib/ui/speaker.h"
 #include "process_state/app_state/app_state.h"
+#include "syscall/syscall.h"
 
 static void connectionChanged(bool connected)
 {
@@ -203,6 +211,75 @@ void xs_global_health(xsMachine *the)
 		health_service_events_unsubscribe();
 }
 
+static void notificationCountChanged(uint16_t count)
+{
+	xsMachine *the = getModdableAppState(the);
+
+	xsBeginHost(the);
+		xsmcVars(2);
+		xsmcGet(xsResult, xsGlobal, xsID_watch);
+		xsmcSetStringX(xsVar(0), "notifications");
+		xsmcSetInteger(xsVar(1), count);
+		xsCall2(xsResult, xsID_do, xsVar(0), xsVar(1));
+	xsEndHost(the);
+}
+
+void xs_global_notifications(xsMachine *the)
+{
+	if (0 == xsmcArgc)
+		xsmcSetInteger(xsResult, notification_service_peek_count());
+	else if (xsmcTest(xsArg(0)))
+		notification_service_subscribe(notificationCountChanged);
+	else
+		notification_service_unsubscribe();
+}
+
+static void darkModeChanged(bool dark)
+{
+	xsMachine *the = getModdableAppState(the);
+
+	xsBeginHost(the);
+		xsmcVars(2);
+		xsmcGet(xsResult, xsGlobal, xsID_watch);
+		xsmcSetStringX(xsVar(0), "darkMode");
+		xsmcSetBoolean(xsVar(1), dark);
+		xsCall2(xsResult, xsID_do, xsVar(0), xsVar(1));
+	xsEndHost(the);
+}
+
+void xs_global_darkMode(xsMachine *the)
+{
+	if (0 == xsmcArgc)
+		xsmcSetBoolean(xsResult, dark_mode_service_peek());
+	else if (xsmcTest(xsArg(0)))
+		dark_mode_service_subscribe(darkModeChanged);
+	else
+		dark_mode_service_unsubscribe();
+}
+
+static void backlightChanged(bool on)
+{
+	xsMachine *the = getModdableAppState(the);
+
+	xsBeginHost(the);
+		xsmcVars(2);
+		xsmcGet(xsResult, xsGlobal, xsID_watch);
+		xsmcSetStringX(xsVar(0), "backlight");
+		xsmcSetBoolean(xsVar(1), on);
+		xsCall2(xsResult, xsID_do, xsVar(0), xsVar(1));
+	xsEndHost(the);
+}
+
+void xs_global_backlight(xsMachine *the)
+{
+	if (0 == xsmcArgc)
+		xsmcSetBoolean(xsResult, app_light_is_on());
+	else if (xsmcTest(xsArg(0)))
+		backlight_service_subscribe(backlightChanged);
+	else
+		backlight_service_unsubscribe();
+}
+
 void xs_global_firmwareVersion_get(xsMachine *the)
 {
 	WatchInfoVersion version = watch_info_get_firmware_version();
@@ -224,11 +301,38 @@ void xs_global_model_get(xsMachine *the)
 void xs_global_launch_get(xsMachine *the)
 {
 	xsSlot tmp;
+	AppLaunchReason reason = app_launch_reason();
 	xsmcSetNewObject(xsResult);
-	xsmcSetInteger(tmp, app_launch_reason());
+	xsmcSetInteger(tmp, reason);
 	xsmcSet(xsResult, xsID_reason, tmp);
 	xsmcSetUnsigned(tmp, app_launch_get_args());
 	xsmcSet(xsResult, xsID_arguments, tmp);
+
+	if ((APP_LAUNCH_USER == reason) || (APP_LAUNCH_QUICK_LAUNCH == reason)) {
+		ButtonId button = app_launch_button();
+		if (BUTTON_ID_BACK == button)
+			xsmcSetStringX(tmp, "back");
+		else if (BUTTON_ID_DOWN == button)
+			xsmcSetStringX(tmp, "down");
+		else if (BUTTON_ID_SELECT == button)
+			xsmcSetStringX(tmp, "select");
+		else
+			xsmcSetStringX(tmp, "up");
+		xsmcSet(xsResult, xsID_button, tmp);
+	}
+
+	AppQuickLaunchAction action = app_launch_get_quick_launch_action();
+	if (APP_QUICK_LAUNCH_ACTION_NONE != action) {
+		if (APP_QUICK_LAUNCH_ACTION_HOLD == action)
+			xsmcSetStringX(tmp, "hold");
+		else if (APP_QUICK_LAUNCH_ACTION_TAP == action)
+			xsmcSetStringX(tmp, "tap");
+		else if (APP_QUICK_LAUNCH_ACTION_COMBO == action)
+			xsmcSetStringX(tmp, "combo");
+		else
+			return;
+		xsmcSet(xsResult, xsID_quickLaunch, tmp);
+	}
 }
 
 void xs_global_wake_get(xsMachine *the)
@@ -247,12 +351,55 @@ void xs_global_wake_get(xsMachine *the)
 	xsmcSet(xsResult, xsID_cookie, tmp);
 }
 
+void xs_global_alarm_get(xsMachine *the)
+{
+	pbl_time32_t when;
+
+	if (alarm_service_peek_next(&when))
+		xsmcSetNumber(xsResult, when * 1000.0);
+}
+
+void xs_global_quietTime_get(xsMachine *the)
+{
+	xsmcSetBoolean(xsResult, sys_do_not_disturb_is_active());
+}
+
+void xs_global_muted_get(xsMachine *the)
+{
+	xsmcSetBoolean(xsResult, speaker_is_muted());
+}
+
 void xs_global_light(xsMachine *the)
 {
 	if (0 == xsmcArgc)
 		app_light_enable_interaction();
+	else if (xsReferenceType == xsmcTypeOf(xsArg(0))) {
+		int r = 0, g = 0, b = 0, found = 0;
+		xsmcVars(1);
+		if (xsmcGet(xsVar(0), xsArg(0), xsID_r)) {
+			r = xsmcToInteger(xsVar(0));
+			found = 1;
+		}
+		if (xsmcGet(xsVar(0), xsArg(0), xsID_g)) {
+			g = xsmcToInteger(xsVar(0));
+			found = 1;
+		}
+		if (xsmcGet(xsVar(0), xsArg(0), xsID_b)) {
+			b = xsmcToInteger(xsVar(0));
+			found = 1;
+		}
+		if (found)
+			app_light_set_color_rgb888(((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF));
+		else
+			app_light_set_system_color();
+	}
 	else
 		app_light_enable(xsmcTest(xsArg(0)));
+}
+
+void xs_global_light_isColor_get(xsMachine *the)
+{
+	xsmcSetBoolean(xsResult, platform_has_feature(PlatformFeatureRGBBacklight));
 }
 
 void xs_global_exit(xsMachine *the)

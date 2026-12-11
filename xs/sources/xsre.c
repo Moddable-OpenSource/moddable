@@ -515,7 +515,7 @@ struct sxStateData {
 	txUnsigned flags;
 	txCaptureData* captures;
 	txQuantifierData* quantifiers;
-	txByte data[1];
+	txByte data[];
 };
 
 static txInteger fxFindCharacter(txString input, txInteger offset, txInteger direction, txInteger flags);
@@ -2466,6 +2466,7 @@ txInteger* fxAllocateRegExpData(void* the, txInteger* code)
 #ifndef mxCompile
 	if (the)
 		data = fxNewChunk(the, size);
+	else
 #endif
 	{
 		data = c_malloc(size);
@@ -2720,7 +2721,7 @@ txStateData* fxPopStates(txMachine* the, txStateData* fromState, txStateData* to
 
 txStateData* fxPushState(txMachine* the, txStateData* firstState, txInteger step, txInteger offset, txUnsigned flags, txCaptureData* captures, txInteger captureCount, txQuantifierData* quantifiers, txInteger quantifierCount)
 {
-	txInteger size = sizeof(txStateData) - 1 + (captureCount * sizeof(txCaptureData)) + (quantifierCount * sizeof(txQuantifierData));
+	txInteger size = sizeof(txStateData) + (captureCount * sizeof(txCaptureData)) + (quantifierCount * sizeof(txQuantifierData));
 	txStateData* state = C_NULL;
 	if (the && ((firstState == C_NULL) || (firstState->the != C_NULL))) {
 		txByte* current = (txByte*)firstState;

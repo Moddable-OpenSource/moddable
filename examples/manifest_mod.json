@@ -49,7 +49,17 @@
 				"USE_USB": "2"
 			}
 		},
+		"esp32/lilygo_tcircle_s3": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
 		"esp32/lilygo_tdisplay_s3": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/lilygo_tdisplay_s3_amoled_143": {
 			"build": {
 				"USE_USB": "2"
 			}
@@ -156,6 +166,11 @@
 				"USE_USB": "2"
 			}
 		},
+		"esp32/m5stopwatch": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
 		"esp32/m5stick_c": {
 			"build": {
 				"UPLOAD_SPEED": "1500000",
@@ -169,6 +184,11 @@
 			}
 		},
 		"esp32/moddable_six": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/nesso_n1": {
 			"build": {
 				"USE_USB": "2"
 			}

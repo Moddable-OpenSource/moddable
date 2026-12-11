@@ -47,6 +47,11 @@ extern uint8_t _MODPREF_start;
 
 #define kBufferSize (64)
 
+#ifndef kFlashWriteAlign
+	#define kFlashWriteAlign (4)
+#endif
+#define storageAlign(x) (((x) + (kFlashWriteAlign - 1)) & ~(kFlashWriteAlign - 1))
+
 #define kStorageFormatOffset 0x80
 
 #define kPrefsTypeBoolean 1
@@ -143,7 +148,7 @@ static uint8_t findEntryOffset(const char *domain, const char *key, uint32_t *en
 	}
 
 	endOffset = offset + kFlashSectorSize;
-	offset += sizeof(uint32_t);
+	offset += kFlashWriteAlign;
 	while (offset < endOffset) {
 		uint8_t *b = buffer;
 		uint8_t match;
@@ -189,7 +194,7 @@ static uint8_t findEntryOffset(const char *domain, const char *key, uint32_t *en
 		else if (match)
 			match = 0;
 		offset += valueSize;
-		offset = (offset + 3) & ~3;
+		offset = storageAlign(offset);
 		*entrySize = offset - *entryOffset;
 		if (match)
 			return 1;
@@ -230,7 +235,7 @@ static uint8_t writeEntry(const char *domain, const char *key, uint8_t format, c
 	uint8_t isVariable = (kIOFormatBuffer == format) || (kIOFormatString == format);
 
 	prefSize = (c_strlen(domain) + 1) + (c_strlen(key) + 1) + 1 + byteCount + (isVariable ? 2 : 0);
-	prefSize = (prefSize + 3) & ~3;
+	prefSize = storageAlign(prefSize);
 	if ((prefSize > sizeof(buffer)) || (byteCount > 63))
 		return 0;
 
@@ -253,8 +258,8 @@ static uint8_t writeEntry(const char *domain, const char *key, uint8_t format, c
 
 		*(uint32_t *)buffer = kStorageMagic;
 		modSPIWrite(dstOffset, sizeof(uint32_t), buffer);
-		dstOffset += sizeof(uint32_t);
-		srcOffset += sizeof(uint32_t);
+		dstOffset += kFlashWriteAlign;
+		srcOffset += kFlashWriteAlign;
 
 		while (srcOffset < prefsEnd) {
 			uint8_t *b = buffer;
@@ -280,7 +285,7 @@ static uint8_t writeEntry(const char *domain, const char *key, uint8_t format, c
 				b += compactEntrySize;
 				compactEntrySize += c_strlen((char *)b) + 1;
 				compactEntrySize += getEntryValueSize(buffer + compactEntrySize);
-				compactEntrySize = (compactEntrySize + 3) & ~3;
+				compactEntrySize = storageAlign(compactEntrySize);
 				modSPIWrite(dstOffset, compactEntrySize, buffer);
 				dstOffset += compactEntrySize;
 				srcOffset += compactEntrySize;
@@ -342,7 +347,7 @@ void xs_storageIterator_constructor(xsMachine *the)
 
 	for (int pass = 0; pass < 2; pass++) {
 		uint32_t bytesNeeded = 0, keyOffset = 0;
-		uint32_t offset = startOffset + sizeof(uint32_t);
+		uint32_t offset = startOffset + kFlashWriteAlign;
 		uint32_t endOffset = startOffset + kFlashSectorSize;
 
 		while (offset < endOffset) {
@@ -390,7 +395,7 @@ void xs_storageIterator_constructor(xsMachine *the)
 				modSPIRead(offset, kBufferSize, buffer);
 				offset += getEntryValueSize(buffer);
 			}
-			offset = (offset + 3) & ~3;
+			offset = storageAlign(offset);
 		}
 
 	passDone:

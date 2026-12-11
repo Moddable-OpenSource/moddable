@@ -7,6 +7,9 @@ set(CMAKE_OBJECT_PATH_MAX 1024)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(moddable)
 
+# when built with sysbuild, variables from the command line are in the sysbuild cache
+zephyr_get(MODDABLE_BUILD_DIR SYSBUILD LOCAL)
+
 # export all the flags used by zephyr
 zephyr_get_include_directories_for_lang_as_string(       C includes)
 zephyr_get_system_include_directories_for_lang_as_string(C system_includes)

@@ -57,7 +57,8 @@ class AppInfo {
 const state = {};		// for mutable runtime state
 
 const blockedWatchFace = Object.freeze([
-	"pebble/button"
+	"pebble/button",
+	"embedded:io/audio/in"
 ]);
 
 globalThis.device = Object.freeze({
@@ -93,7 +94,7 @@ globalThis.device = Object.freeze({
 	},
 	keyValue: {
 		open(options) {
-			if (undefined === options?.path)
+			if (undefined === options.path)
 				throw new Error("path required")
 			return keyValue.open({
 				...options,

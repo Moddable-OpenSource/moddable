@@ -5,32 +5,78 @@ flags: [async]
 
 const DigitalBank = device.io.DigitalBank;
 
-// Note: pin numbers can be changed, but the tests below assume that 
-// input pin numbers are 1 less than corresponding output pin numbers
+const pairs = [
+	[$TESTMC.config.digital[0], $TESTMC.config.digital[1]],
+	[$TESTMC.config.digital[2], $TESTMC.config.digital[3]]
+];
 
-const INPUT_PIN_1 = $TESTMC.config.digital[0];
-const OUTPUT_PIN_1 = $TESTMC.config.digital[1];
+function bit(pin) {
+	return 1 << (pin & 31);
+}
+function bankOf(pin) {
+	return pin >> 5;
+}
+function openOutputs(pins) {
+	const groups = new Map();
+	for (const pin of pins) {
+		const bank = bankOf(pin);
+		let group = groups.get(bank);
+		if (!group)
+			groups.set(bank, group = {mask: 0});
+		group.mask |= bit(pin);
+	}
+	const opened = [];
+	for (const [bank, group] of groups) {
+		const options = {pins: group.mask, mode: DigitalBank.Output};
+		if (bank)
+			options.bank = bank;
+		const io = new DigitalBank(options);
+		io.write(0);
+		opened.push({bank, io});
+	}
+	return opened;
+}
+function writeHigh(groups, pins, high) {
+	for (const group of groups) {
+		let mask = 0;
+		for (const pin of pins) {
+			if ((bankOf(pin) === group.bank) && high.includes(pin))
+				mask |= bit(pin);
+		}
+		group.io.write(mask);
+	}
+}
 
-const INPUT_PIN_2 = $TESTMC.config.digital[2];
-const OUTPUT_PIN_2 = $TESTMC.config.digital[3];
+const inputs = pairs.map(pair => pair[0]);
+const seen = new Set();
+const groups = new Map();
+for (const pin of inputs) {
+	const bank = bankOf(pin);
+	let group = groups.get(bank);
+	if (!group)
+		groups.set(bank, group = {mask: 0});
+	group.mask |= bit(pin);
+}
+for (const [bank, group] of groups) {
+	const options = {
+		pins: group.mask,
+		rises: group.mask,
+		mode: DigitalBank.Input,
+		onReadable(triggers) {
+			for (const pin of inputs) {
+				if ((bankOf(pin) === bank) && (triggers & bit(pin)))
+					seen.add(pin);
+			}
+			if (inputs.every(pin => seen.has(pin)))
+				$DONE();
+		}
+	};
+	if (bank)
+		options.bank = bank;
+	new DigitalBank(options);
+}
 
-const output = new DigitalBank({
-   pins: (1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_2),
-   mode: DigitalBank.Output
-});
-output.write(0);
-
-const input = new DigitalBank({
-   pins: (1 << INPUT_PIN_1) | (1 << INPUT_PIN_2),
-   rises: (1 << INPUT_PIN_1) | (1 << INPUT_PIN_2),
-   mode: DigitalBank.Input,
-   onReadable(triggers) {
-      if (triggers == ((1 << INPUT_PIN_1) | (1 << INPUT_PIN_2)))
-         $DONE();
-      else
-         $DONE(`Pins ${INPUT_PIN_1} and ${INPUT_PIN_2} should have been triggered`);
-   }
-});
-
-output.write((1 << OUTPUT_PIN_1) | (1 << OUTPUT_PIN_2));
-$TESTMC.timeout(100, "`onReadable` should have been triggered");     
+const outputs = pairs.map(pair => pair[1]);
+const outputBanks = openOutputs(outputs);
+writeHigh(outputBanks, outputs, outputs);
+$TESTMC.timeout(100, "`onReadable` should have been triggered");

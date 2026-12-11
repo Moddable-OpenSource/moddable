@@ -86,11 +86,12 @@ class HTTPClient {
 				throw new Error("not writable");
 
 			if (undefined === buffer) {
-				if (true === current.sending) {
-					client.#state = "endOfBody";
-					return;
-				}
-				throw new Error("no buffer");
+				if (true !== current.sending)
+					throw new Error("no buffer");
+
+				client.#state = "endOfBody";
+				client.#write();		// writable, so the end of the body goes now
+				return 0;
 			}
 
 			if (buffer.byteLength > (state.messages.output - bufferOverhead))
@@ -158,7 +159,7 @@ class HTTPClient {
 		});
 	}
 	close () {
-		const i = state.clients.indexOf(this);
+		const i = state.clients?.indexOf(this) ?? -1;
 		if (i >= 0) {
 			state.clients.splice(i, 1);
 			if (0 === state.clients.length) {
@@ -231,10 +232,15 @@ class HTTPClient {
 					else {
 						item.value[0] = item.value[0].toLowerCase();
 						item.value[1] = item.value[1].toString();
-						if ("content-length" === item.value[0])
+						if ("content-length" === item.value[0]) {
 							current.sending = parseInt(item.value[1]);
-						else if (("transfer-encoding" === item.value[0]) && ("chunked" === item.value[1].toLowerCase()))
-							current.sending = true;		// unknown length
+							break;
+						}
+						if ("transfer-encoding" === item.value[0]) {
+							if ("chunked" === item.value[1].toLowerCase())
+								current.sending = true;		// unknown length
+							break;
+						}
 						this.#remain = ArrayBuffer.fromString(`${item.value[0]}:${item.value[1]}\n`);
 						this.#remain = new Uint8Array(this.#remain);
 						this.#remain.part = 3;
@@ -272,8 +278,10 @@ class HTTPClient {
 		switch (this.#state) {
 				case "receiveStatus":
 					current.status = message.get(BASE + 6);
-					if (current.status < 0)
-						this.#done("fail " + current.status);
+					if (undefined === current.status)		// the phone could not make the request
+						return void this.#error("fail " + message.get(BASE + 9));
+					else if (current.status < 0)
+						return void this.#error("fail " + current.status);
 					else {
 						this.#state = "receiveHeaders";
 						current.headers = [];
@@ -315,7 +323,7 @@ class HTTPClient {
 						}
 
 						if (0 !== message.get(BASE + 9))
-								this.#done("bad state");
+							this.#error("bad state");
 						else
 							this.#done();
 						} break;
@@ -325,13 +333,22 @@ class HTTPClient {
 					break;
 		}			
 	}
-	#done(error) {
-		if (error) {
-			trace("HTTP error: " + error);
-			this.#current.onError?.call(this.#current.request, error);
+	#error(error) {
+		trace("HTTP error: " + error);
+		const onError = this.#options.onError;
+		this.close();
+		try {
+			onError?.call(this, new Error(error));
 		}
-		else
+		catch {
+		}
+	}
+	#done() {
+		try {
 			this.#current.onDone?.call(this.#current.request);
+		}
+		catch {
+		}
 
 		this.#current = this.#headers = undefined;
 		this.#state = "connected";

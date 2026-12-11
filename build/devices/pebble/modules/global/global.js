@@ -40,6 +40,9 @@ const events = Object.freeze([
 		"didFocus",
 		"wakeup",
 		"health",
+		"notifications",
+		"darkMode",
+		"backlight",
 ]);
 
 const offset = 50;		// Pebble Timer callbacks can be early... that's really bad for a watchface. So, we schedule them late by this number of milliseconds to ensure they fall in the next interval (usually second)
@@ -48,6 +51,9 @@ function obstructed() { return native("xs_global_obstructed").call(this); };
 function focus() { return native("xs_global_focus").call(this); };
 function wakeup() { return native("xs_global_wakeup").call(this); };
 function health() { return native("xs_global_health").call(this); };
+function notifications() { return native("xs_global_notifications").call(this); };
+function darkMode() { return native("xs_global_darkMode").call(this); };
+function backlight() { return native("xs_global_backlight").call(this); };
 
 export class Pebble {
 	#events = new Map;
@@ -85,6 +91,36 @@ export class Pebble {
 
 			case 9:		// "health":
 				health(true);
+				break;
+
+			case 10:	// "notifications":
+				if (!e.length)
+					notifications(true);
+
+				// always deliver the current count immediately
+				Timer.set(() => {
+					callback(notifications());
+				});
+				break;
+
+			case 11:	// "darkMode":
+				if (!e.length)
+					darkMode(true);
+
+				// always deliver the current state immediately
+				Timer.set(() => {
+					callback(darkMode());
+				});
+				break;
+
+			case 12:	// "backlight":
+				if (!e.length)
+					backlight(true);
+
+				// always deliver the current state immediately
+				Timer.set(() => {
+					callback(backlight());
+				});
 				break;
 
 			default:
@@ -162,6 +198,18 @@ export class Pebble {
 				health(false);
 				break;
 
+			case "notifications":
+				notifications(false);
+				break;
+
+			case "darkMode":
+				darkMode(false);
+				break;
+
+			case "backlight":
+				backlight(false);
+				break;
+
 			default:
 				this.#schedule();		// only needed for time events
 				break;
@@ -211,8 +259,19 @@ export class Pebble {
 	get firmwareVersion() {return native("xs_global_firmwareVersion_get").call(this);}
 	get launch() {return native("xs_global_launch_get").call(this);}
 	get wake() {return native("xs_global_wake_get").call(this);}
+	get alarm() {return native("xs_global_alarm_get").call(this);}
+	get quietTime() {return native("xs_global_quietTime_get").call(this);}
+	get muted() {return native("xs_global_muted_get").call(this);}
 
 	exit(reason) { return native("xs_global_exit").call(this, reason); }
+
+	static {
+		const light = Object(this.prototype.light);
+		Object.defineProperty(light, "isColor", {
+			get() { return native("xs_global_light_isColor_get").call(this); }
+		});
+		this.prototype.light = light;
+	}
 }
 
 export default Pebble;

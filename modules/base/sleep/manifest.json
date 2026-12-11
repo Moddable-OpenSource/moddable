@@ -4,11 +4,6 @@
 	},
 	"preload": "sleep",
 	"platforms": {
-		"gecko": {
-			"modules": {
-				"*": "$(MODULES)/base/sleep/gecko/*"
-			}
-		},
 		"...": {
 			"error": "Sleep module unsupported"
 		}

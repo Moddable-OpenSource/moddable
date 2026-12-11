@@ -4,8 +4,9 @@
 	},
 	"include": [
 		"$(MODDABLE)/examples/manifest_base.json",
-		"$(MODULES)/web/streams/all",
-		"$(MODULES)/web/streams/websocket"
+		"$(MODDABLE)/examples/manifest_net.json",
+		"$(MODDABLE)/modules/web/streams/all",
+		"$(MODDABLE)/modules/web/streams/websocket"
 	],
 	"defines": {
 		"main": {

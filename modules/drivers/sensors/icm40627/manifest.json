@@ -1,0 +1,8 @@
+{
+	"modules": {
+		"embedded:sensor/Accelerometer-Gyroscope/ICM40627": "$(MODDABLE)/modules/drivers/sensors/icm40627/icm40627"
+	},
+	"preload": [
+		"embedded:sensor/Accelerometer-Gyroscope/ICM40627"
+	]
+}

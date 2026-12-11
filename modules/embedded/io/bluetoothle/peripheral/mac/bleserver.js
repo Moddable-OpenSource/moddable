@@ -30,13 +30,16 @@ class GATTServerConnection extends Native("BLEServerConnection_destructor") {
 
 class GATTServerCharacteristic extends Native("BLEServerCharacteristic_destructor") {
 	constructor() {throw new Error};
+	get uuid() { return native("BLEServerCharacteristic_get_uuid").call(this); }
 }
 
 class GATTServer extends Native("BLEServer_destructor") {
 	constructor(options) {
 		super();
+		if ("target" in options)
+			this.target = options.target;
 		native("BLEServer_build").call(this, options, GATTServerConnection.prototype, GATTServerCharacteristic.prototype);
-		const services = options.services;
+		const services = options.services ?? [];
 		for (let i = 0; i < services.length; i++) {
 			const service = services[i];
 			const uuid = service.uuid;
@@ -62,7 +65,8 @@ class GATTServer extends Native("BLEServer_destructor") {
 	static properties = Object.freeze({
 		broadcast: (1 << 0),
 		read: (1 << 1),
-		writeWithOutResponse: (1 << 2),
+		writeWithOutResponse: (1 << 2),		// obsolete
+		writeWithoutResponse: (1 << 2),
 		write: (1 << 3),
 		notify: (1 << 4),
 		indicate: (1 << 5),
@@ -80,6 +84,14 @@ class GATTServer extends Native("BLEServer_destructor") {
 		
 		writeEncrypted: (1 << 11) | (1 << 3),
 		writeAuthenticated: (1 << 11) | (1 << 3), // same as writeEncrypted on macOS
+	});
+
+	static advertise = Object.freeze({
+		limitedDiscoverable: (1 << 0),
+		generalDiscoverable: (1 << 1),
+		bleOnly: (1 << 2),
+		dualModeController: (1 << 3),
+		dualModeHost: (1 << 4)
 	});
 
 	static {

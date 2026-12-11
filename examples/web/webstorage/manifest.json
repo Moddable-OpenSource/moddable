@@ -1,0 +1,10 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(EMBEDDED)/storage/key-value",
+		"$(MODDABLE)/modules/web/webstorage"
+	],
+	"modules": {
+		"*": "./main"
+	}
+}

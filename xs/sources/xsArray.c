@@ -994,18 +994,25 @@ void fxArrayLengthGetter(txMachine* the)
 void fxArrayLengthSetter(txMachine* the)
 {
 	txSlot* instance = fxToInstance(the, mxThis);
-	txSlot* array;
+	txSlot* array = C_NULL;
 	txIndex length;
-	while (instance) {
-		if (instance->flag & XS_EXOTIC_FLAG) {
-			array = instance->next;
-			if (array->ID == XS_ARRAY_BEHAVIOR)
-				break;
-		}
-		instance = fxGetPrototype(the, instance);
+	
+	if (instance->flag & XS_EXOTIC_FLAG) {
+		array = instance->next;
+		if (array->ID != XS_ARRAY_BEHAVIOR)
+			array = C_NULL;
 	}
-	if (!instance)
+	if (!array) {
+		txSlot* property = mxBehaviorSetProperty(the, instance, mxID(_length), 0, XS_OWN);
+		if (property) {
+			txSlot* value =  mxArgv(0);
+			property->kind = value->kind;
+			property->value = value->value;
+		}
+		else if (the->frame->next->flag & XS_STRICT_FLAG)
+			mxTypeError("set length: not extensible");
 		return;
+	}
 #if mxAliasInstance
 	if (instance->ID) {
 		txSlot* alias = the->aliasArray[instance->ID];
@@ -1591,7 +1598,7 @@ void fx_Array_prototype_at(txMachine* the)
 	if (c_isnan(index) || (index == 0))
 		index = 0;
 	if (index < 0)
-		index = length + index;
+		index += length;
 	if ((0 <= index) && (index < length)) {
 		mxPushSlot(mxThis);
 		mxPushNumber(index);
@@ -3158,11 +3165,11 @@ void fx_Array_prototype_with(txMachine* the)
 {
 	txNumber LENGTH = fxGetArrayLength(the, mxThis), INDEX;
 	txIndex length, index, i;
-	if (LENGTH > 0xFFFFFFFF)
-		mxRangeError("array overflow");
 	INDEX = fxArgToRelativeIndex(the, 0, 0, LENGTH);
 	if ((INDEX < 0) || (LENGTH <= INDEX))
 		mxRangeError("invalid index");
+	if (LENGTH > 0xFFFFFFFF)
+		mxRangeError("array overflow");
 	length = (txIndex)LENGTH;
 	fxNewArray(the, length);
 	mxPullSlot(mxResult);

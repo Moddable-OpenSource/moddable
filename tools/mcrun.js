@@ -91,7 +91,7 @@ class MakeFile extends MAKEFILE {
 		this.write("MANIFEST =");
 		for (var result in tool.manifests.already) {
 			this.write(" \\\n\t");
-			this.write(result);
+			this.write(this.escapePathSpaces(result));
 		}
 		this.line("");
 		this.write("STRIPS =");
@@ -507,7 +507,7 @@ export default class extends Tool {
 
 		this.filterRun(this.manifest.run);
 		this.creation = null;
-		this.defines = null;
+		this.defines = this.manifest.defines;
 		this.preloads = null;
 		this.recipes = null;
 		this.strip = this.manifest.strip;

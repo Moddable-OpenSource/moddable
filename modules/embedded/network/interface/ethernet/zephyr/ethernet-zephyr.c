@@ -122,7 +122,7 @@ void xs_ethernet_close(xsMachine *the)
 	net_mgmt_del_event_callback(&eth->callbackIPv4);
 	xs_ethernet_destructor(eth);
 	xsmcSetHostData(xsThis, C_NULL);
-	xsSetHostDestructor(xsThis, C_NULL);
+	xsmcSetHostDestructor(xsThis, C_NULL);
 }
 
 static void ethernetConnectDeliver(void *the, void *refcon, uint8_t *msgIn, uint16_t msgLen)

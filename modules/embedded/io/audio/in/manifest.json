@@ -24,6 +24,12 @@
 				"embedded:io/audio/in": "./win/audioin"
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"*": "$(EMBEDDED)/common/builtinCommon",
+				"embedded:io/audio/in": "./gecko2/audioin"
+			}
+		},
 		"esp32": {
 			"modules": {
 				"*": "$(EMBEDDED)/common/builtinCommon",
@@ -33,6 +39,11 @@
 				{ "idf": "esp_driver_i2s" },
 				{ "idf": "esp_adc" }
 			]
+		},
+		"pebble": {
+			"modules": {
+				"embedded:io/audio/in": "./pebble/audioin"
+			}
 		},
 		"...": {
 			"error": "Audio In unsupported"

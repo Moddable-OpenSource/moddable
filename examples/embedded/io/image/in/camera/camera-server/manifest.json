@@ -1,0 +1,13 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(MODDABLE)/examples/manifest_net.json",
+		"$(EMBEDDED)/network/http/server",
+		"$(EMBEDDED)/io/image/in/camera",
+		"$(COMMODETTO)/manifest_bitmap.json",
+		"$(MODDABLE)/modules/network/net"
+	],
+	"modules": {
+		"*": "./main"
+	}
+}

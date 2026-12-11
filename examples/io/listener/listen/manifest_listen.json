@@ -1,13 +1,10 @@
 {
 	"include": [
-		"$(MODDABLE)/modules/data/headers",
-		"$(MODDABLE)/modules/data/url",
-		"$(EMBEDDED)/network/http/server"
+		"$(MODDABLE)/modules/network/http-listen"
 	],
-	"modules": {
-		"*": "./listen"
-	},
-	"preload": [
-		"listen"
-	]
+	"platforms": {
+		"...": {
+			"warning": "listen manifest moved to $(MODDABLE)/modules/network/http-listen"
+		}
+	}
 }

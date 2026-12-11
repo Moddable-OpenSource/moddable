@@ -1,0 +1,12 @@
+{
+	"build": {
+		"NAME": "analog-io"
+	},
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(EMBEDDED)/io/analog"
+	],
+	"modules": {
+		"*": "./main"
+	}
+}

@@ -35,13 +35,19 @@ declare module "embedded:crypt/cipher" {
     tagLength?: number;
     padding?: CipherPadding;
   }
-  interface RSACipherOptions {
-    algorithm: RSACipherAlgorithm;
+  interface RSAOAEPCipherOptions {
+    algorithm: "RSA-OAEP";
     key: Key;
     direction: CipherDirection;
-    hash?: "MD5" | "SHA-1" | "SHA-224" | "SHA-256" | "SHA-384" | "SHA-512";
+    hash: "MD5" | "SHA-1" | "SHA-224" | "SHA-256" | "SHA-384" | "SHA-512";
     label?: ByteBuffer;
   }
+  interface RSAPKCS1CipherOptions {
+    algorithm: "RSAES-PKCS1-v1_5";
+    key: Key;
+    direction: CipherDirection;
+  }
+  type RSACipherOptions = RSAOAEPCipherOptions | RSAPKCS1CipherOptions;
   interface CipherResetOptions {
     iv?: ByteBuffer;
     additionalData?: ByteBuffer;

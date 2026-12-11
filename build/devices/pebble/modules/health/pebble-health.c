@@ -217,6 +217,22 @@ void xs_health_heartrate_get_expiration(xsMachine *the)
 	xsmcSetUnsigned(xsResult, (xsUnsignedValue)seconds * 1000);
 }
 
+void xs_health_heartrate_set_variability_sample_period(xsMachine *the)
+{
+	time_t seconds = SECONDS_FROM_MS(xsmcToNumber(xsArg(0)));
+	if (seconds > UINT16_MAX)
+		seconds = UINT16_MAX;
+	if (!health_service_set_hrv_sample_period((uint16_t)seconds))
+		xsUnknownError("set_hrv_sample_period failed");
+}
+
+void xs_health_heartrate_get_variability(xsMachine *the)
+{
+	uint16_t interval = health_service_peek_hrv_ppi_ms();
+	if (interval)
+		xsmcSetInteger(xsResult, interval);
+}
+
 void xs_health_history_minute(xsMachine *the)
 {
 	xsmcVars(2);

@@ -1,0 +1,11 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(EMBEDDED)/io/digital",
+		"$(EMBEDDED)/io/i2c",
+		"$(MODDABLE)/modules/drivers/peripherals/mcp23x17"
+	],
+	"modules": {
+		"*": "./main"
+	}
+}

@@ -23,7 +23,11 @@
 #include "mc.xs.h"      // for xsID_ values
 #include "builtinCommon.h"
 
-#include "services/settings/settings_file.h"
+#include <errno.h>
+
+#include <pbl/settings/settings.h>
+
+#include "moddableAppState.h"
 
 struct xsStorageIteratorRecord {
 	struct xsStorageIteratorRecord *next;
@@ -32,8 +36,21 @@ struct xsStorageIteratorRecord {
 typedef struct xsStorageIteratorRecord xsStorageIteratorRecord;
 typedef struct xsStorageIteratorRecord *xsStorageIterator;
 
+/*
+	PebbleOS allows a settings file to be open once. Instances that open the same
+	path share one open file, counted here and listed from the app state.
+*/
+struct xsSharedStoreRecord {
+	struct xsSharedStoreRecord	*next;
+	uint32_t					count;
+	struct pbl_settings_file	file;
+	char						path[];
+};
+typedef struct xsSharedStoreRecord xsSharedStoreRecord;
+typedef struct xsSharedStoreRecord *xsSharedStore;
+
 struct xsDirectoryRecord {
-	SettingsFile	file;
+	xsSharedStore	store;
 	uint8_t			format;
 	uint8_t			readOnly:1;
 	uint8_t			isPebbleNative:1;		// no type information saved in entries
@@ -47,9 +64,9 @@ typedef struct xsDirectoryRecord *xsDirectory;
 
 #define throwIf(a) _throwIf(the, a)
 
-static void _throwIf(xsMachine *the, status_t err)
+static void _throwIf(xsMachine *the, int err)
 {
-	if (S_SUCCESS != err)
+	if (err)
 		xsUnknownError("key-value error");
 }
 
@@ -57,12 +74,12 @@ static void _throwIf(xsMachine *the, status_t err)
 	Storage Iterator
 */
 
-static bool addOne(SettingsFile *file, SettingsRecordInfo *info, void *context)
+static bool addOne(struct pbl_settings_file *file, struct pbl_settings_record *info, void *context)
 {
 	xsStorageIterator *head = context;
 	xsStorageIterator item = c_malloc(sizeof(xsStorageIteratorRecord) + info->key_len + 1);
 	item->next = *head;
-	info->get_key(file, item->key, info->key_len);
+	pbl_settings_read_key(file, item->key, info->key_len);
 	item->key[info->key_len] = 0;
 	*head = item;
 	return true;
@@ -73,7 +90,7 @@ void xs_storageIterator_constructor(xsMachine *the)
 	xsDirectory d = xsmcGetHostChunkValidate(xsArg(0), xs_directorystorage_destructor);
 	xsStorageIterator iterator = C_NULL;
 
-	throwIf(settings_file_each(&d->file, addOne, &iterator));
+	pbl_settings_each(&d->store->file, addOne, &iterator);
 
 	xsmcSetHostData(xsThis, iterator);
 }
@@ -130,8 +147,27 @@ void xs_storageIterator_return(xsMachine *the)
 void xs_directorystorage_destructor(void *data)
 {
 	xsDirectory d = data;
-	if (d)
-		settings_file_close(&d->file);
+	if (!d || !d->store)
+		return;
+
+	xsSharedStore store = d->store;
+	store->count -= 1;
+	if (store->count)
+		return;
+
+	// the last instance closed: unlist and close the file
+	xsSharedStore walker = getModdableAppState(keyValueStores), prev = C_NULL;
+	while (walker && (walker != store)) {
+		prev = walker;
+		walker = walker->next;
+	}
+	if (prev)
+		prev->next = store->next;
+	else if (walker)
+		setModdableAppState(keyValueStores, store->next);
+
+	pbl_settings_close(&store->file);
+	c_free(store);
 }
 
 void xs_directorystorage_close(xsMachine *the)
@@ -148,13 +184,14 @@ void xs_directorystorage_close(xsMachine *the)
 
 void xs_directorystorage_open(xsMachine *the)
 {
-	char domain[64];
+	char path[sizeof("/") + 64] = "/";
+	char *domain = path + sizeof("/") - 1;
 	xsDirectoryRecord d = {0};
 
 	xsmcVars(1);
 	if (!xsmcGet(xsVar(0), xsArg(0), xsID_path))
 		xsUnknownError("no path");
-	xsmcToStringBuffer(xsVar(0), domain, sizeof(domain));
+	xsmcToStringBuffer(xsVar(0), domain, 64);
 	size_t length = c_strlen(domain);
 	if (0 == length) xsUnknownError("invalid");
 	if ('/' == domain[length - 1])
@@ -177,9 +214,34 @@ void xs_directorystorage_open(xsMachine *the)
 	if ((kIOFormatInvalid == d.format) || ((kIOFormatBuffer != d.format) && d.isPebbleNative))
 		xsRangeError("unsupported");
 
-	throwIf(settings_file_open(&d.file, domain, 8192));
-
 	xsResult = xsNewHostInstance(xsArg(1));
+
+	// share the open file with the other instances for this path, or open it
+	xsSharedStore store;
+	for (store = getModdableAppState(keyValueStores); store; store = store->next) {
+		if (0 == c_strcmp(store->path, path))
+			break;
+	}
+	if (store)
+		store->count += 1;
+	else {
+		store = c_calloc(1, sizeof(xsSharedStoreRecord) + c_strlen(path) + 1);
+		if (!store)
+			xsUnknownError("no memory");
+
+		int err = pbl_settings_open(&store->file, path, 8192);
+		if (err) {
+			c_free(store);
+			throwIf(err);
+		}
+
+		c_strcpy(store->path, path);
+		store->count = 1;
+		store->next = getModdableAppState(keyValueStores);
+		setModdableAppState(keyValueStores, store);
+	}
+	d.store = store;
+
 	xsmcSetHostChunk(xsResult, &d, sizeof(d));
 }
 
@@ -192,8 +254,8 @@ void xs_directorystorage_delete(xsMachine *the)
 	if (d->readOnly)
 		xsUnknownError("read-only");
 
-	status_t err = settings_file_delete(&d->file, key, c_strlen(key));
-	if (E_DOES_NOT_EXIST == err) err = S_SUCCESS;
+	int err = pbl_settings_delete(&d->store->file, key, c_strlen(key));
+	if (-ENOENT == err) err = 0;
 	throwIf(err);
 }
 
@@ -205,19 +267,19 @@ void xs_directorystorage_read(xsMachine *the)
 	xsDirectory d = (xsDirectory)xsmcGetHostChunkValidate(xsThis, xs_directorystorage_destructor);
 	uint8_t format = d->format;
 
-	int size = settings_file_get_len(&d->file, key, c_strlen(key));
+	int size = pbl_settings_get_len(&d->store->file, key, c_strlen(key));
 	if (0 == size)
 		return;
 
 	if (d->isPebbleNative) {
 		void *buffer = xsmcSetArrayBuffer(xsResult, NULL, size);
 		d = (xsDirectory)xsmcGetHostChunk(xsThis);
-		throwIf(settings_file_get(&d->file, key, c_strlen(key), buffer, size));
+		throwIf(pbl_settings_get(&d->store->file, key, c_strlen(key), buffer, size));
 		return;
 	}
 
 	uint8_t *buffer = c_malloc(size + 1);		// xsTry / xsCatch to clean 
-	throwIf(settings_file_get(&d->file, key, c_strlen(key), buffer, size));
+	throwIf(pbl_settings_get(&d->store->file, key, c_strlen(key), buffer, size));
 	if (format != buffer[0]) {
 		c_free(buffer);
 		xsTypeError("mismatch");
@@ -269,7 +331,7 @@ void xs_directorystorage_write(xsMachine *the)
 		void *data;
 		xsUnsignedValue dataSize;
 		xsmcGetBufferReadable(xsArg(1), &data, &dataSize);
-		throwIf(settings_file_set(&d->file, key, c_strlen(key), data, dataSize));
+		throwIf(pbl_settings_set(&d->store->file, key, c_strlen(key), data, dataSize));
 		return;
 	}
 
@@ -289,7 +351,7 @@ void xs_directorystorage_write(xsMachine *the)
 			}
 			buf[0] = kIOFormatBuffer;
 			c_memmove(&buf[1], data, length);
-			err = settings_file_set(&d->file, key, c_strlen(key), buf, length + 1);
+			err = pbl_settings_set(&d->store->file, key, c_strlen(key), buf, length + 1);
 		} break;
 
 		case kIOFormatString: {
@@ -306,7 +368,7 @@ void xs_directorystorage_write(xsMachine *the)
 			buf[0] = kIOFormatString;
 			c_memmove(&buf[1], data, length);
 			d = (xsDirectory)xsmcGetHostChunkValidate(xsThis, xs_directorystorage_destructor);		// refresh as xsmcToString could move / close
-			err = settings_file_set(&d->file, key, c_strlen(key), buf, length + 1);
+			err = pbl_settings_set(&d->store->file, key, c_strlen(key), buf, length + 1);
 		} break;
 
 		default:

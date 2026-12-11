@@ -34,35 +34,42 @@ class GATTServerConnection extends Native("xs_gattserverconnection_destructor") 
 
 class GATTServerCharacteristic extends Native("xs_gattservercharacteristic_destructor") {
 	constructor() {throw new Error};
+	get uuid() { return native("xs_gattservercharacteristic_get_uuid").call(this); }
 }
 
 class GATTServer extends Native("xs_gattserver_destructor") {
 	constructor(options) {
 		super();
 		native("xs_gattserver_build").call(this, options, GATTServerConnection.prototype, GATTServerCharacteristic.prototype);
-		const services = options.services;
-		for (let i = 0; i < services.length; i++) {
-			const service = services[i];
-			if ("1800" !== service.uuid) {
-				this.addService(service);
-				continue;
+		try {
+			const services = options.services ?? [];
+			for (let i = 0; i < services.length; i++) {
+				const service = services[i];
+				if ("1800" !== service.uuid) {
+					this.addService(service);
+					continue;
+				}
+				let name, appearance;
+				service.characteristics?.forEach(characteristic => {
+					if ("2a00" === characteristic.uuid) {
+						name = characteristic.value;
+						if (undefined === name)
+							options.onWarning?.(`service 1800, characteristic 2a00 must have static value with NimBLE`);
+					}
+					else if ("2a01" === characteristic.uuid) {
+						appearance = characteristic.value;
+						if (undefined === appearance)
+							options.onWarning?.(`service 1800, characteristic 2a01 must have static value with NimBLE`);
+					}
+					else
+						options.onWarning?.(`service 1800, characteristic ${characteristic} unsupported with NimBLE`);
+				});
+				native("xs_gattserver_configure").call(this, name, appearance);
 			}
-			let name, appearance;
-			service.characteristics?.forEach(characteristic => {
-				if ("2a00" === characteristic.uuid) {
-					name = characteristic.value;
-					if (undefined === name)
-						options.onWarning?.(`service 1800, characteristic 2a00 must have static value with NimBLE`);
-				}
-				else if ("2a01" === characteristic.uuid) {
-					appearance = characteristic.value;
-					if (undefined === appearance)
-						options.onWarning?.(`service 1800, characteristic 2a01 must have static value with NimBLE`);
-				}
-				else
-					options.onWarning?.(`service 1800, characteristic ${characteristic} unsupported with NimBLE`);
-			});
-			native("xs_gattserver_configure").call(this, name, appearance);
+		}
+		catch (e) {		// xs_gattserver_build registered the server: release it so a later constructor can succeed
+			this.close();
+			throw e;
 		}
 	}
 	close() { return native("xs_gattserver_close").call(this); }
@@ -92,7 +99,16 @@ class GATTServer extends Native("xs_gattserver_destructor") {
 		write: (1 << 3),
 		writeAuthenticated: (1 << 13) | (1 << 3),
 		writeEncrypted: (1 << 12) | (1 << 3),
-		writeWithOutResponse: (1 << 2),
+		writeWithOutResponse: (1 << 2),		// obsolete
+		writeWithoutResponse: (1 << 2),
+	});
+
+	static advertise = Object.freeze({
+		limitedDiscoverable: (1 << 0),
+		generalDiscoverable: (1 << 1),
+		bleOnly: (1 << 2),
+		dualModeController: (1 << 3),
+		dualModeHost: (1 << 4)
 	});
 
 	static {
@@ -150,7 +166,7 @@ function convert(ad) {
 				if (ArrayBuffer.isView(value))
 					bytes.set(new Uint8Array(value.buffer, value.byteOffset, value.byteLength), offset);
 				else
-					bytes.set(new Uint8Array(value.buffer), offset);
+					bytes.set(new Uint8Array(value), offset);
 				break;
 
 			case "flags":
@@ -167,7 +183,7 @@ function convert(ad) {
 					buffer.resize(offset + value.byteLength + 2);
 					bytes[offset++] = value.byteLength + 1;
 					bytes[offset++] = name;
-					bytes.set(value, offset);
+					bytes.set(ArrayBuffer.isView(value) ? value : new Uint8Array(value), offset);
 				}
 				else
 					throw new Error("unrecognized " + name);

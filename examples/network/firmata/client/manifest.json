@@ -1,0 +1,18 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(MODDABLE)/examples/manifest_net.json",
+		"$(EMBEDDED)/io/digital",
+		"$(EMBEDDED)/io/serial"
+	],
+	"modules": {
+		"*": [
+			"./main",
+			"./firmataclient"
+		]
+	},
+	"preload": [
+		"main",
+		"firmataclient"
+	]
+}

@@ -23,18 +23,23 @@ interface CompassOptions {
 }
 
 interface CompassConfigureOptions {
+  /** smallest change in heading, in degrees, that calls onSample */
   filter?: number;
 }
 
 interface CompassSample {
+  /** degrees clockwise from magnetic north, from 0 up to 360 */
   heading: number;
 }
 
 declare class Compass implements Disposable {
+  /** false when the watch has no compass; the constructor throws then */
+  static readonly available: boolean;
   constructor(options: CompassOptions);
   close(): void;
   configure(options: CompassConfigureOptions): void;
-  sample(): CompassSample;
+  /** the heading, or undefined when there is no valid one, as while the compass calibrates */
+  sample(): CompassSample | undefined;
   [Symbol.dispose](): void;
 }
 

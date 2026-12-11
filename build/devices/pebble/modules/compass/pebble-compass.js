@@ -25,6 +25,8 @@ class Compass extends Native("xs_compass_destructor") {
 	configure(options) { return native("xs_compass_configure").call(this, options); }
 	sample() { return native("xs_compass_sample").call(this); }
 
+	static get available() { return native("xs_compass_available_get").call(this); }
+
 	static {
 		this.prototype[Symbol.dispose] = this.prototype.close;
 	}

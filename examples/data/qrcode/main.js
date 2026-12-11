@@ -21,18 +21,20 @@ let qr = qrCode({
 });
 let size = qr.size;
 
-// render QR code to screen
-let render = new Poco(screen);
+if (globalThis.screen) {
+	// render QR code to screen
+	let render = new Poco(screen);
 
-let margin = 10;
-let available = Math.min(render.width - (margin * 2), render.height - (margin * 2));
-let pixels = Math.idiv(available, size);
-margin += (available - (pixels * size)) >> 1;
+	let margin = 10;
+	let available = Math.min(render.width - (margin * 2), render.height - (margin * 2));
+	let pixels = Math.idiv(available, size);
+	margin += (available - (pixels * size)) >> 1;
 
-render.begin();
-render.fillRectangle(render.makeColor(255, 255, 255), 0, 0, render.width, render.height);
-render.drawQRCode(qr, margin, margin, pixels, render.makeColor(0, 0, 255));
-render.end();
+	render.begin();
+	render.fillRectangle(render.makeColor(255, 255, 255), 0, 0, render.width, render.height);
+	render.drawQRCode(qr, margin, margin, pixels, render.makeColor(0, 0, 255));
+	render.end();
+}
 
 // trace QR code to console
 const cells = new Uint8Array(qr);

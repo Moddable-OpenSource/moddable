@@ -1,0 +1,18 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(MODDABLE)/examples/manifest_net.json",
+		"$(EMBEDDED)/network/http/server",
+		"$(EMBEDDED)/storage/flash",
+		"$(EMBEDDED)/update",
+		"$(EMBEDDED)/system"
+	],
+	"modules": {
+		"*": "./main"
+	},
+	"defines": {
+		"ota": {
+			"autosplit": 1
+		}
+	}
+}

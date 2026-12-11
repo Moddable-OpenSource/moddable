@@ -1841,7 +1841,7 @@ void fxScopeCodeUsed(txScope* self, txCoder* coder, txUsingContext* context)
 	fxCoderAddBranch(coder, 0, XS_CODE_BRANCH_1, normalTarget);
 	fxCoderAdd(coder, 0, context->catchTarget);
 	fxCoderAddByte(coder, 1, XS_CODE_EXCEPTION);
-	fxCoderAddIndex(coder, 0, XS_CODE_PULL_LOCAL_1, context->exception);
+	fxCoderAddIndex(coder, -1, XS_CODE_PULL_LOCAL_1, context->exception);
 	fxCoderAddInteger(coder, 1, XS_CODE_INTEGER_1, 0);
 	fxCoderAddIndex(coder, -1, XS_CODE_PULL_LOCAL_1, context->selector);
 	fxCoderAddBranch(coder, 0, XS_CODE_BRANCH_1, finallyTarget);
@@ -2154,19 +2154,21 @@ void fxArrayNodeCode(void* it, void* param)
 			while (item) {
 				if (item->description->token == XS_TOKEN_SPREAD) {
 					txInteger iterator = fxCoderUseTemporaryVariable(param);
+					txInteger next = fxCoderUseTemporaryVariable(param);
 					txInteger result = fxCoderUseTemporaryVariable(param);
 					txTargetCode* nextTarget = fxCoderCreateTarget(param);
 					txTargetCode* doneTarget = fxCoderCreateTarget(param);
 					fxNodeDispatchCode(((txSpreadNode*)item)->expression, param);
 					fxCoderAddByte(param, 0, XS_CODE_FOR_OF);
 					fxCoderAddIndex(param, 0, XS_CODE_SET_LOCAL_1, iterator);
-					fxCoderAddByte(param, -1, XS_CODE_POP);
+					fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
+					fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, next);
 					fxCoderAdd(param, 0, nextTarget);
 					fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, iterator);
-					fxCoderAddByte(param, 1, XS_CODE_DUB);
-					fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
+					fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, next);
 					fxCoderAddByte(param, 1, XS_CODE_CALL);
 					fxCoderAddInteger(param, -2, XS_CODE_RUN_1, 0);
+					fxCoderAddByte(param, 0, XS_CODE_CHECK_INSTANCE);
 					fxCoderAddIndex(param, 0, XS_CODE_SET_LOCAL_1, result);
 					fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->doneSymbol);
 					fxCoderAddBranch(param, -1, XS_CODE_BRANCH_IF_1, doneTarget);
@@ -2182,7 +2184,7 @@ void fxArrayNodeCode(void* it, void* param)
 					fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, counter);
 					fxCoderAddBranch(param, 0, XS_CODE_BRANCH_1, nextTarget);
 					fxCoderAdd(param, 1, doneTarget);
-					fxCoderUnuseTemporaryVariables(param, 2);
+					fxCoderUnuseTemporaryVariables(param, 3);
 				}
 				else {
 					if (item->description->token != XS_TOKEN_ELISION) {
@@ -2297,10 +2299,10 @@ void fxArrayBindingNodeCodeAssign(void* it, void* param, txFlag flag)
 	fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, selector);
 	fxCoderAddBranch(param, 0, XS_CODE_CATCH_1, catchTarget);
 	
+	fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, iterator);
+	fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
+	fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, next);
 	if (item) {
-		fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, iterator);
-		fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
-		fxCoderAddIndex(param, 0, XS_CODE_PULL_LOCAL_1, next);
 	
 		while (item && (item->description->token != XS_TOKEN_REST_BINDING)) {
 			stepTarget = fxCoderCreateTarget(param);
@@ -2607,6 +2609,22 @@ void fxChainNodeCode(void* it, void* param)
 	coder->chainTarget = fxCoderCreateTarget(param);
 	fxNodeDispatchCode(self->right, param);
 	fxCoderAdd(param, 0, coder->chainTarget);
+	coder->chainTarget = chainTarget;
+}
+
+void fxChainNodeCodeDelete(void* it, void* param)
+{
+	txUnaryExpressionNode* self = it;
+	txCoder* coder = param;
+	txTargetCode* chainTarget = coder->chainTarget;
+	txTargetCode* doneTarget = fxCoderCreateTarget(param);
+	coder->chainTarget = fxCoderCreateTarget(param);
+	fxNodeDispatchCodeDelete(self->right, param);
+	fxCoderAddBranch(param, 0, XS_CODE_BRANCH_1, doneTarget);
+	fxCoderAdd(param, 0, coder->chainTarget);
+	fxCoderAddByte(param, -1, XS_CODE_POP);
+	fxCoderAddByte(param, 1, XS_CODE_TRUE);
+	fxCoderAdd(param, 0, doneTarget);
 	coder->chainTarget = chainTarget;
 }
 
@@ -3182,8 +3200,8 @@ void fxForNodeCode(void* it, void* param)
 	coder->firstContinueTarget = continueTarget->nextTarget;
 	continueTarget->nextTarget = C_NULL;
 	
+	fxScopeCodeRefresh(self->scope, param);
 	if (self->iteration) {
-		fxScopeCodeRefresh(self->scope, param);
 		self->iteration->flags |= mxExpressionNoValue;
 		fxNodeDispatchCode(self->iteration, param);
 		fxCoderAddByte(param, -1, XS_CODE_POP);
@@ -3242,7 +3260,7 @@ void fxForInForOfNodeCode(void* it, void* param)
 	fxCoderAddByte(param, 0, self->description->code);
 	fxCoderAddIndex(param, 0, XS_CODE_SET_LOCAL_1, iterator);
 	fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
-	fxCoderAddIndex(param, 0, XS_CODE_PULL_LOCAL_1, next);
+	fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, next);
 
 	coder->firstBreakTarget = fxCoderAliasTargets(param, coder->firstBreakTarget);
 	coder->firstContinueTarget = fxCoderAliasTargets(param, coder->firstContinueTarget);
@@ -4303,17 +4321,20 @@ void fxSpreadNodeCode(void* it, void* param, txInteger counter)
 	txTargetCode* nextTarget = fxCoderCreateTarget(param);
 	txTargetCode* doneTarget = fxCoderCreateTarget(param);
 	txInteger iterator;
+	txInteger next;
 	fxNodeDispatchCode(self->expression, param);
 	fxCoderAddByte(param, 0, XS_CODE_FOR_OF);
 	iterator = fxCoderUseTemporaryVariable(param);
+	next = fxCoderUseTemporaryVariable(param);
 	fxCoderAddIndex(param, 0, XS_CODE_SET_LOCAL_1, iterator);
-	fxCoderAddByte(param, -1, XS_CODE_POP);
+	fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
+	fxCoderAddIndex(param, 0, XS_CODE_PULL_LOCAL_1, next);
 	fxCoderAdd(param, 0, nextTarget);
 	fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, iterator);
-	fxCoderAddByte(param, 1, XS_CODE_DUB);
-	fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->nextSymbol);
+	fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, next);
 	fxCoderAddByte(param, 1, XS_CODE_CALL);
 	fxCoderAddInteger(param, -2, XS_CODE_RUN_1, 0);
+	fxCoderAddByte(param, 0, XS_CODE_CHECK_INSTANCE);
 	fxCoderAddByte(param, 1, XS_CODE_DUB);
 	fxCoderAddSymbol(param, 0, XS_CODE_GET_PROPERTY, coder->parser->doneSymbol);
 	fxCoderAddBranch(param, -1, XS_CODE_BRANCH_IF_1, doneTarget);
@@ -4326,7 +4347,7 @@ void fxSpreadNodeCode(void* it, void* param, txInteger counter)
 	fxCoderAddBranch(param, 0, XS_CODE_BRANCH_1, nextTarget);
 	fxCoderAdd(param, 1, doneTarget);
 	fxCoderAddByte(param, -1, XS_CODE_POP);
-	fxCoderUnuseTemporaryVariables(param, 1);
+	fxCoderUnuseTemporaryVariables(param, 2);
 }
 
 void fxStatementNodeCode(void* it, void* param) 
@@ -4610,10 +4631,8 @@ void fxTryNodeCode(void* it, void* param)
 		fxCoderAdd(param, 0, catchTarget);
 		catchTarget = fxCoderCreateTarget(param);
 		fxCoderAddBranch(param, 0, XS_CODE_CATCH_1, catchTarget);
-		if (coder->programFlag) {
-			fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
-			fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
-		}
+		fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
+		fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
 		fxNodeDispatchCode(self->catchBlock, param);
 		fxCoderAddBranch(param, 0, XS_CODE_BRANCH_1, normalTarget);
 	}
@@ -4633,17 +4652,13 @@ void fxTryNodeCode(void* it, void* param)
 	fxCoderAddIndex(param, 0, XS_CODE_SET_LOCAL_1, exception);
 	fxCoderAddByte(param, -1, XS_CODE_POP);
 	if (self->finallyBlock) {
-		if (coder->programFlag) {
-			fxCoderAddByte(param, 1, XS_CODE_GET_RESULT);
-			fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, result);
-			fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
-			fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
-		}
+		fxCoderAddByte(param, 1, XS_CODE_GET_RESULT);
+		fxCoderAddIndex(param, -1, XS_CODE_PULL_LOCAL_1, result);
+		fxCoderAddByte(param, 1, XS_CODE_UNDEFINED);
+		fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
 		fxNodeDispatchCode(self->finallyBlock, param);
-		if (coder->programFlag) {
-			fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, result);
-			fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
-		}		
+		fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, result);
+		fxCoderAddByte(param, -1, XS_CODE_SET_RESULT);
 	}
 	catchTarget = fxCoderCreateTarget(param);
 	fxCoderAddIndex(param, 1, XS_CODE_GET_LOCAL_1, selector);

@@ -9,6 +9,12 @@
 		"mac": {
 			"include": "./mac"
 		},
+		"zephyr": {
+			"include": "./zephyr"
+		},
+		"gecko2": {
+			"include": "./gecko2"
+		},
 		"...": {
 			"error": "ECMA-419 OTA Update unsupported target"
 		}

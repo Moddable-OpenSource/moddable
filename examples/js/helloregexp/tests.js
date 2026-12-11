@@ -15,7 +15,7 @@ prepare("a[a-z]{2,4}", "", "abcdefghi", '["abcde"]');
 prepare("a[a-z]{2,4}?", "", "abcdefghi", '["abc"]');
 prepare("(aa|aabaac|ba|b|c)*", "", "aabaac", '["aaba", "ba"]');
 prepare("(z)((a+)?(b+)?(c))*", "", "zaacbbbcac", '["zaacbbbcac", "z", "ac", "a", undefined, "c"]');
-prepare("(a*)*", "", "b", '["", ""]');
+prepare("(a*)*", "", "b", '["", undefined]');
 prepare("(a*)b\\1+", "", "baaaac", '["b", ""]');
 prepare("(?=(a+))", "", "baaabac", '["", "aaa"]');
 prepare("(?=(a+))a*b\\1", "", "baaabac", '["aba", "a"]');

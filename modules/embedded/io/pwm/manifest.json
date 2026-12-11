@@ -39,6 +39,24 @@
 				"config/pwm": "./config"
 			}
 		},
+		"gecko": {
+			"modules": {
+				"embedded:io/pwm": "$(EMBEDDED)/io/pwm/$(PLATFORM)/*",
+				"*": [
+					"$(EMBEDDED)/common/builtinCommon"
+				],
+				"config/pwm": "./config"
+			}
+		},
+		"gecko2": {
+			"modules": {
+				"embedded:io/pwm": "$(EMBEDDED)/io/pwm/$(PLATFORM)/*",
+				"*": [
+					"$(EMBEDDED)/common/builtinCommon"
+				],
+				"config/pwm": "./config"
+			}
+		},
 		"zephyr": {
 			"modules": {
 				"embedded:io/pwm": "$(EMBEDDED)/io/pwm/$(PLATFORM)/*",

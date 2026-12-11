@@ -24,6 +24,11 @@
 				"embedded:io/audio/out": "./win/audioout"
 			}
 		},
+		"gecko2": {
+			"modules": {
+				"embedded:io/audio/out": "./gecko2/audioout"
+			}
+		},
 		"esp32": {
 			"modules": {
 				"*": "$(EMBEDDED)/common/builtinCommon",
@@ -45,6 +50,11 @@
                     "$(PICO_EXTRAS_DIR)/src/common/pico_util_buffer/*",
                     "$(PICO_EXTRAS_DIR)/src/common/pico_util_buffer/include/"
 				]
+			}
+		},
+		"pebble": {
+			"modules": {
+				"embedded:io/audio/out": "./pebble/audioout"
 			}
 		},
 		"...": {

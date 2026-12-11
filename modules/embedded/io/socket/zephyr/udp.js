@@ -23,8 +23,8 @@ class UDP extends Native("xs_udp_destructor") {
 	close() { return native("xs_udp_close").call(this); }
 	read() { return native("xs_udp_read").call(this); }
 	write() { return native("xs_udp_write").call(this); }
-	// add() { return native("xs_udp_add").call(this); }
-	// remove() { return native("xs_udp_remove").call(this); }
+	add() { return native("xs_udp_add").call(this); }
+	remove() { return native("xs_udp_remove").call(this); }
 
 	get format() {
 		return "buffer";

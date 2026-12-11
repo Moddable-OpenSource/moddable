@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2025  Moddable Tech, Inc.
+ * Copyright (c) 2016-2026  Moddable Tech, Inc.
  *
  *   This file is part of the Moddable SDK.
  * 
@@ -13,13 +13,13 @@
  */
 
 import {} from "piu/MC";
-import Preference from "preference";
 
 const digitsTexture = new Texture("digits.png");
 
 class PortBehavior extends Behavior {
 	onCreate(/* port, delta */) {
-		let string = Preference.get("config", "date") 
+		using config = device.keyValue.open({path: "config", format: "string"});
+		let string = config.read("date");
 		if (!string) {
 			const date = new Date();
 			string = date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + (date.getDate() + 1); // tomorrow

@@ -8,6 +8,8 @@
 		"$(MODDABLE)/modules/data/headers",
 		"$(MODDABLE)/modules/data/qrcode",
 		"$(MODDABLE)/modules/data/url",
+		"$(EMBEDDED)/io/audio/in",
+		"$(EMBEDDED)/io/audio/out",
 		"$(EMBEDDED)/storage/files",
 		"$(EMBEDDED)/storage/key-value",
 		"$(MODDABLE)/build/devices/pebble/modules/global",
