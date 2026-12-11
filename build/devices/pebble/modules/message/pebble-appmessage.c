@@ -524,9 +524,12 @@ void invokeOnWritable(void *context)
 	releaseMessageState(state);
 }
 
+// app_message context belongs to the app: C code in the same app can change it
 void messageReceived(DictionaryIterator *iterator, void *context)
 {
-	PebbleMessageState state = context;
+	PebbleMessageState state = getModdableAppState(appMessage);
+	if (C_NULL == state)
+		return;
 	PebbleMessage pm = C_NULL;
 	xsMachine *the = state->firstInstance->the;
 	state->useCount++;
@@ -608,7 +611,9 @@ void messageReceived(DictionaryIterator *iterator, void *context)
 
 void messageSent(DictionaryIterator *iterator, void *context)
 {
-	PebbleMessageState state = context;
+	PebbleMessageState state = getModdableAppState(appMessage);
+	if (C_NULL == state)
+		return;
 	state->sending = 0;
 	if (!getModdableAppState(pkjsReady)) return;
 
