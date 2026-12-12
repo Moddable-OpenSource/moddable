@@ -773,9 +773,10 @@ void fx_Set_prototype_difference(txMachine* the)
 	txSlot* instance = fxCheckSetInstance(the, mxThis, XS_IMMUTABLE);
 	txSlot* table = instance->next;
 	txSlot* list = table->next;
-	txInteger size = list->next->value.integer, otherSize;
+	txInteger size, otherSize;
 	txSlot *otherHas, *otherKeys, *resultTable, *resultList, *iterator, *next, *value;
 	txSlot *other = fxCheckSetRecord(the, &otherSize, &otherHas, &otherKeys);
+	size = list->next->value.integer;
 	fxNewSetResult(the, table, list, &resultTable, &resultList);
 	if (size <= otherSize) {
 		mxPushList();
@@ -853,9 +854,10 @@ void fx_Set_prototype_intersection(txMachine* the)
 	txSlot* instance = fxCheckSetInstance(the, mxThis, XS_IMMUTABLE);
 	txSlot* table = instance->next;
 	txSlot* list = table->next;
-	txInteger size = list->next->value.integer, otherSize;
+	txInteger size, otherSize;
 	txSlot *otherHas, *otherKeys, *resultTable, *resultList, *iterator, *next, *value;
 	txSlot *other = fxCheckSetRecord(the, &otherSize, &otherHas, &otherKeys);
+	size = list->next->value.integer;
 	fxNewSetResult(the, table, C_NULL, &resultTable, &resultList);
 	if (size <= otherSize) {
 		mxPushList();
@@ -885,9 +887,10 @@ void fx_Set_prototype_isDisjointFrom(txMachine* the)
 	txSlot* instance = fxCheckSetInstance(the, mxThis, XS_IMMUTABLE);
 	txSlot* table = instance->next;
 	txSlot* list = table->next;
-	txInteger size = list->next->value.integer, otherSize;
+	txInteger size, otherSize;
 	txSlot *otherHas, *otherKeys, *iterator, *next, *value;
 	txSlot *other = fxCheckSetRecord(the, &otherSize, &otherHas, &otherKeys);
+	size = list->next->value.integer;
 	mxResult->value.boolean = 0;
 	mxResult->kind = XS_BOOLEAN_KIND;
 	if (size <= otherSize) {
@@ -921,9 +924,10 @@ void fx_Set_prototype_isSubsetOf(txMachine* the)
 	txSlot* instance = fxCheckSetInstance(the, mxThis, XS_IMMUTABLE);
 	txSlot* table = instance->next;
 	txSlot* list = table->next;
-	txInteger size = list->next->value.integer, otherSize;
+	txInteger size, otherSize;
 	txSlot *otherHas, *value;
 	txSlot *other = fxCheckSetRecord(the, &otherSize, &otherHas, C_NULL);
+	size = list->next->value.integer;
 	mxResult->value.boolean = 0;
 	mxResult->kind = XS_BOOLEAN_KIND;
 	if (size > otherSize)
@@ -948,9 +952,10 @@ void fx_Set_prototype_isSupersetOf(txMachine* the)
 	txSlot* instance = fxCheckSetInstance(the, mxThis, XS_IMMUTABLE);
 	txSlot* table = instance->next;
 	txSlot* list = table->next;
-	txInteger size = list->next->value.integer, otherSize;
+	txInteger size, otherSize;
 	txSlot *otherKeys, *iterator, *next, *value;
 	txSlot *other = fxCheckSetRecord(the, &otherSize, C_NULL, &otherKeys);
+	size = list->next->value.integer;
 	mxResult->value.boolean = 0;
 	mxResult->kind = XS_BOOLEAN_KIND;
 	if (size < otherSize)
