@@ -22,7 +22,7 @@
 #include "xsHost.h"
 #include "mc.xs.h"      // for xsID_ values
 
-#include "applib/ui/vibes.h"
+#include <pebble/applib/ui/vibes.h>
 
 void xs_vibes_shortPulse(xsMachine *the)
 {

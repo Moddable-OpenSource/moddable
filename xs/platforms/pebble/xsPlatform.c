@@ -42,7 +42,7 @@
 
 #include "mc.defines.h"
 #include "moddableAppState.h"
-#include "applib/moddable/moddable.h"
+#include <pebble/applib/moddable/moddable.h>
 
 #include <pbl/pp/protocol.h>
 #include <pbl/pp/session.h>
@@ -56,7 +56,7 @@
 #include <pbl/kernel/mutex.h>
 #include <pbl/kernel/thread.h>
 
-#include "applib/app_logging.h"
+#include <pebble/applib/app_logging.h>
 #include <pbl/logging/logging.h>
 
 static PBL_MUTEX_DEFINE(gDebugMutex);
@@ -70,7 +70,7 @@ extern void modMachineTaskUninit(txMachine *the);
 static void doDebugCommand(modTimer timer, void *refcon, int refconSize);
 
 
-#include "system/reboot_reason.h"
+#include <pebble/system/reboot_reason.h>
 
 void fxCreateMachinePlatform(txMachine* the)
 {

@@ -23,7 +23,7 @@
 #include "mc.xs.h"      // for xsID_ values
 #include "builtinCommon.h"
 
-#include "applib/voice/dictation_session.h"
+#include <pebble/applib/voice/dictation_session.h>
 
 typedef struct {
 	xsMachine	*the;

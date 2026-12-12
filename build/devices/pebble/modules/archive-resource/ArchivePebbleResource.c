@@ -18,10 +18,10 @@
  *
  */
 
-#include "applib/applib_resource.h"
-#include "applib/applib_resource_private.h"
-#include "syscall/syscall.h"
-#include "resource/resource_storage.h"
+#include <pebble/applib/applib_resource.h>
+#include <pebble/applib/applib_resource_private.h>
+#include <pebble/syscall/syscall.h>
+#include <pebble/resource/resource_storage.h>
 
 #include "xsAll.h"
 #include "xs.h"

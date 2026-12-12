@@ -62,8 +62,8 @@
 #include "mc.xs.h"      // for xsID_ values
 #include "builtinCommon.h"
 
-#include "applib/mic_capture.h"
-#include "applib/mic_stream.h"
+#include <pebble/applib/mic_capture.h>
+#include <pebble/applib/mic_stream.h>
 #ifdef CONFIG_SPEEX
 	#include <speex/speex.h>
 #endif

@@ -24,7 +24,7 @@
 
 #include "builtinCommon.h"
 
-#include "applib/touch_service.h"
+#include <pebble/applib/touch_service.h>
 
 typedef struct {
 	xsMachine *the;

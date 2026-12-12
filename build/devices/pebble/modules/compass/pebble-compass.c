@@ -25,7 +25,7 @@
 
 #include "builtinCommon.h"
 
-#include "applib/compass_service.h"
+#include <pebble/applib/compass_service.h>
 #include "util/trig.h"
 
 typedef struct {
