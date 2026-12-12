@@ -4,7 +4,7 @@
 extern txInteger fxArgc(txMachine*);
 
 #if pebble
-	#include "syscall/syscall_internal.h"
+	#include <pebble/syscall/syscall_internal.h>
 #else
 	#define DEFINE_SYSCALL(RETURN, NAME, ...) RETURN NAME(__VA_ARGS__)
 #endif

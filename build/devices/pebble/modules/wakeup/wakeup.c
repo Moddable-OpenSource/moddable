@@ -22,7 +22,7 @@
 #include "xsHost.h"
 #include "mc.xs.h"      // for xsID_ values
 
-#include "applib/app_wakeup.h"
+#include <pebble/applib/app_wakeup.h>
 
 void xs_wakeup_cancel(xsMachine *the)
 {

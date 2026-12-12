@@ -24,7 +24,7 @@
 #include "commodettoPocoBlit.h"
 #include "commodettoPoco.h"
 
-#include "process_state/app_state/app_state.h"
+#include <pebble/process_state/app_state/app_state.h>
 #include <pbl/logging/logging.h>
 #include "moddableAppState.h"
 
