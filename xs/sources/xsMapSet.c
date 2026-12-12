@@ -984,8 +984,8 @@ void fx_Set_prototype_symmetricDifference(txMachine* the)
 	txSlot* list = table->next;
 	txSlot *otherKeys, *resultTable, *resultList, *iterator, *next, *value;
 	txSlot *other = fxCheckSetRecord(the, C_NULL, C_NULL, &otherKeys);
-	fxNewSetResult(the, table, list, &resultTable, &resultList);
 	fxSetRecordKeys(the, other, otherKeys, &iterator, &next, &value);
+	fxNewSetResult(the, table, list, &resultTable, &resultList);
 	while (fxIteratorNext(the, iterator, next, value)) {
 		fxCanonicalizeKeyedCollectionKey(value);
 		if (fxGetEntry(the, table, value))
@@ -1006,8 +1006,8 @@ void fx_Set_prototype_union(txMachine* the)
 	txSlot* list = table->next;
 	txSlot *otherKeys, *resultTable, *resultList, *iterator, *next, *value;
 	txSlot *other = fxCheckSetRecord(the, C_NULL, C_NULL, &otherKeys);
-	fxNewSetResult(the, table, list, &resultTable, &resultList);
 	fxSetRecordKeys(the, other, otherKeys, &iterator, &next, &value);
+	fxNewSetResult(the, table, list, &resultTable, &resultList);
 	while (fxIteratorNext(the, iterator, next, value)) {
 		fxCanonicalizeKeyedCollectionKey(value);
 		fxSetEntry(the, resultTable, resultList, value, C_NULL, 0);
