@@ -23,7 +23,6 @@
 #include "mc.xs.h"			// for xsID_ values
 #include "moddableAppState.h"
 #include <pbl/logging/logging.h>
-#include <pebble/applib/event_service_client.h>
 #include <pebble/graphics/ui/window_private.h>
 #include <pebble/graphics/ui/window_stack.h>
 #include <pebble/ui/app_window_stack.h>

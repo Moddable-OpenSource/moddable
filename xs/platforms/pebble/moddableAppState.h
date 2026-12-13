@@ -20,7 +20,6 @@
 
 #include <pebble/process_state/app_state/app_state.h>
 #include "pebble/services/evented_timer.h"
-#include <pebble/applib/event_service_client.h>
 
 #include "xs.h"
 
