@@ -23,6 +23,7 @@
 #include "mc.xs.h"      // for xsID_ values
 #include "moddableAppState.h"
 #include "pebble/services/clock.h"
+#include <pebble/process_management/app_manager.h>
 #include <pebble/applib/alarm_service.h>
 #include <pebble/applib/app_launch_button.h>
 #include <pebble/applib/app_launch_reason.h>
@@ -33,7 +34,7 @@
 #include <pebble/applib/dark_mode_service.h>
 #include <pebble/applib/notification_service.h>
 #include <pebble/applib/platform.h>
-#include <pebble/applib/ui/app_window_stack.h>
+#include <pebble/ui/app_window_stack.h>
 #include <pebble/applib/ui/speaker.h>
 #include <pebble/process_state/app_state/app_state.h>
 #include <pebble/syscall/syscall.h>

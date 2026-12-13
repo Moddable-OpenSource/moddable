@@ -22,10 +22,10 @@ eral Public License
 #include "xsmc.h"
 #include "xsHost.h"
 
-#include <pebble/applib/fonts/fonts.h>
-#include <pebble/applib/graphics/gcontext.h>
+#include <pebble/graphics/fonts/fonts.h>
+#include <pebble/graphics/draw/gcontext.h>
 #include <pebble/applib/graphics/graphics.h>
-#include <pebble/applib/ui/app_window_stack.h>
+#include <pebble/ui/app_window_stack.h>
 #include "applib/rockyjs/api/rocky_api_graphics_color.h"
 #include "applib/rockyjs/api/rocky_api_graphics_path2d.h"
 #include "applib/rockyjs/api/rocky_api_graphics_text.h"

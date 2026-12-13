@@ -43,7 +43,7 @@
 #include "errno.h"
 
 #include <pebble/applib/app_logging.h>
-#include <pebble/applib/graphics/gcontext.h>
+#include <pebble/graphics/draw/gcontext.h>
 #include <pebble/applib/graphics/gtypes.h>
 #include <pebble/applib/pbl_std/pbl_std.h>
 #include <pbl/kernel/time.h>

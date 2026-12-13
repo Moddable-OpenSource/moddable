@@ -21,19 +21,19 @@
  #include "piuAll.h"
 #include "mc.defines.h"
 
-#include <pebble/applib/graphics/bitblt.h>
-#include <pebble/applib/graphics/gcontext.h>
+#include <pebble/graphics/draw/bitblt.h>
+#include <pebble/graphics/draw/gcontext.h>
 #include <pebble/applib/graphics/gdraw_command_image.h>
-#include <pebble/applib/graphics/gdraw_command_private.h>
+#include <pebble/graphics/draw/gdraw_command_private.h>
 #include <pebble/applib/graphics/gdraw_command_sequence.h>
-#include <pebble/applib/graphics/gdraw_command_transforms.h>
+#include <pebble/graphics/animation/gdraw_command_transforms.h>
 #include <pebble/applib/graphics/gtypes.h>
 #include <pebble/applib/graphics/graphics.h>
-#include <pebble/applib/graphics/graphics_line.h>
+#include <pebble/graphics/draw/line.h>
 
-#include <pebble/applib/ui/app_window_stack.h>
+#include <pebble/ui/app_window_stack.h>
 #include <pebble/applib/ui/layer.h>
-#include <pebble/applib/ui/window.h>
+#include <pebble/graphics/ui/window.h>
 
 #include <pebble/process_state/app_state/app_state.h>
 

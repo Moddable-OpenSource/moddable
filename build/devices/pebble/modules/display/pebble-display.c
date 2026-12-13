@@ -28,6 +28,7 @@
 #include "mc.defines.h"
 
 #include <pebble/applib/platform.h>
+#include <pebble/applib/ui/layer.h>
 #include <pebble/process_state/app_state/app_state.h>
 
 #if kCommodettoBitmapMonochromeAligned != kCommodettoBitmapFormat

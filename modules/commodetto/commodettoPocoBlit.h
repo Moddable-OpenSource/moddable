@@ -26,7 +26,7 @@
 
 #if pebble
 	#include <pebble/applib/graphics/gtypes.h>
-	#include <pebble/applib/graphics/gcolor_definitions.h>
+	#include <pebble/graphics/draw/gcolor_definitions.h>
 #endif
 
 #if MODINSTRUMENTATION
