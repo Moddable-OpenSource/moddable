@@ -28,9 +28,8 @@
 #include <pebble/applib/app_logging.h>
 #include "logging/logging_private.h"
 #include <pebble/applib/app_malloc.h>
-#include "mcu/privilege.h"
 #include <pebble/process_state/app_state/app_state.h>
-#include <pebble/syscall/syscall_internal.h>
+#include <pbl/kernel/syscall.h>
 
 // xs.h provides fxPop()/fxPush() macros that shadow the functions in xsffi.c;
 // we need the function symbols for the gxAPI table entries.
@@ -60,7 +59,7 @@ static void prv_check_machine(txMachine *the)
 	ModdablePebbleAppState state = (ModdablePebbleAppState)app_state_get_js_memory_api_context();
 	if (!state || state->the != the) {
 		PBL_LOG_ERR("XS API: invalid machine pointer %p", the);
-		syscall_failed();
+		pbl_syscall_fail();
 	}
 }
 
@@ -89,7 +88,7 @@ static void prv_ffi_shim(txMachine *the)
 		xsUnknownError("FFI binding not resolved");
 
 	FFIInvokeCtx ctx = { the, user_cb };
-	mcu_call_unprivileged(prv_invoke_unprivileged, &ctx);
+	pbl_user_call(prv_invoke_unprivileged, &ctx);
 }
 
 // Each trampoline elevates, validates the txMachine pointer against per-task
@@ -97,17 +96,17 @@ static void prv_ffi_shim(txMachine *the)
 // bounds checking is TODO; a bogus slot from a malicious app faults the
 // kernel-side fx* rather than escaping.
 
-DEFINE_SYSCALL(txSlot *, sys_moddable_xs_this, txMachine *the) { prv_check_machine(the); return fxThis(the); }
-DEFINE_SYSCALL(txInteger, sys_moddable_xs_argc, txMachine *the) { prv_check_machine(the); return fxArgc(the); }
-DEFINE_SYSCALL(txSlot *, sys_moddable_xs_argv, txMachine *the, txInteger index) { prv_check_machine(the); return fxArgv(the, index); }
-DEFINE_SYSCALL(void, sys_moddable_xs_pop, txMachine *the) { prv_check_machine(the); fxPop(the); }
-DEFINE_SYSCALL(void, sys_moddable_xs_push, txMachine *the, txSlot *slot) { prv_check_machine(the); fxPush(the, slot); }
-DEFINE_SYSCALL(txSlot *, sys_moddable_xs_result, txMachine *the) { prv_check_machine(the); return fxResult(the); }
-DEFINE_SYSCALL(void, sys_moddable_xs_abort, txMachine *the, int status) { prv_check_machine(the); fxAbort(the, status); }
-DEFINE_SYSCALL(void, sys_moddable_xs_defineID, txMachine *the, txID id, txFlag flag, txFlag mask) { prv_check_machine(the); fxDefineID(the, id, flag, mask); }
-DEFINE_SYSCALL(txID, sys_moddable_xs_id, txMachine *the, txString name) { prv_check_machine(the); return fxID(the, name); }
+PBL_SYSCALL(txSlot *, sys_moddable_xs_this, (VAL, txMachine *, the)) { prv_check_machine(the); return fxThis(the); }
+PBL_SYSCALL(txInteger, sys_moddable_xs_argc, (VAL, txMachine *, the)) { prv_check_machine(the); return fxArgc(the); }
+PBL_SYSCALL(txSlot *, sys_moddable_xs_argv, (VAL, txMachine *, the), (VAL, txInteger, index)) { prv_check_machine(the); return fxArgv(the, index); }
+PBL_SYSCALL(void, sys_moddable_xs_pop, (VAL, txMachine *, the)) { prv_check_machine(the); fxPop(the); }
+PBL_SYSCALL(void, sys_moddable_xs_push, (VAL, txMachine *, the), (VAL, txSlot *, slot)) { prv_check_machine(the); fxPush(the, slot); }
+PBL_SYSCALL(txSlot *, sys_moddable_xs_result, (VAL, txMachine *, the)) { prv_check_machine(the); return fxResult(the); }
+PBL_SYSCALL(void, sys_moddable_xs_abort, (VAL, txMachine *, the), (VAL, int, status)) { prv_check_machine(the); fxAbort(the, status); }
+PBL_SYSCALL(void, sys_moddable_xs_defineID, (VAL, txMachine *, the), (VAL, txID, id), (VAL, txFlag, flag), (VAL, txFlag, mask)) { prv_check_machine(the); fxDefineID(the, id, flag, mask); }
+PBL_SYSCALL(txID, sys_moddable_xs_id, (VAL, txMachine *, the), (VAL, txString, name)) { prv_check_machine(the); return fxID(the, name); }
 
-DEFINE_SYSCALL(txSlot *, sys_moddable_xs_newHostFunction, txMachine *the, txCallback user_cb, txInteger length, txInteger name, txInteger profileID)
+PBL_SYSCALL(txSlot *, sys_moddable_xs_newHostFunction, (VAL, txMachine *, the), (VAL, txCallback, user_cb), (VAL, txInteger, length), (VAL, txInteger, name), (VAL, txInteger, profileID))
 {
 	prv_check_machine(the);
 	if (s_ffi_binding_count >= FFI_MAX_BINDINGS)
@@ -120,26 +119,26 @@ DEFINE_SYSCALL(txSlot *, sys_moddable_xs_newHostFunction, txMachine *the, txCall
 	return instance;
 }
 
-DEFINE_SYSCALL(void, sys_moddable_xs_fromInteger, txMachine *the, txSlot *slot, txInteger value) { prv_check_machine(the); fxInteger(the, slot, value); }
-DEFINE_SYSCALL(txInteger, sys_moddable_xs_toInteger, txMachine *the, txSlot *slot) { prv_check_machine(the); return fxToInteger(the, slot); }
-DEFINE_SYSCALL(void, sys_moddable_xs_fromNumber, txMachine *the, txSlot *slot, txNumber value) { prv_check_machine(the); fxNumber(the, slot, value); }
-DEFINE_SYSCALL(txNumber, sys_moddable_xs_toNumber, txMachine *the, txSlot *slot) { prv_check_machine(the); return fxToNumber(the, slot); }
-DEFINE_SYSCALL(void, sys_moddable_xs_fromUnsigned, txMachine *the, txSlot *slot, txUnsigned value) { prv_check_machine(the); fxUnsigned(the, slot, value); }
-DEFINE_SYSCALL(txUnsigned, sys_moddable_xs_toUnsigned, txMachine *the, txSlot *slot) { prv_check_machine(the); return fxToUnsigned(the, slot); }
-DEFINE_SYSCALL(void, sys_moddable_xs_fromBigInt64, txMachine *the, txSlot *slot, int64_t value) { prv_check_machine(the); fxFromBigInt64(the, slot, value); }
-DEFINE_SYSCALL(int64_t, sys_moddable_xs_toBigInt64, txMachine *the, txSlot *slot) { prv_check_machine(the); return fxToBigInt64(the, slot); }
-DEFINE_SYSCALL(void, sys_moddable_xs_fromBigUint64, txMachine *the, txSlot *slot, uint64_t value) { prv_check_machine(the); fxFromBigUint64(the, slot, value); }
-DEFINE_SYSCALL(uint64_t, sys_moddable_xs_toBigUint64, txMachine *the, txSlot *slot) { prv_check_machine(the); return fxToBigUint64(the, slot); }
+PBL_SYSCALL(void, sys_moddable_xs_fromInteger, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, txInteger, value)) { prv_check_machine(the); fxInteger(the, slot, value); }
+PBL_SYSCALL(txInteger, sys_moddable_xs_toInteger, (VAL, txMachine *, the), (VAL, txSlot *, slot)) { prv_check_machine(the); return fxToInteger(the, slot); }
+PBL_SYSCALL(void, sys_moddable_xs_fromNumber, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, txNumber, value)) { prv_check_machine(the); fxNumber(the, slot, value); }
+PBL_SYSCALL(txNumber, sys_moddable_xs_toNumber, (VAL, txMachine *, the), (VAL, txSlot *, slot)) { prv_check_machine(the); return fxToNumber(the, slot); }
+PBL_SYSCALL(void, sys_moddable_xs_fromUnsigned, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, txUnsigned, value)) { prv_check_machine(the); fxUnsigned(the, slot, value); }
+PBL_SYSCALL(txUnsigned, sys_moddable_xs_toUnsigned, (VAL, txMachine *, the), (VAL, txSlot *, slot)) { prv_check_machine(the); return fxToUnsigned(the, slot); }
+PBL_SYSCALL(void, sys_moddable_xs_fromBigInt64, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, int64_t, value)) { prv_check_machine(the); fxFromBigInt64(the, slot, value); }
+PBL_SYSCALL(int64_t, sys_moddable_xs_toBigInt64, (VAL, txMachine *, the), (VAL, txSlot *, slot)) { prv_check_machine(the); return fxToBigInt64(the, slot); }
+PBL_SYSCALL(void, sys_moddable_xs_fromBigUint64, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, uint64_t, value)) { prv_check_machine(the); fxFromBigUint64(the, slot, value); }
+PBL_SYSCALL(uint64_t, sys_moddable_xs_toBigUint64, (VAL, txMachine *, the), (VAL, txSlot *, slot)) { prv_check_machine(the); return fxToBigUint64(the, slot); }
 
 // Strings and ArrayBuffers. Their XS-side backing now lives in app RAM
 // (unprivileged-readable), so the from*/to*Handle entries hand the generated
 // mc.ffi.c direct pointers into XS storage — no copy-out ABI. Slot-pointer
 // bounds checking is still the shared TODO noted above.
-DEFINE_SYSCALL(void, sys_moddable_xs_fromString, txMachine *the, txSlot *slot, char *value) { prv_check_machine(the); fxString(the, slot, value); }
-DEFINE_SYSCALL(void, sys_moddable_xs_fromStringX, txMachine *the, txSlot *slot, char *value) { prv_check_machine(the); fxStringX(the, slot, value); }
-DEFINE_SYSCALL(char **, sys_moddable_xs_toStringHandle, txMachine *the, txSlot *slot) { prv_check_machine(the); return fxToStringHandle(the, slot); }
-DEFINE_SYSCALL(void *, sys_moddable_xs_fromArrayBuffer, txMachine *the, txSlot *slot, void *data, txInteger byteLength, txInteger maxByteLength) { prv_check_machine(the); return fxArrayBuffer(the, slot, data, byteLength, maxByteLength); }
-DEFINE_SYSCALL(void **, sys_moddable_xs_toArrayBufferHandle, txMachine *the, txSlot *slot, size_t size) { prv_check_machine(the); return fxToArrayBufferHandle(the, slot, size); }
+PBL_SYSCALL(void, sys_moddable_xs_fromString, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, char *, value)) { prv_check_machine(the); fxString(the, slot, value); }
+PBL_SYSCALL(void, sys_moddable_xs_fromStringX, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, char *, value)) { prv_check_machine(the); fxStringX(the, slot, value); }
+PBL_SYSCALL(char **, sys_moddable_xs_toStringHandle, (VAL, txMachine *, the), (VAL, txSlot *, slot)) { prv_check_machine(the); return fxToStringHandle(the, slot); }
+PBL_SYSCALL(void *, sys_moddable_xs_fromArrayBuffer, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, void *, data), (VAL, txInteger, byteLength), (VAL, txInteger, maxByteLength)) { prv_check_machine(the); return fxArrayBuffer(the, slot, data, byteLength, maxByteLength); }
+PBL_SYSCALL(void **, sys_moddable_xs_toArrayBufferHandle, (VAL, txMachine *, the), (VAL, txSlot *, slot), (VAL, size_t, size)) { prv_check_machine(the); return fxToArrayBufferHandle(the, slot, size); }
 
 void FFI_constructor(xsMachine* the)
 {
@@ -151,7 +150,7 @@ void FFI_constructor(xsMachine* the)
 
 	// The user's mc.ffi.c stores this pointer as its XS global and
 	// dereferences XS->* from unprivileged thread mode (the xs_* host
-	// functions run via prv_ffi_shim → mcu_call_unprivileged). Allocate the
+	// functions run via prv_ffi_shim → pbl_user_call). Allocate the
 	// table in task-scoped heap (unprivileged-readable); it's reclaimed when
 	// the task exits.
 	txAPI *api = app_zalloc(sizeof(txAPI));
