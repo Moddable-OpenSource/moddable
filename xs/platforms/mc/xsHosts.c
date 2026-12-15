@@ -48,7 +48,7 @@
 #endif
 
 #if pebble
-	#include "applib/app_malloc.h"
+	#include <pebble/applib/app_malloc.h>
 	#include <pbl/kernel/heap.h>
 	#include <pbl/kernel/malloc.h>
 #endif

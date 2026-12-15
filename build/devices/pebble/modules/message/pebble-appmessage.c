@@ -25,17 +25,18 @@
 #include "builtinCommon.h"
 #include "moddableAppState.h"
 
-#include "applib/app_message/app_message.h"
-#include "applib/event_service_client.h"
+#include <pebble/applib/app_message/app_message.h>
+#include <pbl/wire/wire.h>
+#include <pebble/core/comm_session.h>
 #include "pebble/services/evented_timer.h"
-#include "syscall/syscall.h"
-#include "applib/dict.h"
+#include <pebble/syscall/syscall.h>
+#include <pebble/applib/dict.h>
 
 #define kPKJSReadyMessage (15025)
 
 typedef struct  {
 	struct PebbleMessageRecord		*firstInstance;
-	EventServiceInfo				commSessionEvent;
+	struct pbl_wire_subscriber		commSessionEvent;
 	EventedTimerID					invokeUpdateActivate;
 	EventedTimerID					readable;
 	DictionaryIterator				*outbox;			// begun but not sent, because a write failed
@@ -85,7 +86,7 @@ static void disconnect(PebbleMessageState state)
 	evented_timer_cancel(state->invokeUpdateActivate);
 	evented_timer_cancel(state->readable);
 	state->invokeUpdateActivate = state->readable = EVENTED_TIMER_INVALID_ID;
-	event_service_client_unsubscribe(&state->commSessionEvent);
+	pbl_wire_unsubscribe(&state->commSessionEvent);
 	app_message_close();
 	state->outbox = C_NULL;
 	setModdableAppState(appMessage, C_NULL);
@@ -203,7 +204,7 @@ static void messageReceived(DictionaryIterator *iterator, void *context);
 static void messageSent(DictionaryIterator *iterator, void *context);
 static void messageSendFailed(DictionaryIterator *iterator, AppMessageResult reason, void *context);
 static void updateActive(PebbleMessageState state, uint8_t active);
-static void commSessionEvent(PebbleEvent *e, void *context);
+static void commSessionEvent(void *data, void *context);
 
 void xs_appmessage(xsMachine *the)
 {
@@ -263,10 +264,10 @@ void xs_appmessage(xsMachine *the)
 		app_message_register_outbox_sent(messageSent);
 		app_message_register_outbox_failed(messageSendFailed);
 
-		state->commSessionEvent.type = PEBBLE_COMM_SESSION_EVENT;
-		state->commSessionEvent.handler = commSessionEvent;
+		state->commSessionEvent.chan = &comm_session_chan;
+		state->commSessionEvent.fn = commSessionEvent;
 		state->commSessionEvent.context = state;
-		event_service_client_subscribe(&state->commSessionEvent);
+		pbl_wire_subscribe(&state->commSessionEvent);
 
 		state->inbound = inbound;
 		state->outbound = outbound;
@@ -657,8 +658,8 @@ void updateActive(PebbleMessageState state, uint8_t active)
 	releaseMessageState(state);
 }
 
-void commSessionEvent(PebbleEvent *e, void *context)
+void commSessionEvent(void *data, void *context)
 {
-	PebbleCommSessionEvent *pcse = &e->bluetooth.comm_session_event;
-	updateActive(context, pcse->is_open && pcse->is_system && getModdableAppState(pkjsReady));
+	PebbleCommSessionEvent pcse = comm_session_event_unpack(data);
+	updateActive(context, pcse.is_open && pcse.is_system && getModdableAppState(pkjsReady));
 }

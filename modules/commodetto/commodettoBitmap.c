@@ -30,7 +30,7 @@
 #include "xsHost.h"
 
 #if pebble
-	#include "applib/graphics/gtypes.h"
+	#include <pebble/applib/graphics/gtypes.h>
 #endif
 
 #if COMMODETTO_BITMAP_ID

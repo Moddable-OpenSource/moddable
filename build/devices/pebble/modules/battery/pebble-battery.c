@@ -25,7 +25,7 @@
 
 #include "builtinCommon.h"
 
-#include "applib/battery_state_service.h"
+#include <pebble/applib/battery_state_service.h>
 
 typedef struct {
 	xsMachine			*the;

@@ -21,21 +21,21 @@
  #include "piuAll.h"
 #include "mc.defines.h"
 
-#include "applib/graphics/bitblt.h"
-#include "applib/graphics/gcontext.h"
-#include "applib/graphics/gdraw_command_image.h"
-#include "applib/graphics/gdraw_command_private.h"
-#include "applib/graphics/gdraw_command_sequence.h"
-#include "applib/graphics/gdraw_command_transforms.h"
-#include "applib/graphics/gtypes.h"
-#include "applib/graphics/graphics.h"
-#include "applib/graphics/graphics_line.h"
+#include <pebble/graphics/draw/bitblt.h>
+#include <pebble/graphics/draw/gcontext.h>
+#include <pebble/applib/graphics/gdraw_command_image.h>
+#include <pebble/graphics/draw/gdraw_command_private.h>
+#include <pebble/applib/graphics/gdraw_command_sequence.h>
+#include <pebble/graphics/animation/gdraw_command_transforms.h>
+#include <pebble/applib/graphics/gtypes.h>
+#include <pebble/applib/graphics/graphics.h>
+#include <pebble/graphics/draw/line.h>
 
-#include "applib/ui/app_window_stack.h"
-#include "applib/ui/layer.h"
-#include "applib/ui/window.h"
+#include <pebble/ui/app_window_stack.h>
+#include <pebble/applib/ui/layer.h>
+#include <pebble/graphics/ui/window.h>
 
-#include "process_state/app_state/app_state.h"
+#include <pebble/process_state/app_state/app_state.h>
 
 #include "util/trig.h"
 
