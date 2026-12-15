@@ -354,7 +354,7 @@ void xs_global_wake_get(xsMachine *the)
 
 void xs_global_alarm_get(xsMachine *the)
 {
-	pbl_time32_t when;
+	time_t when;
 
 	if (alarm_service_peek_next(&when))
 		xsmcSetNumber(xsResult, when * 1000.0);
