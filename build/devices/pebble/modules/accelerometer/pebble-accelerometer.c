@@ -25,7 +25,7 @@
 
 #include "builtinCommon.h"
 
-#include "applib/accel_service.h"
+#include <pebble/applib/accel_service.h>
 
 typedef struct {
 	xsMachine			*the;

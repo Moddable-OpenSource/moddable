@@ -25,11 +25,11 @@
 #include "builtinCommon.h"
 #include "moddableAppState.h"
 
-#include "applib/app_message/app_message.h"
-#include "applib/event_service_client.h"
+#include <pebble/applib/app_message/app_message.h>
+#include <pebble/applib/event_service_client.h>
 #include "pebble/services/evented_timer.h"
-#include "syscall/syscall.h"
-#include "applib/dict.h"
+#include <pebble/syscall/syscall.h>
+#include <pebble/applib/dict.h>
 
 #define kPKJSReadyMessage (15025)
 

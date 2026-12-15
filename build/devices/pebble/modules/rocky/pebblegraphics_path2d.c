@@ -19,7 +19,7 @@
  */
  
 #include "pebblegraphics.h"
-#include "applib/graphics/gpath.h"
+#include <pebble/applib/graphics/gpath.h>
 #include "moddableAppState.h"
 
 #define MINIMUM_ARRAY_LEN (8)

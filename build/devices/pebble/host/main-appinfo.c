@@ -21,13 +21,13 @@
 #include "xsmc.h"
 #include "xsHost.h"
 #include "mc.xs.h"			// for xsID_ values
-#include "process_management/app_manager.h"
-#include "process_management/pebble_process_md.h"
+#include <pebble/process_management/app_manager.h>
+#include <pebble/process_management/pebble_process_md.h>
 
-#include "applib/app_watch_info.h"
-#include "mfg/mfg_serials.h"
-#include "mfg/mfg_info.h"
-#include "applib/i18n.h"
+#include <pebble/applib/app_watch_info.h>
+#include <pebble/mfg/mfg_serials.h>
+#include <pebble/mfg/mfg_info.h>
+#include <pebble/applib/i18n.h>
 
 
 void xs_appinfo_get_uuid(xsMachine *the)

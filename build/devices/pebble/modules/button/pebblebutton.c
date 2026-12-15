@@ -23,10 +23,10 @@
 #include "mc.xs.h"			// for xsID_ values
 #include "moddableAppState.h"
 #include <pbl/logging/logging.h>
-#include "applib/event_service_client.h"
-#include "applib/ui/window_private.h"
-#include "applib/ui/window_stack.h"
-#include "applib/ui/app_window_stack.h"
+#include <pebble/applib/event_service_client.h>
+#include <pebble/applib/ui/window_private.h>
+#include <pebble/applib/ui/window_stack.h>
+#include <pebble/applib/ui/app_window_stack.h>
 
 #define kRecognizerSingle (1)
 #define kRecognizerLong (2)

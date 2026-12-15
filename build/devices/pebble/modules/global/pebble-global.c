@@ -23,20 +23,20 @@
 #include "mc.xs.h"      // for xsID_ values
 #include "moddableAppState.h"
 #include "pebble/services/clock.h"
-#include "applib/alarm_service.h"
-#include "applib/app_launch_button.h"
-#include "applib/app_launch_reason.h"
-#include "applib/app_light.h"
-#include "applib/app_watch_info.h"
-#include "applib/backlight_service.h"
-#include "applib/connection_service.h"
-#include "applib/dark_mode_service.h"
-#include "applib/notification_service.h"
-#include "applib/platform.h"
-#include "applib/ui/app_window_stack.h"
-#include "applib/ui/speaker.h"
-#include "process_state/app_state/app_state.h"
-#include "syscall/syscall.h"
+#include <pebble/applib/alarm_service.h>
+#include <pebble/applib/app_launch_button.h>
+#include <pebble/applib/app_launch_reason.h>
+#include <pebble/applib/app_light.h>
+#include <pebble/applib/app_watch_info.h>
+#include <pebble/applib/backlight_service.h>
+#include <pebble/applib/connection_service.h>
+#include <pebble/applib/dark_mode_service.h>
+#include <pebble/applib/notification_service.h>
+#include <pebble/applib/platform.h>
+#include <pebble/applib/ui/app_window_stack.h>
+#include <pebble/applib/ui/speaker.h>
+#include <pebble/process_state/app_state/app_state.h>
+#include <pebble/syscall/syscall.h>
 
 static void connectionChanged(bool connected)
 {

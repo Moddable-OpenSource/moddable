@@ -42,14 +42,14 @@
 #include <stddef.h>
 #include "errno.h"
 
-#include "applib/app_logging.h"
-#include "applib/graphics/gcontext.h"
-#include "applib/graphics/gtypes.h"
-#include "applib/pbl_std/pbl_std.h"
+#include <pebble/applib/app_logging.h>
+#include <pebble/applib/graphics/gcontext.h>
+#include <pebble/applib/graphics/gtypes.h>
+#include <pebble/applib/pbl_std/pbl_std.h>
 #include <pbl/kernel/time.h>
-#include "syscall/syscall.h"
+#include <pebble/syscall/syscall.h>
 #include <time.h>
-#include "applib/app_malloc.h"
+#include <pebble/applib/app_malloc.h>
 #include <pbl/kernel/malloc.h>
 
 

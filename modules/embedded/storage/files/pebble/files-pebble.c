@@ -34,7 +34,7 @@
 
 #include "moddableAppState.h"
 
-#include "applib/app.h"
+#include <pebble/applib/app.h>
 #include "pebble/services/process_management/app_file.h"
 #include "pbl/fs/fs.h"
 #include "pbl/fs/pfs.h"
