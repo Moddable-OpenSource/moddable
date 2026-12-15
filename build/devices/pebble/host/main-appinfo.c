@@ -25,8 +25,8 @@
 #include <pebble/process_management/pebble_process_md.h>
 
 #include <pebble/applib/app_watch_info.h>
-#include <pebble/mfg/mfg_serials.h>
-#include <pebble/mfg/mfg_info.h>
+#include <pebble/services/mfg_info.h>
+#include <pebble/services/mfg_serials.h>
 #include <pebble/applib/i18n.h>
 
 
