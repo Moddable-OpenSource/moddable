@@ -37,7 +37,7 @@
 #include <pebble/ui/app_window_stack.h>
 #include <pebble/applib/ui/speaker.h>
 #include <pebble/process_state/app_state/app_state.h>
-#include <pebble/syscall/syscall.h>
+#include <pebble/syscalls.h>
 
 static void connectionChanged(bool connected)
 {

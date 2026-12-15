@@ -29,7 +29,7 @@
 #include <pbl/wire/wire.h>
 #include <pebble/core/comm_session.h>
 #include "pebble/services/evented_timer.h"
-#include <pebble/syscall/syscall.h>
+#include <pebble/syscalls.h>
 #include <pebble/applib/dict.h>
 
 #define kPKJSReadyMessage (15025)

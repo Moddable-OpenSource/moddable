@@ -47,7 +47,7 @@
 #include <pebble/applib/graphics/gtypes.h>
 #include <pebble/applib/pbl_std/pbl_std.h>
 #include <pbl/kernel/time.h>
-#include <pebble/syscall/syscall.h>
+#include <pebble/syscalls.h>
 #include <time.h>
 #include <pebble/applib/app_malloc.h>
 #include <pbl/kernel/malloc.h>

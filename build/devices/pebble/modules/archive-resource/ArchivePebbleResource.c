@@ -20,7 +20,7 @@
 
 #include <pebble/applib/applib_resource.h>
 #include <pebble/applib/applib_resource_private.h>
-#include <pebble/syscall/syscall.h>
+#include <pebble/syscalls.h>
 #include <pebble/resource/resource_storage.h>
 
 #include "xsAll.h"
