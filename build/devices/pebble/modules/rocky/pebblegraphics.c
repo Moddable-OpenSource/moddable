@@ -22,13 +22,14 @@
 #include "mc.xs.h"      // for xsID_ values
 #include "builtinCommon.h"
 
-#include "applib/graphics/gcolor_definitions.h"
-#include "applib/ui/layer.h"
-#include "applib/ui/window.h"
-#include "applib/ui/app_window_stack.h"
+#include <pebble/applib/graphics/fonts.h>
+#include <pebble/graphics/draw/gcolor_definitions.h>
+#include <pebble/graphics/ui/layer.h>
+#include <pebble/graphics/ui/window.h>
+#include <pebble/ui/app_window_stack.h>
 #include "font_resource_keys.auto.h"
 #include <pbl/logging/logging.h>
-#include "process_state/app_state/app_state.h"
+#include <pebble/process_state/app_state/app_state.h>
 
 
 /*

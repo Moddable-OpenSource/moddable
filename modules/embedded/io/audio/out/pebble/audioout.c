@@ -53,7 +53,7 @@
 #include "builtinCommon.h"
 #include "modTimer.h"
 
-#include "applib/ui/speaker.h"
+#include <pebble/applib/ui/speaker.h>
 #ifdef CONFIG_SPEEX
 	#include <speex/speex.h>
 #endif
