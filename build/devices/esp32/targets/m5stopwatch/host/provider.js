@@ -61,6 +61,7 @@ function readIdentityWord(io, expected) {
 
 class Power {
 	#io;
+	#chargeInputReady = false;
 
 	constructor() {
 		this.#io = open(PM1_ADDRESS);
@@ -83,6 +84,45 @@ class Power {
 			this.#io.writeUint8(0x49, next);
 		if (this.#io.readUint8(0x49) !== next)
 			throw new Error("Power button configuration failed");
+	}
+
+	// StopWatch routes the charger's active-low CHG_STAT to PM1 G2.
+	#prepareChargeInput() {
+		const io = this.#io;
+		const mode = io.readUint8(0x10);
+		const mux = io.readUint8(0x16);
+		if ((mode & 0x04) || (mux & 0x30)) {
+			if (this.readId() !== PM1_ID)
+				throw new Error("Unexpected M5PM1 ID");
+			io.writeUint8(0x10, mode & ~0x04);
+			io.writeUint8(0x16, mux & ~0x30);
+		}
+		this.#chargeInputReady = true;
+	}
+
+	#readVoltage(register) {
+		const millivolts = this.#io.readUint16(register);
+		if (millivolts === 0xFFFF)
+			throw new Error("Invalid voltage");
+		return millivolts / 1000;
+	}
+
+	get batteryVoltage() {
+		return this.#readVoltage(0x22);
+	}
+
+	get inputVoltage() {
+		return this.#readVoltage(0x24);
+	}
+
+	get charging() {
+		if (!this.#chargeInputReady)
+			this.#prepareChargeInput();
+		return !(this.#io.readUint8(0x12) & 0x04);
+	}
+
+	isCharging() {
+		return this.charging;
 	}
 
 	// M5GFX boot: 0x09 = 0 (I2C sleep off), 0x0A = 0 (watchdog off),
