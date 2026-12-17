@@ -111,7 +111,28 @@ export default function(done) {
 
 	enableAudio();
 
+	if (globalThis.expander) {
+		try {
+			setupVibration(globalThis.expander);
+		}
+		catch (e) {
+			trace(`M5IOE1 vibration: ${e}\n`);
+		}
+	}
+
 	done?.();
+}
+
+function setupVibration(expander) {
+	expander.prepareMotor();
+	globalThis.vibration = {
+		read() {
+			return expander.motorEnabled;
+		},
+		write(value) {
+			expander.motorEnabled = value;
+		}
+	};
 }
 
 function enableAudio() {

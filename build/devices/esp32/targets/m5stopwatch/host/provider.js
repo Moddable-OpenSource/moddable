@@ -276,22 +276,21 @@ class Expander {
 		this.#modify(0x06, (value) => level ? (value | bit) : (value & ~bit));
 	}
 
-	// PYG9 is PWM1. Bit 15 enables PWM, bits 0-11 set the duty cycle.
-	pulseMotor() {
+	// PYG9 is PWM1. Keep the GPIO latch low when PWM is disabled.
+	prepareMotor() {
 		const bit = 0x01;
-		const duty = 0x1B;
-		this.#io.writeUint16(duty, 0);
-		this.#io.writeUint16(0x25, 2000);
+		this.motorEnabled = false;
+		this.#io.writeUint16(0x25, 2000);	// 2 kHz
 		this.#modify(0x06, value => value & ~bit);
 		this.#modify(0x14, value => value & ~bit);
 		this.#modify(0x04, value => value | bit);
-		try {
-			this.#io.writeUint16(duty, 0x8000 | 0x0C00);
-			Timer.delay(180);
-		}
-		finally {
-			this.#io.writeUint16(duty, 0);
-		}
+	}
+	get motorEnabled() {
+		return !!(this.#io.readUint16(0x1B) & 0x8000);
+	}
+	set motorEnabled(enabled) {
+		// Bit 15 enables PWM, bits 0-11 set the duty cycle to 75%.
+		this.#io.writeUint16(0x1B, enabled ? 0x8000 | 0x0C00 : 0);
 	}
 
 	#requireDisplay() {
