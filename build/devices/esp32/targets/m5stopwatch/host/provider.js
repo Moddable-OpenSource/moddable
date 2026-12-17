@@ -276,6 +276,24 @@ class Expander {
 		this.#modify(0x06, (value) => level ? (value | bit) : (value & ~bit));
 	}
 
+	// PYG9 is PWM1. Bit 15 enables PWM, bits 0-11 set the duty cycle.
+	pulseMotor() {
+		const bit = 0x01;
+		const duty = 0x1B;
+		this.#io.writeUint16(duty, 0);
+		this.#io.writeUint16(0x25, 2000);
+		this.#modify(0x06, value => value & ~bit);
+		this.#modify(0x14, value => value & ~bit);
+		this.#modify(0x04, value => value | bit);
+		try {
+			this.#io.writeUint16(duty, 0x8000 | 0x0C00);
+			Timer.delay(180);
+		}
+		finally {
+			this.#io.writeUint16(duty, 0);
+		}
+	}
+
 	#requireDisplay() {
 		const out = this.#io.readUint8(0x05);
 		if ((out & Expander.DISPLAY) !== Expander.DISPLAY)
