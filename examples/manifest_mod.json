@@ -7,7 +7,37 @@
 		"EMBEDDED": "$(MODULES)/embedded"
 	},
 	"platforms": {
+		"esp32/c3_32s_kit": {
+			"build": {
+				"UPLOAD_SPEED": "460800"
+			}
+		},
+		"esp32/c3_32s_kit_2m": {
+			"build": {
+				"UPLOAD_SPEED": "460800"
+			}
+		},
+		"esp32/c3_devkit_rust": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/c3_touch_1_28": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/esp32_p4x_eye": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
 		"esp32/esp32c3_cdc": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/esp32c5_cdc": {
 			"build": {
 				"USE_USB": "2"
 			}
@@ -43,7 +73,7 @@
 			"build": {
 				"USE_USB": "2"
 			}
-		},		
+		},
 		"esp32/lilygo_t_qt": {
 			"build": {
 				"USE_USB": "2"
@@ -59,16 +89,14 @@
 				"USE_USB": "2"
 			}
 		},
-		"esp32/lilygo_tdisplay_s3_amoled_143": {
+		"esp32/lilygo_tdisplay_s3_amoled": {
 			"build": {
 				"USE_USB": "2"
 			}
 		},
-		"esp32/lolin_s2mini": {
+		"esp32/lilygo_tdisplay_s3_amoled_143": {
 			"build": {
-				"USE_USB": "1",
-				"PROGRAMMING_VID": "303a",
-				"PROGRAMMING_PID": "0002"
+				"USE_USB": "2"
 			}
 		},
 		"esp32/lolin_c3mini": {
@@ -81,13 +109,31 @@
 				"USE_USB": "2"
 			}
 		},
+		"esp32/lolin_s2mini": {
+			"build": {
+				"USE_USB": "1",
+				"PROGRAMMING_VID": "303a",
+				"PROGRAMMING_PID": "0002"
+			}
+		},
 		"esp32/m5atom_echo": {
 			"build": {
 				"UPLOAD_SPEED": "1500000",
 				"DEBUGGER_SPEED": "1500000"
 			}
 		},
+		"esp32/m5atom_echo_s3r": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
 		"esp32/m5atom_lite": {
+			"build": {
+				"UPLOAD_SPEED": "1500000",
+				"DEBUGGER_SPEED": "1500000"
+			}
+		},
+		"esp32/m5atom_lite_echo_base": {
 			"build": {
 				"UPLOAD_SPEED": "1500000",
 				"DEBUGGER_SPEED": "1500000"
@@ -99,20 +145,19 @@
 				"DEBUGGER_SPEED": "1500000"
 			}
 		},
-		"esp32/m5atom_u": {
-			"build": {
-				"UPLOAD_SPEED": "1500000",
-				"DEBUGGER_SPEED": "1500000"
-			}
-		},
-		"esp32/m5atom_echo_s3r": {
-			"build": {
-				"USE_USB": "2"
-			}
-		},
 		"esp32/m5atom_s3": {
 			"build": {
 				"USE_USB": "2"
+			}
+		},
+		"esp32/m5atom_s3_echo_base": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/m5atom_s3_lite": {
+			"build": {
+				"USE_USB": "1"
 			}
 		},
 		"esp32/m5atom_s3r": {
@@ -120,26 +165,27 @@
 				"USE_USB": "2"
 			}
 		},
-		"esp32/m5atom_s3_cam": {
+		"esp32/m5atom_s3r_cam": {
 			"build": {
 				"USE_USB": "2"
 			}
 		},
-		"esp32/m5atom_s3_m12": {
+		"esp32/m5atom_s3r_echo_base": {
 			"build": {
 				"USE_USB": "2"
 			}
 		},
-		"esp32/m5atom_s3_lite": {
+		"esp32/m5atom_s3r_m12": {
 			"build": {
 				"USE_USB": "2"
 			}
 		},
-		"esp32/m5nanoc6": {
+		"esp32/m5atom_u": {
 			"build": {
-				"USE_USB": "2"
+				"UPLOAD_SPEED": "1500000",
+				"DEBUGGER_SPEED": "1500000"
 			}
-		},		
+		},
 		"esp32/m5dial": {
 			"build": {
 				"USE_USB": "2"
@@ -150,10 +196,25 @@
 				"USE_USB": "2"
 			}
 		},
+		"esp32/m5nanoc6": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/m5nanoh2": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/m5paper": {
+			"build": {
+				"DEBUGGER_SPEED": "115200"
+			}
+		},
 		"esp32/m5stack_core2": {
 			"build": {
 				"UPLOAD_SPEED": "1500000",
-				"DEBUGGER_SPEED": "921600"
+				"DEBUGGER_SPEED": "460800"
 			}
 		},
 		"esp32/m5stack_cores3": {
@@ -161,14 +222,9 @@
 				"USE_USB": "2"
 			}
 		},
-		"esp32/m5stick_s3": {
+		"esp32/m5stamp_s3": {
 			"build": {
-				"USE_USB": "2"
-			}
-		},
-		"esp32/m5stopwatch": {
-			"build": {
-				"USE_USB": "2"
+				"USE_USB": "1"
 			}
 		},
 		"esp32/m5stick_c": {
@@ -181,6 +237,21 @@
 			"build": {
 				"UPLOAD_SPEED": "1500000",
 				"DEBUGGER_SPEED": "1500000"
+			}
+		},
+		"esp32/m5stick_s3": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/m5stopwatch": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/moddable_display_6": {
+			"build": {
+				"USE_USB": "2"
 			}
 		},
 		"esp32/moddable_six": {
@@ -234,7 +305,47 @@
 				"USE_USB": "2"
 			}
 		},
+		"esp32/waveshare_amoled_175": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/waveshare_amoled_206": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/ws_esp32c5_1_47": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/ws_esp32c6_1_47": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/ws_esp32c6_zero": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/ws_esp32s3_1_47": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/ws_esp32s3_touch_1_69": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
 		"esp32/xiao_esp32c3": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"esp32/xiao_esp32c3_ili9341": {
 			"build": {
 				"USE_USB": "2"
 			}
@@ -249,16 +360,6 @@
 				"USE_USB": "2"
 			}
 		},
-		"esp32/ws_esp32c6_zero": {
-			"build": {
-				"USE_USB": "2"
-			}
-		},
-		"esp32/xiao_esp32c3_ili9341": {
-			"build": {
-				"USE_USB": "2"
-			}
-		},
 		"esp32/xiao_esp32s3": {
 			"build": {
 				"USE_USB": "2"
@@ -269,12 +370,24 @@
 				"USE_USB": "2"
 			}
 		},
-		"nrf52/moddable_four": {
+		"esp32/xiao_esp32s3_sense": {
+			"build": {
+				"USE_USB": "2"
+			}
+		},
+		"nrf52/dk": {
 			"build": {
 				"USE_USB": "1"
-			},
-			"config": {
-				"format": "Gray256"
+			}
+		},
+		"nrf52/itsybitsy": {
+			"build": {
+				"USE_USB": "1"
+			}
+		},
+		"nrf52/makerdiary_nrf52": {
+			"build": {
+				"USE_USB": "1"
 			}
 		},
 		"nrf52/moddable_display_4": {
@@ -283,6 +396,29 @@
 			},
 			"config": {
 				"format": "Gray256"
+			}
+		},
+		"nrf52/moddable_four": {
+			"build": {
+				"USE_USB": "1"
+			},
+			"config": {
+				"format": "Gray256"
+			}
+		},
+		"nrf52/sparkfun": {
+			"build": {
+				"USE_USB": "1"
+			}
+		},
+		"nrf52/xiao": {
+			"build": {
+				"USE_USB": "1"
+			}
+		},
+		"nrf52/xiao_ili9341": {
+			"build": {
+				"USE_USB": "1"
 			}
 		}
 	},
