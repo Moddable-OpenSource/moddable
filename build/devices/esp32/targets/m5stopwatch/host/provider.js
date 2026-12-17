@@ -71,6 +71,20 @@ class Power {
 		return readIdentityWord(this.#io, PM1_ID);
 	}
 
+	getPekState() {
+		return !!(this.#io.readUint8(0x48) & 1);
+	}
+
+	set singleResetDisabled(disabled) {
+		// The PM1 retains this setting across ESP32 resets. Leave double-off alone.
+		const current = this.#io.readUint8(0x49);
+		const next = disabled ? current | 1 : current & ~1;
+		if (current !== next)
+			this.#io.writeUint8(0x49, next);
+		if (this.#io.readUint8(0x49) !== next)
+			throw new Error("Power button configuration failed");
+	}
+
 	// M5GFX boot: 0x09 = 0 (I2C sleep off), 0x0A = 0 (watchdog off),
 	// then set bits 0x17 in 0x06 (charge, DCDC, LDO, LED). 0x06 is written
 	// only from a byte just read.

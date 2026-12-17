@@ -34,6 +34,7 @@
 		"setup/target"
 	],
 	"config": {
+		"enablePowerButton": false,
 		"screen": "co5300",
 		"format": "RGB565BE",
 		"corner": 234

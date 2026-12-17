@@ -18,8 +18,23 @@
  *
  */
 
+import config from "mc/config";
 import Timer from "timer";
 import AudioOut from "embedded:io/audio/out-original";
+
+class PowerButton {
+	#value = 0;
+
+	read() {
+		return this.#value;
+	}
+	write(value) {
+		if (this.#value === value)
+			return;
+		this.#value = value;
+		this.onChanged?.();
+	}
+}
 
 function hex(value, width) {
 	return value.toString(16).padStart(width, "0");
@@ -52,6 +67,22 @@ export default function(done) {
 			const {after} = power.enableRails();
 			if ((after & device.peripheral.Power.RAILS) !== device.peripheral.Power.RAILS)
 				trace("M5PM1 rails: incomplete\n");
+			power.singleResetDisabled = !!config.enablePowerButton;
+			if (config.enablePowerButton) {
+				const button = new PowerButton();
+				globalThis.button = {power:button};
+				Timer.repeat(() => {
+					let state;
+					try {
+						state = power.getPekState();
+					}
+					catch {
+						// Keep the last state across transient I2C failures.
+						return;
+					}
+					button.write(state ? 1 : 0);
+				}, 100);
+			}
 		}
 	}
 	catch (e) {
