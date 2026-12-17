@@ -33,11 +33,30 @@ const PM1_ID = 0x2050;
 const EXPANDER_ADDRESS = 0x4F;
 
 function open(address) {
-	return new SMBus({
+	const io = new SMBus({
 		...device.i2c.default,
 		hz: HZ,
 		address
 	});
+	// Both controllers may be asleep on the first transaction.
+	io.writeQuick();
+	Timer.delay(10);
+	return io;
+}
+
+function readIdentityWord(io, expected) {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			const id = io.readUint16(0x00);
+			if (expected === undefined || id === expected || attempt === 2)
+				return id;
+		}
+		catch (e) {
+			if (attempt === 2)
+				throw e;
+		}
+		Timer.delay(1);
+	}
 }
 
 class Power {
@@ -49,7 +68,7 @@ class Power {
 
 	// Register pair 0x00-0x01.
 	readId() {
-		return this.#io.readUint16(0x00);
+		return readIdentityWord(this.#io, PM1_ID);
 	}
 
 	// M5GFX boot: 0x09 = 0 (I2C sleep off), 0x0A = 0 (watchdog off),
@@ -122,7 +141,7 @@ class Expander {
 	// UID at 0x00-0x01, REV at 0x02.
 	readIdentity() {
 		return {
-			uid: this.#io.readUint16(0x00),
+			uid: readIdentityWord(this.#io),
 			rev: this.#io.readUint8(0x02)
 		};
 	}
@@ -133,6 +152,8 @@ class Expander {
 	// later read cannot clear the supply bit.
 	enableDisplay() {
 		const pins = Expander.DISPLAY;
+		// Read the UID before disabling I2C idle sleep, as in M5Unified.
+		readIdentityWord(this.#io);
 		this.#io.writeUint8(0x23, 0x00);
 		const cfg = this.#io.readUint8(0x23);
 		const drive = this.#modify(0x13, (value) => value & ~pins);
@@ -150,10 +171,11 @@ class Expander {
 			return {cfg, drive, mode, out, held};
 
 		const low = held & ~Expander.OLED_RST;
+		// Match co5300Init's GPIO reset timing when reset is on the expander.
 		this.#io.writeUint8(0x05, low);
-		Timer.delay(8);
+		Timer.delay(20);
 		this.#io.writeUint8(0x05, low | Expander.OLED_RST);
-		Timer.delay(2);
+		Timer.delay(200);
 		return {cfg, drive, mode, out, held, reset: this.#io.readUint8(0x05)};
 	}
 

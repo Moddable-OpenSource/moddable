@@ -26,6 +26,22 @@ function hex(value, width) {
 }
 
 export default function(done) {
+	// Keep CS high through panel power-up and reset. TE stays an input.
+	try {
+		globalThis.chipSelect = new device.io.Digital({
+			pin: 39,
+			mode: device.io.Digital.Output,
+			initialValue: 1
+		});
+		globalThis.tear = new device.io.Digital({
+			pin: 38,
+			mode: device.io.Digital.InputPullUp
+		});
+	}
+	catch (e) {
+		trace(`display pins: ${e}\n`);
+	}
+
 	// Instances stay reachable so the shared I²C host is not deleted.
 	try {
 		const power = globalThis.power = new device.peripheral.Power();
@@ -63,22 +79,6 @@ export default function(done) {
 	}
 
 	enableAudio();
-
-	// CS idle high before the panel driver claims the pin. TE stays an input.
-	try {
-		globalThis.chipSelect = new device.io.Digital({
-			pin: 39,
-			mode: device.io.Digital.Output,
-			initialValue: 1
-		});
-		globalThis.tear = new device.io.Digital({
-			pin: 38,
-			mode: device.io.Digital.InputPullUp
-		});
-	}
-	catch (e) {
-		trace(`display pins: ${e}\n`);
-	}
 
 	done?.();
 }
