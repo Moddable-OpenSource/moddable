@@ -18,14 +18,45 @@
  *
  */
 
+import config from "mc/config";
 import Timer from "timer";
 import AudioOut from "embedded:io/audio/out-original";
+
+class PowerButton {
+	#value = 0;
+
+	read() {
+		return this.#value;
+	}
+	write(value) {
+		if (this.#value === value)
+			return;
+		this.#value = value;
+		this.onChanged?.();
+	}
+}
 
 function hex(value, width) {
 	return value.toString(16).padStart(width, "0");
 }
 
 export default function(done) {
+	// Keep CS high through panel power-up and reset. TE stays an input.
+	try {
+		globalThis.chipSelect = new device.io.Digital({
+			pin: 39,
+			mode: device.io.Digital.Output,
+			initialValue: 1
+		});
+		globalThis.tear = new device.io.Digital({
+			pin: 38,
+			mode: device.io.Digital.InputPullUp
+		});
+	}
+	catch (e) {
+		trace(`display pins: ${e}\n`);
+	}
+
 	// Instances stay reachable so the shared I²C host is not deleted.
 	try {
 		const power = globalThis.power = new device.peripheral.Power();
@@ -36,6 +67,22 @@ export default function(done) {
 			const {after} = power.enableRails();
 			if ((after & device.peripheral.Power.RAILS) !== device.peripheral.Power.RAILS)
 				trace("M5PM1 rails: incomplete\n");
+			power.singleResetDisabled = !!config.enablePowerButton;
+			if (config.enablePowerButton) {
+				const button = new PowerButton();
+				globalThis.button = {power:button};
+				Timer.repeat(() => {
+					let state;
+					try {
+						state = power.getPekState();
+					}
+					catch {
+						// Keep the last state across transient I2C failures.
+						return;
+					}
+					button.write(state ? 1 : 0);
+				}, 100);
+			}
 		}
 	}
 	catch (e) {
@@ -64,23 +111,28 @@ export default function(done) {
 
 	enableAudio();
 
-	// CS idle high before the panel driver claims the pin. TE stays an input.
-	try {
-		globalThis.chipSelect = new device.io.Digital({
-			pin: 39,
-			mode: device.io.Digital.Output,
-			initialValue: 1
-		});
-		globalThis.tear = new device.io.Digital({
-			pin: 38,
-			mode: device.io.Digital.InputPullUp
-		});
-	}
-	catch (e) {
-		trace(`display pins: ${e}\n`);
+	if (globalThis.expander) {
+		try {
+			setupVibration(globalThis.expander);
+		}
+		catch (e) {
+			trace(`M5IOE1 vibration: ${e}\n`);
+		}
 	}
 
 	done?.();
+}
+
+function setupVibration(expander) {
+	expander.prepareMotor();
+	globalThis.vibration = {
+		read() {
+			return expander.motorEnabled;
+		},
+		write(value) {
+			expander.motorEnabled = value;
+		}
+	};
 }
 
 function enableAudio() {

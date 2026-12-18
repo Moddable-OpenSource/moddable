@@ -27,6 +27,22 @@ function amplifier(level) {
 }
 
 class Speaker extends AudioOut {
+	static Async = class extends AudioOut.Async {
+		start() {
+			const result = super.start();
+			amplifier(1);
+			return result;
+		}
+		stop() {
+			amplifier(0);
+			return super.stop();
+		}
+		close() {
+			amplifier(0);
+			return super.close();
+		}
+	};
+
 	start() {
 		const result = super.start();
 		amplifier(1);
@@ -41,11 +57,5 @@ class Speaker extends AudioOut {
 		return super.close();
 	}
 }
-
-Speaker.Async = class extends Speaker {
-	write(samples, callback) {
-		return AudioOut.Async.prototype.write.call(this, samples, callback);
-	}
-};
 
 export default Speaker;

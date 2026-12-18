@@ -33,15 +33,35 @@ const PM1_ID = 0x2050;
 const EXPANDER_ADDRESS = 0x4F;
 
 function open(address) {
-	return new SMBus({
+	const io = new SMBus({
 		...device.i2c.default,
 		hz: HZ,
 		address
 	});
+	// Both controllers may be asleep on the first transaction.
+	io.writeQuick();
+	Timer.delay(10);
+	return io;
+}
+
+function readIdentityWord(io, expected) {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			const id = io.readUint16(0x00);
+			if (expected === undefined || id === expected || attempt === 2)
+				return id;
+		}
+		catch (e) {
+			if (attempt === 2)
+				throw e;
+		}
+		Timer.delay(1);
+	}
 }
 
 class Power {
 	#io;
+	#chargeInputReady = false;
 
 	constructor() {
 		this.#io = open(PM1_ADDRESS);
@@ -49,7 +69,60 @@ class Power {
 
 	// Register pair 0x00-0x01.
 	readId() {
-		return this.#io.readUint16(0x00);
+		return readIdentityWord(this.#io, PM1_ID);
+	}
+
+	getPekState() {
+		return !!(this.#io.readUint8(0x48) & 1);
+	}
+
+	set singleResetDisabled(disabled) {
+		// The PM1 retains this setting across ESP32 resets. Leave double-off alone.
+		const current = this.#io.readUint8(0x49);
+		const next = disabled ? current | 1 : current & ~1;
+		if (current !== next)
+			this.#io.writeUint8(0x49, next);
+		if (this.#io.readUint8(0x49) !== next)
+			throw new Error("Power button configuration failed");
+	}
+
+	// StopWatch routes the charger's active-low CHG_STAT to PM1 G2.
+	#prepareChargeInput() {
+		const io = this.#io;
+		const mode = io.readUint8(0x10);
+		const mux = io.readUint8(0x16);
+		if ((mode & 0x04) || (mux & 0x30)) {
+			if (this.readId() !== PM1_ID)
+				throw new Error("Unexpected M5PM1 ID");
+			io.writeUint8(0x10, mode & ~0x04);
+			io.writeUint8(0x16, mux & ~0x30);
+		}
+		this.#chargeInputReady = true;
+	}
+
+	#readVoltage(register) {
+		const millivolts = this.#io.readUint16(register);
+		if (millivolts === 0xFFFF)
+			throw new Error("Invalid voltage");
+		return millivolts / 1000;
+	}
+
+	get batteryVoltage() {
+		return this.#readVoltage(0x22);
+	}
+
+	get inputVoltage() {
+		return this.#readVoltage(0x24);
+	}
+
+	get charging() {
+		if (!this.#chargeInputReady)
+			this.#prepareChargeInput();
+		return !(this.#io.readUint8(0x12) & 0x04);
+	}
+
+	isCharging() {
+		return this.charging;
 	}
 
 	// M5GFX boot: 0x09 = 0 (I2C sleep off), 0x0A = 0 (watchdog off),
@@ -122,7 +195,7 @@ class Expander {
 	// UID at 0x00-0x01, REV at 0x02.
 	readIdentity() {
 		return {
-			uid: this.#io.readUint16(0x00),
+			uid: readIdentityWord(this.#io),
 			rev: this.#io.readUint8(0x02)
 		};
 	}
@@ -133,6 +206,8 @@ class Expander {
 	// later read cannot clear the supply bit.
 	enableDisplay() {
 		const pins = Expander.DISPLAY;
+		// Read the UID before disabling I2C idle sleep, as in M5Unified.
+		readIdentityWord(this.#io);
 		this.#io.writeUint8(0x23, 0x00);
 		const cfg = this.#io.readUint8(0x23);
 		const drive = this.#modify(0x13, (value) => value & ~pins);
@@ -150,10 +225,11 @@ class Expander {
 			return {cfg, drive, mode, out, held};
 
 		const low = held & ~Expander.OLED_RST;
+		// Match co5300Init's GPIO reset timing when reset is on the expander.
 		this.#io.writeUint8(0x05, low);
-		Timer.delay(8);
+		Timer.delay(20);
 		this.#io.writeUint8(0x05, low | Expander.OLED_RST);
-		Timer.delay(2);
+		Timer.delay(200);
 		return {cfg, drive, mode, out, held, reset: this.#io.readUint8(0x05)};
 	}
 
@@ -198,6 +274,23 @@ class Expander {
 	setAmplifier(level) {
 		const bit = Expander.AMP;
 		this.#modify(0x06, (value) => level ? (value | bit) : (value & ~bit));
+	}
+
+	// PYG9 is PWM1. Keep the GPIO latch low when PWM is disabled.
+	prepareMotor() {
+		const bit = 0x01;
+		this.motorEnabled = false;
+		this.#io.writeUint16(0x25, 2000);	// 2 kHz
+		this.#modify(0x06, value => value & ~bit);
+		this.#modify(0x14, value => value & ~bit);
+		this.#modify(0x04, value => value | bit);
+	}
+	get motorEnabled() {
+		return !!(this.#io.readUint16(0x1B) & 0x8000);
+	}
+	set motorEnabled(enabled) {
+		// Bit 15 enables PWM, bits 0-11 set the duty cycle to 75%.
+		this.#io.writeUint16(0x1B, enabled ? 0x8000 | 0x0C00 : 0);
 	}
 
 	#requireDisplay() {
