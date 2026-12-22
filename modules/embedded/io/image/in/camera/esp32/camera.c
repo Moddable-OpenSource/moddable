@@ -107,6 +107,7 @@ struct CameraRecord {
 	CameraFrameRecord	frames[kCameraFrameCount];
 
 	uint8_t				sensorInitialized;
+	uint8_t				flip;			// bit 0: horizontal, bit 1: vertical
 	camera_status_t		sensorHas;		// 0 if not supported; 1 otherwise
 };
 typedef struct CameraRecord CameraRecord;
@@ -633,6 +634,8 @@ void xs_camera_get_identification(xsMachine *the)
 	xsmcSet(xsResult, xsID_model, xsVar(0));
 }
 
+static const char *const gFlips[] = {"", "h", "v", "hv"};
+
 static void ensureSensor(Camera camera)
 {
 	if (camera->sensorInitialized)
@@ -647,6 +650,13 @@ static void ensureSensor(Camera camera)
 	camera->sensorHas.denoise = 0 == sensor->set_denoise(sensor, sensor->status.denoise);
 	camera->sensorHas.wb_mode = 0 == sensor->set_whitebal(sensor, sensor->status.wb_mode);
 
+	camera->sensorHas.hmirror = sensor->set_hmirror && (0 == sensor->set_hmirror(sensor, sensor->status.hmirror));
+	camera->sensorHas.vflip = sensor->set_vflip && (0 == sensor->set_vflip(sensor, sensor->status.vflip));
+
+	// Some drivers don't update sensor->status after changing the flip.
+	int h = camera->sensorHas.hmirror && sensor->status.hmirror;
+	int v = camera->sensorHas.vflip && sensor->status.vflip;
+	camera->flip = h | (v << 1);
 	camera->sensorInitialized = true;
 }
 
@@ -683,6 +693,10 @@ void xs_camera_get_configuration(xsMachine *the)
 		xsmcSetInteger(tmp, sensor->status.wb_mode);
 		xsmcSet(xsResult, xsID_whiteBalance, tmp);
 	}
+	if (camera->sensorHas.hmirror || camera->sensorHas.vflip) {
+		xsmcSetStringX(tmp, (char *)gFlips[camera->flip]);
+		xsmcSet(xsResult, xsID_flip, tmp);
+	}
 }
 
 void xs_camera_configure(xsMachine *the)
@@ -692,6 +706,35 @@ void xs_camera_configure(xsMachine *the)
 
 	sensor_t *sensor = esp_camera_sensor_get();
 	xsSlot tmp;
+
+	if ((camera->sensorHas.hmirror || camera->sensorHas.vflip) && xsmcGet(tmp, xsArg(0), xsID_flip)) {
+		if (xsStringType != xsmcTypeOf(tmp))
+			xsTypeError("invalid flip");
+		const char *value = xsmcToString(tmp);
+		int flip;
+		for (flip = 0; flip < 4; flip++) {
+			if (!c_strcmp(value, gFlips[flip]))
+				break;
+		}
+		if (4 == flip)
+			xsRangeError("invalid flip");
+
+		int h = flip & 1, v = flip >> 1;
+		if ((h && !camera->sensorHas.hmirror) || (v && !camera->sensorHas.vflip))
+			xsRangeError("unsupported flip");
+
+		int changed = camera->flip ^ flip;
+		if (changed & 1) {
+			if (sensor->set_hmirror(sensor, h))
+				xsUnknownError("horizontal flip failed");
+			camera->flip ^= 1;
+		}
+		if (changed & 2) {
+			if (sensor->set_vflip(sensor, v))
+				xsUnknownError("vertical flip failed");
+			camera->flip ^= 2;
+		}
+	}
 
 	if (camera->sensorHas.brightness && xsmcGet(tmp, xsArg(0), xsID_brightness))
 		sensor->set_brightness(sensor, xsmcToInteger(tmp));
