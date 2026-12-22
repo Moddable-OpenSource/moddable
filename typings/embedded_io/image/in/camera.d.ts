@@ -34,6 +34,7 @@ declare module "embedded:io/image/in/camera" {
     sharpness?: number;
     denoise?: number;
     whiteBalance?: number;
+    flip?: "" | "h" | "v" | "hv"; // ESP32 only
   }
 
   export type Format = "buffer" | "buffer/disposable";
