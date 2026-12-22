@@ -708,8 +708,6 @@ void xs_camera_configure(xsMachine *the)
 	xsSlot tmp;
 
 	if ((camera->sensorHas.hmirror || camera->sensorHas.vflip) && xsmcGet(tmp, xsArg(0), xsID_flip)) {
-		if (xsStringType != xsmcTypeOf(tmp))
-			xsTypeError("invalid flip");
 		const char *value = xsmcToString(tmp);
 		int flip;
 		for (flip = 0; flip < 4; flip++) {
