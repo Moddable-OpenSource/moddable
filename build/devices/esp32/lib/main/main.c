@@ -137,5 +137,10 @@ void app_main() {
 	xsCreation *creation;
 	xsPreparationAndCreation(&creation);
 
-	xTaskCreate(loop_task, "main", ((creation->nativeStackSize ? creation->nativeStackSize : kStack) + XT_STACK_EXTRA_CLIB) / sizeof(StackType_t), NULL, 4, NULL);
+#ifndef MODDEF_MAIN_CORE
+	#define MODDEF_MAIN_CORE tskNO_AFFINITY
+#elif (MODDEF_MAIN_CORE < 0) || (MODDEF_MAIN_CORE >= configNUMBER_OF_CORES)
+	#error MODDEF_MAIN_CORE: no such core on this device
+#endif
+	xTaskCreatePinnedToCore(loop_task, "main", ((creation->nativeStackSize ? creation->nativeStackSize : kStack) + XT_STACK_EXTRA_CLIB) / sizeof(StackType_t), NULL, 4, NULL, MODDEF_MAIN_CORE);
 }
