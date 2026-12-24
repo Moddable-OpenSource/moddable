@@ -162,7 +162,9 @@ static void workerConstructor(xsMachine *the, xsBooleanValue shared)
 	modWorker worker;
 	char *module = xsmcToString(xsArg(0));
 #ifdef INC_FREERTOS_H
-	xsIntegerValue priority = 0, core = -1;   // core tskNO_AFFINITY
+	#define kWorkerTaskPriority		(tskIDLE_PRIORITY + 1)
+	xsIntegerValue priority = kWorkerTaskPriority, core = -1;   // core tskNO_AFFINITY
+	BaseType_t created;
 #endif
 
 	xsmcVars(2);
@@ -244,8 +246,13 @@ static void workerConstructor(xsMachine *the, xsBooleanValue shared)
 #ifdef INC_FREERTOS_H
 #if ESP32	// Multicore only supported on ESP32
 		getIntegerProperty(the, &xsArg(1), xsID_core, &core);
+	#if 1 == configNUMBER_OF_CORES
+		core = -1;		// nothing to choose
+	#else
+		if ((core < -1) || (core >= configNUMBER_OF_CORES))
+			xsRangeError("invalid core");
+	#endif
 #endif
-#define kWorkerTaskPriority		(tskIDLE_PRIORITY + 1) // Default priority is tskIDLE_PRIORITY + 1
 		getIntegerProperty(the, &xsArg(1), xsID_priority, &priority);
 		if (priority == 0)
 			priority = kWorkerTaskPriority;
@@ -267,16 +274,19 @@ static void workerConstructor(xsMachine *the, xsBooleanValue shared)
 	// FreeRTOS Task Creation. If we are specifying a core, use that, otherwise use the FreeRTOS xTaskCreate.
 	if (core != -1) {	// Use specified core, only for ESP32 for now
 		//ESP_LOGI(TAG, "Creating worker task on core %d with priority %d\n", core, worker->creation.priority);
-		xTaskCreatePinnedToCore(workerLoop, worker->module, (worker->creation.nativeStackSize ? worker->creation.nativeStackSize : kStack) / sizeof(StackType_t),
+		created = xTaskCreatePinnedToCore(workerLoop, worker->module, (worker->creation.nativeStackSize ? worker->creation.nativeStackSize : kStack) / sizeof(StackType_t),
 							worker, priority, &worker->task, core);
 	}
 	else {	// Use default core
 		//ESP_LOGI(TAG, "Creating worker task with default core and priority %d\n", worker->creation.priority);
-		xTaskCreate(workerLoop, worker->module, (worker->creation.nativeStackSize ? worker->creation.nativeStackSize : kStack) / sizeof(StackType_t),
+		created = xTaskCreate(workerLoop, worker->module, (worker->creation.nativeStackSize ? worker->creation.nativeStackSize : kStack) / sizeof(StackType_t),
 							worker, priority, &worker->task);
 	}
 
-	modMachineTaskWait(the);
+	if (pdPASS == created)
+		modMachineTaskWait(the);
+	else
+		worker->task = NULL;		// worker->the is NULL, so throws below
 #elif __ZEPHYR__
 	k_sem_init(&worker->semaphore, 0, 1);
 

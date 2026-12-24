@@ -62,6 +62,7 @@ For systems using FreeRTOS (ESP32, Qualcomm QCA4020, and Nordic nRF52), there ar
 
 For ESP32 users with multi-core processors, the `core` setting allows pinning the worker to a specific CPU core. By default, the ESP32 task scheduler redistributes worker tasks across cores to balance performance, which is usually the optimal setting. ESP32 normally runs Wi-Fi/BLE and system daemons on core 0, so pinning a worker on core 1 may improve real-time performance. `xsbug` displays the cores, and you can visually see each processor's usage.
 
+On a device with one core, `core` is ignored. On other ESP32 devices, a core that does not exist throws a `RangeError`.
 
 ### Sending a message to a worker
 Messages to workers are JavaScript objects and binary data.
