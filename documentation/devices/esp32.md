@@ -305,6 +305,21 @@ The target ESP32 subclass for a build is specified using the `ESP32_SUBCLASS` pr
 | `esp32h2` | ESP32-H2 |
 | `esp32p4` | ESP32-P4 |
 
+<a id="main-task-core"></a>
+### Choosing the core of the main machine
+
+By default, the task that runs the main JavaScript machine is not pinned to a core. To pin it, set `core` to `0` or `1` in the project manifest:
+
+```json
+"defines": {
+	"main": {
+		"core": 0
+	}
+}
+```
+
+This keeps the main machine off the other core, which leaves that core free for other work, such as a native task. The build fails if the device does not have the core. By default, Wi-Fi and NimBLE run on core 0, so a project that makes heavy use of the radio may do better with JavaScript on core 1.
+
 <a id="builds"></a>
 ## Build Types
 The ESP32 supports three kinds of builds: debug, instrumented, and release. Each is appropriate for different stages in the product development process. You select which kind of build you want from the command line.
