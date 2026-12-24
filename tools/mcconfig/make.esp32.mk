@@ -533,7 +533,7 @@ PARTITIONS_BIN = partition-table.bin
 PARTITIONS_PATH = $(BLD_DIR)/partition_table/$(PARTITIONS_BIN)
 
 BUILD_IDF_PARTS = cd $(PROJ_DIR) ; \
-	$(BUILD_CMD) || (echo $(BUILD_ERR) && exit 1) ; \
+	$(BUILD_CMD) || { echo $(BUILD_ERR) ; exit 1 ; } ; \
 	$(OBJDUMP) -t $(BLD_DIR)/xs_esp32.elf > $(BIN_DIR)/xs_$(ESP32_SUBCLASS).sym 2> /dev/null ; \
 	cp $(BLD_DIR)/xs_esp32.map $(BIN_DIR) 2> /dev/null || true ; \
 	cp $(BLD_DIR)/xs_esp32.bin $(BIN_DIR) 2> /dev/null || true ; \
@@ -702,7 +702,7 @@ buildArchive: precursor
 	echo "#"
 
 build: precursor
-	-cd $(PROJ_DIR) ; $(BUILD_CMD)
+	cd $(PROJ_DIR) ; $(BUILD_CMD)
 	$(OBJDUMP) -t $(BLD_DIR)/xs_esp32.elf > $(BIN_DIR)/xs_$(ESP32_SUBCLASS).sym 2> /dev/null
 	-cp $(BLD_DIR)/xs_esp32.map $(BIN_DIR) 2> /dev/null
 	-cp $(BLD_DIR)/xs_esp32.bin $(BIN_DIR) 2> /dev/null
