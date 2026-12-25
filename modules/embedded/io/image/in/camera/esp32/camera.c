@@ -82,6 +82,21 @@ typedef struct CameraFrameRecord *CameraFrame;
 
 #define kCameraFrameCount (3)
 
+typedef struct {
+	int8_t min;
+	uint8_t max;
+} CameraRange;
+
+typedef struct {
+	CameraRange brightness, contrast, saturation, sharpness, denoise, wb_mode;
+} CameraRanges;
+
+typedef struct {
+	int8_t min;
+	uint8_t steps;
+	uint8_t index;
+} CameraControl;
+
 struct CameraRecord {
 	xsMachine	*the;
 	xsSlot		object;
@@ -107,7 +122,7 @@ struct CameraRecord {
 	CameraFrameRecord	frames[kCameraFrameCount];
 
 	uint8_t				sensorInitialized;
-	camera_status_t		sensorHas;		// 0 if not supported; 1 otherwise
+	CameraControl		brightness, contrast, saturation, sharpness, denoise, wb_mode;
 };
 typedef struct CameraRecord CameraRecord;
 typedef struct CameraRecord *Camera;
@@ -633,6 +648,63 @@ void xs_camera_get_identification(xsMachine *the)
 	xsmcSet(xsResult, xsID_model, xsVar(0));
 }
 
+// Setter ranges in esp32-camera 2.2.0 for sensors on SDK targets.
+// Probing with setters can change unrelated sensor settings.
+static const CameraRanges *cameraRanges(uint16_t pid)
+{
+	static const CameraRanges unsupported = {0};
+	static const struct {
+		uint16_t pid;
+		CameraRanges ranges;
+	} sensors[] = {
+		//            brightness contrast saturation sharpness denoise white balance
+		{GC0308_PID, {{0, 0}, {-2, 2}, {-2, 2}, {-2, 2}, {0, 0}, {0, 4}}},
+		{OV2640_PID, {{-2, 2}, {-2, 2}, {-2, 2}, {0, 0}, {0, 0}, {0, 4}}},
+		{OV3660_PID, {{-3, 3}, {-3, 3}, {-4, 4}, {-3, 3}, {0, 8}, {0, 4}}},
+	};
+
+	for (unsigned int i = 0; i < sizeof(sensors) / sizeof(sensors[0]); i++) {
+		if (sensors[i].pid == pid)
+			return &sensors[i].ranges;
+	}
+	return &unsupported;
+}
+
+typedef int (*CameraSetter)(sensor_t *, int);
+
+static CameraControl initControl(CameraSetter setter, CameraRange range, int value)
+{
+	if (!setter || (range.min == range.max) || (value < range.min) || (value > range.max))
+		return (CameraControl){0};
+	return (CameraControl){range.min, range.max - range.min, value - range.min};
+}
+
+static void getControl(xsMachine *the, xsIdentifier id, CameraControl control)
+{
+	if (control.steps) {
+		xsSlot tmp;
+		xsmcSetNumber(tmp, control.index * 100.0 / control.steps);
+		xsmcSet(xsResult, id, tmp);
+	}
+}
+
+static void setControl(xsMachine *the, xsIdentifier id, CameraControl *control, sensor_t *sensor, CameraSetter setter)
+{
+	xsSlot tmp;
+	if (!control->steps || !xsmcGet(tmp, xsArg(0), id))
+		return;
+
+	double percent = xsmcToNumber(tmp);
+	if (!((percent >= 0) && (percent <= 100)))
+		xsRangeError("invalid camera control");
+
+	int index = (int)(percent * control->steps / 100 + 0.5);
+	if (setter(sensor, control->min + index))
+		xsUnknownError("camera control failed");
+	// Some drivers update status before I/O succeeds.
+	control->index = index;
+}
+
 static void ensureSensor(Camera camera)
 {
 	if (camera->sensorInitialized)
@@ -640,12 +712,13 @@ static void ensureSensor(Camera camera)
 
 	sensor_t *sensor = esp_camera_sensor_get();
 
-	camera->sensorHas.brightness = 0 == sensor->set_brightness(sensor, sensor->status.brightness);
-	camera->sensorHas.contrast = 0 == sensor->set_contrast(sensor, sensor->status.contrast);
-	camera->sensorHas.saturation = 0 == sensor->set_saturation(sensor, sensor->status.saturation);
-	camera->sensorHas.sharpness = 0 == sensor->set_sharpness(sensor, sensor->status.sharpness);
-	camera->sensorHas.denoise = 0 == sensor->set_denoise(sensor, sensor->status.denoise);
-	camera->sensorHas.wb_mode = 0 == sensor->set_whitebal(sensor, sensor->status.wb_mode);
+	const CameraRanges *ranges = cameraRanges(sensor->id.PID);
+	camera->brightness = initControl(sensor->set_brightness, ranges->brightness, sensor->status.brightness);
+	camera->contrast = initControl(sensor->set_contrast, ranges->contrast, sensor->status.contrast);
+	camera->saturation = initControl(sensor->set_saturation, ranges->saturation, sensor->status.saturation);
+	camera->sharpness = initControl(sensor->set_sharpness, ranges->sharpness, sensor->status.sharpness);
+	camera->denoise = initControl(sensor->set_denoise, ranges->denoise, sensor->status.denoise);
+	camera->wb_mode = initControl(sensor->set_wb_mode, ranges->wb_mode, sensor->status.wb_mode);
 
 	camera->sensorInitialized = true;
 }
@@ -655,56 +728,29 @@ void xs_camera_get_configuration(xsMachine *the)
     Camera camera = xsmcGetHostDataValidate(xsThis, (void *)&xsCameraHooks);
 	ensureSensor(camera);
 
-	sensor_t *sensor = esp_camera_sensor_get();
-	xsSlot tmp;
-
 	xsmcSetNewObject(xsResult);
-	if (camera->sensorHas.brightness) {
-		xsmcSetInteger(tmp, sensor->status.brightness);
-		xsmcSet(xsResult, xsID_brightness, tmp);
-	}
-	if (camera->sensorHas.contrast) {
-		xsmcSetInteger(tmp, sensor->status.contrast);
-		xsmcSet(xsResult, xsID_contrast, tmp);
-	}
-	if (camera->sensorHas.saturation) {
-		xsmcSetInteger(tmp, sensor->status.saturation);
-		xsmcSet(xsResult, xsID_saturation, tmp);
-	}
-	if (camera->sensorHas.sharpness) {
-		xsmcSetInteger(tmp, sensor->status.sharpness);
-		xsmcSet(xsResult, xsID_sharpness, tmp);
-	}
-	if (camera->sensorHas.denoise) {
-		xsmcSetInteger(tmp, sensor->status.denoise);
-		xsmcSet(xsResult, xsID_denoise, tmp);
-	}
-	if (camera->sensorHas.wb_mode) {
-		xsmcSetInteger(tmp, sensor->status.wb_mode);
-		xsmcSet(xsResult, xsID_whiteBalance, tmp);
-	}
+	getControl(the, xsID_brightness, camera->brightness);
+	getControl(the, xsID_contrast, camera->contrast);
+	getControl(the, xsID_saturation, camera->saturation);
+	getControl(the, xsID_sharpness, camera->sharpness);
+	getControl(the, xsID_denoise, camera->denoise);
+	getControl(the, xsID_whiteBalance, camera->wb_mode);
 }
 
 void xs_camera_configure(xsMachine *the)
 {
     Camera camera = xsmcGetHostDataValidate(xsThis, (void *)&xsCameraHooks);
+	if (!xsmcArgc || (xsReferenceType != xsmcTypeOf(xsArg(0))))
+		xsTypeError("invalid options");
 	ensureSensor(camera);
 
 	sensor_t *sensor = esp_camera_sensor_get();
-	xsSlot tmp;
-
-	if (camera->sensorHas.brightness && xsmcGet(tmp, xsArg(0), xsID_brightness))
-		sensor->set_brightness(sensor, xsmcToInteger(tmp));
-	if (camera->sensorHas.contrast && xsmcGet(tmp, xsArg(0), xsID_contrast))
-		sensor->set_contrast(sensor, xsmcToInteger(tmp));
-	if (camera->sensorHas.saturation && xsmcGet(tmp, xsArg(0), xsID_saturation))
-		sensor->set_saturation(sensor, xsmcToInteger(tmp));
-	if (camera->sensorHas.sharpness && xsmcGet(tmp, xsArg(0), xsID_sharpness))
-		sensor->set_sharpness(sensor, xsmcToInteger(tmp));
-	if (camera->sensorHas.denoise && xsmcGet(tmp, xsArg(0), xsID_denoise))
-		sensor->set_denoise(sensor, xsmcToInteger(tmp));
-	if (camera->sensorHas.wb_mode && xsmcGet(tmp, xsArg(0), xsID_whiteBalance))
-		sensor->set_wb_mode(sensor, xsmcToInteger(tmp));
+	setControl(the, xsID_brightness, &camera->brightness, sensor, sensor->set_brightness);
+	setControl(the, xsID_contrast, &camera->contrast, sensor, sensor->set_contrast);
+	setControl(the, xsID_saturation, &camera->saturation, sensor, sensor->set_saturation);
+	setControl(the, xsID_sharpness, &camera->sharpness, sensor, sensor->set_sharpness);
+	setControl(the, xsID_denoise, &camera->denoise, sensor, sensor->set_denoise);
+	setControl(the, xsID_whiteBalance, &camera->wb_mode, sensor, sensor->set_wb_mode);
 }
 
 /*
