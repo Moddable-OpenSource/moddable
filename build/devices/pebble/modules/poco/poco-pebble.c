@@ -470,6 +470,7 @@ void xs_pebbledcl_process(xsMachine *the)
 		xsmcSetHostData(xsArg(1), C_NULL);
 		xsThrow(xsException);
 	}
+	xsmcSetHostData(xsArg(1), C_NULL);		// the command object must not outlive the list
 
 	xsResult = xsThis;
 }
