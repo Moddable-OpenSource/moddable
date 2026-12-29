@@ -544,9 +544,13 @@ void messageReceived(DictionaryIterator *iterator, void *context)
 
 		for (Tuple *t = dict_read_first(iterator); C_NULL != t; t = dict_read_next(iterator)) {
 			switch (t->type) {
-				case TUPLE_CSTRING:
-					xsmcSetString(xsVar(1), t->value->cstring);
-					break;
+				case TUPLE_CSTRING: {
+					const char *string = t->value->cstring;		// may arrive unterminated
+					uint16_t length = 0;
+					while ((length < t->length) && string[length])
+						length++;
+					xsmcSetStringBuffer(xsVar(1), (char *)string, length);
+					} break;
 				case TUPLE_BYTE_ARRAY:
 					xsmcSetArrayBuffer(xsVar(1), t->value->data, t->length);
 					break;
