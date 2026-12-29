@@ -169,9 +169,6 @@ class HTTPClient {
 			host: this.#host, 
 
 			onResolved: (host, address) => {
-				if (!this.#dns)
-					return;
-				this.#dns = undefined;
 				try {
 					this.#socket = new options.socket.io({
 						...options.socket,
@@ -189,25 +186,21 @@ class HTTPClient {
 				}
 			},
 			onError: e => {
-				if (!this.#dns)
-					return;
-				this.#dns = undefined;
 				this.#state = "error";
 				this.#error?.(e);
 			}
 		});
 	}
 	close() {
-		this.#state = "closed";
-		const dns = this.#dns;
+		this.#dns?.close();
 		this.#dns = undefined;
-		dns?.close?.();
 		this.#socket?.close();
 		this.#socket = undefined;
 		Timer.clear(this.#timer);
 		this.#timer = undefined;
 		this.#current = undefined;
 		this.#requests.length = 0;
+		this.#state = "closed";
 	}
 	request(options) {
 		options = {...options};

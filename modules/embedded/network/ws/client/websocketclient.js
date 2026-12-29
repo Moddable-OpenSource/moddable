@@ -92,9 +92,6 @@ class WebSocketClient {
 			host: options.host, 
 
 			onResolved: (host, address) => {
-				if (!this.#dns)
-					return;
-				this.#dns = undefined;
 				try {
 					this.#state = "connecting";
 					this.#socket = new options.socket.io({
@@ -112,18 +109,14 @@ class WebSocketClient {
 				}
 			},
 			onError: () => {
-				if (!this.#dns)
-					return;
-				this.#dns = undefined;
 				this.#onError?.();
 			},
 		});
 	}
 	close() {
 		this.#state = "closed";
-		const dns = this.#dns;
+		this.#dns?.close();
 		this.#dns = undefined;
-		dns?.close?.();
 		this.#socket?.close();
 		this.#socket = undefined;
 		const options = this.#options;
