@@ -159,8 +159,8 @@ void xs_pocopebbble_drawRoundRect(xsMachine *the)
 	Poco poco = xsmcGetHostDataPoco(xsThis);
 	GContext *ctx = getPocoPebbleGContext(poco);
 	GRect r = {
-		.origin.x = xsmcToInteger(xsArg(0) + poco->xOrigin),
-		.origin.y = xsmcToInteger(xsArg(1) + poco->yOrigin),
+		.origin.x = xsmcToInteger(xsArg(0)) + poco->xOrigin,
+		.origin.y = xsmcToInteger(xsArg(1)) + poco->yOrigin,
 		.size.w = xsmcToInteger(xsArg(2)),
 		.size.h = xsmcToInteger(xsArg(3)),
 	};
@@ -179,8 +179,8 @@ void xs_pocopebbble_frameRoundRect(xsMachine *the)
 	Poco poco = xsmcGetHostDataPoco(xsThis);
 	GContext *ctx = getPocoPebbleGContext(poco);
 	GRect r = {
-		.origin.x = xsmcToInteger(xsArg(0) + poco->xOrigin),
-		.origin.y = xsmcToInteger(xsArg(1) + poco->yOrigin),
+		.origin.x = xsmcToInteger(xsArg(0)) + poco->xOrigin,
+		.origin.y = xsmcToInteger(xsArg(1)) + poco->yOrigin,
 		.size.w = xsmcToInteger(xsArg(2)),
 		.size.h = xsmcToInteger(xsArg(3)),
 	};
@@ -199,8 +199,8 @@ void xs_pocopebbble_drawCircle(xsMachine *the)
 	GContext *ctx = getPocoPebbleGContext(poco);
 	int color = xsmcToInteger(xsArg(0));
 	GPoint center = {
-		.x = xsmcToInteger(xsArg(1) + poco->xOrigin),
-		.y = xsmcToInteger(xsArg(2) + poco->yOrigin),
+		.x = xsmcToInteger(xsArg(1)) + poco->xOrigin,
+		.y = xsmcToInteger(xsArg(2)) + poco->yOrigin,
 	};
 	int radius = xsmcToInteger(xsArg(3));
 	int from = (xsmcArgc > 4) ? PBL_DEG_TO_TRIGANGLE(xsmcToInteger(xsArg(4))) : 0;
@@ -224,8 +224,8 @@ void xs_pocopebbble_drawDCI(xsMachine *the)
 	Poco poco = xsmcGetHostDataPoco(xsThis);
 	GContext *ctx = getPocoPebbleGContext(poco);
 	GPoint offset = {
-		.x = xsmcToInteger(xsArg(1) + poco->xOrigin),
-		.y = xsmcToInteger(xsArg(2) + poco->yOrigin),
+		.x = xsmcToInteger(xsArg(1)) + poco->xOrigin,
+		.y = xsmcToInteger(xsArg(2)) + poco->yOrigin,
 	};
 	xsDestructor d = xsGetHostDestructor(xsArg(0));
 	if (d == xs_pebbledci_destructor) {
