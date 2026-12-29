@@ -95,6 +95,8 @@ void xs_Bitmap(xsMachine *the)
 
 	if (kCommodettoBitmapPacked & cb.format)
 		rowBytes = 0;
+	else if (kCommodettoBitmapMonochromeAligned == cb.format)
+		rowBytes = ((cb.w + 31) >> 5) << 2;		// rows are 32-bit aligned, as the blitters read them
 	else
 		rowBytes = (((xsUnsignedValue)CommodettoBitmapGetDepth(cb.format) * cb.w) + 7) >> 3;
 	if ((offset < 0) || ((xsUnsignedValue)offset > cb.byteLength) ||
