@@ -45,10 +45,26 @@ void xs_parseRLE(xsMachine *the)
 //	if ((kCommodettoBitmapGray16 | kCommodettoBitmapPacked) != c_read8(bytes + 3))
 //		xsUnknownError("unsupported pixel format");
 
+	// the header is not trusted: the pixels it describes must be in the data, as in xs_Bitmap
+	CommodettoBitmapFormat format = c_read8(bytes + 3);
+	xsUnsignedValue w = (c_read8(bytes + 4) << 8) | c_read8(bytes + 5);
+	xsUnsignedValue h = (c_read8(bytes + 6) << 8) | c_read8(bytes + 7);
+	xsUnsignedValue rowBytes;
+	if (kCommodettoBitmapPebble == format)
+		xsUnknownError("unsupported pixel format");
+	if (kCommodettoBitmapPacked & format)
+		rowBytes = 0;
+	else if (kCommodettoBitmapMonochromeAligned == format)
+		rowBytes = ((w + 31) >> 5) << 2;
+	else
+		rowBytes = (((xsUnsignedValue)CommodettoBitmapGetDepth(format) * w) + 7) >> 3;
+	if (rowBytes && (h > ((dataSize - 8) / rowBytes)))
+		xsUnknownError("invalid commodetto rle");
+
 	bitmap = xsmcGetHostChunk(xsArg(1));
-	bitmap->w = (c_read8(bytes + 4) << 8) | c_read8(bytes + 5);
-	bitmap->h = (c_read8(bytes + 6) << 8) | c_read8(bytes + 7);
-	bitmap->format = c_read8(bytes + 3);
+	bitmap->w = w;
+	bitmap->h = h;
+	bitmap->format = format;
 	bitmap->havePointer = 1;
 	bitmap->bits.data = bytes + 8;		//@@ only valid if from Resource
 
