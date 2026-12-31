@@ -305,6 +305,23 @@ The target ESP32 subclass for a build is specified using the `ESP32_SUBCLASS` pr
 | `esp32h2` | ESP32-H2 |
 | `esp32p4` | ESP32-P4 |
 
+<a id="main-task-core"></a>
+### Choosing the core of the main machine
+
+The task that runs the main JavaScript machine is pinned to core 1, or to core 0 on a device with one core. Wi-Fi and NimBLE run on core 0 by default, so this keeps JavaScript away from them. Most projects do not need to change it. To use another core, set `core` in the project manifest:
+
+```json
+"defines": {
+	"main": {
+		"core": 0
+	}
+}
+```
+
+For example, a project with its own native tasks on core 1 may do better with JavaScript on core 0. The build fails if the device does not have the core.
+
+Set `core` to `-1` to leave the task unpinned, so FreeRTOS chooses the core. ESP-IDF still pins an unpinned task to the core it is on the first time the task uses a hardware floating-point register.
+
 <a id="builds"></a>
 ## Build Types
 The ESP32 supports three kinds of builds: debug, instrumented, and release. Each is appropriate for different stages in the product development process. You select which kind of build you want from the command line.
