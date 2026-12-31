@@ -308,7 +308,7 @@ The target ESP32 subclass for a build is specified using the `ESP32_SUBCLASS` pr
 <a id="main-task-core"></a>
 ### Choosing the core of the main machine
 
-By default, the task that runs the main JavaScript machine is not pinned to a core. To pin it, set `core` to `0` or `1` in the project manifest:
+The task that runs the main JavaScript machine is pinned to core 1, or to core 0 on a device with one core. Wi-Fi and NimBLE run on core 0 by default, so this keeps JavaScript away from them. Most projects do not need to change it. To use another core, set `core` in the project manifest:
 
 ```json
 "defines": {
@@ -318,7 +318,9 @@ By default, the task that runs the main JavaScript machine is not pinned to a co
 }
 ```
 
-This keeps the main machine off the other core, which leaves that core free for other work, such as a native task. The build fails if the device does not have the core. By default, Wi-Fi and NimBLE run on core 0, so a project that makes heavy use of the radio may do better with JavaScript on core 1.
+For example, a project with its own native tasks on core 1 may do better with JavaScript on core 0. The build fails if the device does not have the core.
+
+Set `core` to `-1` to leave the task unpinned, so FreeRTOS chooses the core. ESP-IDF still pins an unpinned task to the core it is on the first time the task uses a hardware floating-point register.
 
 <a id="builds"></a>
 ## Build Types

@@ -31,7 +31,6 @@ function start() {
 			incremental: 32
 		},
 		stack: 64,
-		core: 1,
 		priority: 1
 	});
 

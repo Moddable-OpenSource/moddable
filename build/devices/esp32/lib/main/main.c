@@ -137,10 +137,20 @@ void app_main() {
 	xsCreation *creation;
 	xsPreparationAndCreation(&creation);
 
+	// Wi-Fi and NimBLE run on core 0 by default, so use core 1 when there is one
 #ifndef MODDEF_MAIN_CORE
-	#define MODDEF_MAIN_CORE tskNO_AFFINITY
+	#if configNUMBER_OF_CORES > 1
+		#define MODDEF_MAIN_CORE 1
+	#else
+		#define MODDEF_MAIN_CORE 0
+	#endif
+#endif
+#if MODDEF_MAIN_CORE == -1
+	#define kMainCore tskNO_AFFINITY
 #elif (MODDEF_MAIN_CORE < 0) || (MODDEF_MAIN_CORE >= configNUMBER_OF_CORES)
 	#error MODDEF_MAIN_CORE: no such core on this device
+#else
+	#define kMainCore MODDEF_MAIN_CORE
 #endif
-	xTaskCreatePinnedToCore(loop_task, "main", ((creation->nativeStackSize ? creation->nativeStackSize : kStack) + XT_STACK_EXTRA_CLIB) / sizeof(StackType_t), NULL, 4, NULL, MODDEF_MAIN_CORE);
+	xTaskCreatePinnedToCore(loop_task, "main", ((creation->nativeStackSize ? creation->nativeStackSize : kStack) + XT_STACK_EXTRA_CLIB) / sizeof(StackType_t), NULL, 4, NULL, kMainCore);
 }
