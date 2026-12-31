@@ -268,13 +268,14 @@ void PocoBitmapDrawMasked(Poco poco, uint8_t blend, PocoBitmap bits, PocoCoordin
 	
 	gb.info.format = GBitmapFormat1Bit;
 	gb.info.version = GBITMAP_VERSION_1;
-	gb.bounds = GRect(sx, sy, sw, sh);
+	gb.bounds = GRect(mask_sx, mask_sy, sw, sh);
 	
 	gb.addr = mask->pixels;
 	gb.row_size_bytes = ((mask->width + 31) >> 5) * 4;
 	ctx->draw_state.compositing_mode = GCompOpSet;
 	graphics_draw_bitmap_in_rect_processed(ctx, &gb, &rect, C_NULL);
 	
+	gb.bounds = GRect(sx, sy, sw, sh);
 	gb.addr = bits->pixels;
 	gb.row_size_bytes = ((bits->width + 31) >> 5) * 4;
 	ctx->draw_state.compositing_mode = GCompOpAnd;

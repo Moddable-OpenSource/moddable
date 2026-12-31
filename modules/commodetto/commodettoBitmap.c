@@ -71,6 +71,8 @@ void xs_Bitmap(xsMachine *the)
 	if (kCommodettoBitmapPebble == cb.format) {
 		cb.havePointer = true;
 		cb.bufferSlot = C_NULL;
+		cb.bits.data = C_NULL;		// no GBitmap yet: nothing for the destructor to free
+		cb.byteLength = 0;
 		goto done;
 	}
 	if (kCommodettoBitmapDefault == cb.format)
@@ -95,6 +97,8 @@ void xs_Bitmap(xsMachine *the)
 
 	if (kCommodettoBitmapPacked & cb.format)
 		rowBytes = 0;
+	else if (kCommodettoBitmapMonochromeAligned == cb.format)
+		rowBytes = ((cb.w + 31) >> 5) << 2;		// rows are 32-bit aligned, as the blitters read them
 	else
 		rowBytes = (((xsUnsignedValue)CommodettoBitmapGetDepth(cb.format) * cb.w) + 7) >> 3;
 	if ((offset < 0) || ((xsUnsignedValue)offset > cb.byteLength) ||
@@ -179,6 +183,9 @@ void xs_bitmap_set_buffer(xsMachine *the)
 	void *data;
 	xsUnsignedValue dataSize;
 	int bufferKind = xsmcGetBufferReadable(xsArg(0), (void **)&data, &dataSize);
+
+	if (kCommodettoBitmapPebble == cb->format)
+		xsUnknownError("no buffer");		// its bits are a GBitmap, never app memory
 
 	if (dataSize < cb->byteLength)
 		xsRangeError("too small");
