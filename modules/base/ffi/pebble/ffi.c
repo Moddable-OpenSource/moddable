@@ -27,13 +27,13 @@
 
 void FFI_constructor(xsMachine* the)
 {
-	extern txAPI gxAPI;
+	extern const txAPI gxAPI;
 
 	txBuildFFI fxBuildFFI = getModdableAppState(fxBuildFFI);
 	if (!fxBuildFFI)
 		xsResult = xsUndefined;
 	else
-		(fxBuildFFI)(the, &gxAPI);
+		(fxBuildFFI)(the, (txAPI *)&gxAPI);
 }
 
 void FFI_destructor(void* /* it */)

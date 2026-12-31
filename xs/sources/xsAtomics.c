@@ -739,7 +739,13 @@ struct sxSharedWaiter {
 	txBoolean ok;
 };
 
-txSharedCluster* gxSharedCluster = C_NULL;
+#if pebble
+	#include "moddableAppState.h"
+
+	#define gxSharedCluster (getModdableAppState(sharedCluster))
+#else
+	txSharedCluster* gxSharedCluster = C_NULL;
+#endif
 
 void fxInitializeSharedCluster(txMachine* the)
 {

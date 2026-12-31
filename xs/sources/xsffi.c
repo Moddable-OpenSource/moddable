@@ -47,9 +47,9 @@ DEFINE_SYSCALL(char**, fxToStringHandle, txMachine* the, txSlot* slot) {
 	return &(slot->value.string);
 }
 
-extern txAPI gxAPI;
+extern const txAPI gxAPI;
 #if !pebble
-txAPI gxAPI = {
+const txAPI gxAPI = {
 	fxThis,
 	fxArgc,
 	fxArgv,
@@ -155,7 +155,7 @@ DEFINE_SYSCALL(void*, fxArrayBuffer_, txMachine* the, txSlot* slot, void* data, 
 	return fxArrayBuffer(the, slot, data, byteLength, maxByteLength);
 }
 
-txAPI gxAPI = {
+const txAPI gxAPI = {
 	fxThis,
 	fxArgc_,
 	fxArgv,

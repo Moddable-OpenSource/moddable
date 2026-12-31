@@ -127,7 +127,7 @@ static void fxWriteStack(txMachine* the, txSnapshot* snapshot);
 #endif
 #define mxCallbacksLength (497 + mxECMAScript2023Additions + mxExplicitResourceManagementAdditions + mxECMAScript2024Additions + mxUint8ArrayBase64Additions + mxModuleStuffAdditions + mxECMAScript2025Additions + mxFloat16Additions + mxImmutableArrayBuffersAdditions + mxErrorIsErrorAdditions + mxNativeAdditions + mxECMAScript2026Additions )
 
-static txCallback gxCallbacks[mxCallbacksLength] = {
+static const txCallback gxCallbacks[mxCallbacksLength] = {
 	fx_AggregateError,
 	fx_Array_from,
 	fx_Array_isArray,

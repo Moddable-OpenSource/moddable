@@ -803,7 +803,7 @@ void fxStripDefaults(txLinker* linker, FILE* file)
 		fprintf(file, "\tfxCaptureErrorStack,\n");
 	fprintf(file, "};\n\n");
 
-	fprintf(file, "const txBehavior* ICACHE_RAM_ATTR gxBehaviors[XS_BEHAVIOR_COUNT]  = {\n");
+	fprintf(file, "const txBehavior* const ICACHE_RAM_ATTR gxBehaviors[XS_BEHAVIOR_COUNT]  = {\n");
 	fprintf(file, "\t&gxOrdinaryBehavior,\n");
 	if (fxIsCodeUsed(XS_CODE_ARGUMENTS_SLOPPY))
 		fprintf(file, "\t&gxArgumentsSloppyBehavior,\n");

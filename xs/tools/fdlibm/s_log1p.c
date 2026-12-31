@@ -89,7 +89,7 @@ Lp6 = 1.531383769920937332e-01,  /* 3FC39A09 D078C69F */
 Lp7 = 1.479819860511658591e-01;  /* 3FC2F112 DF3E5244 */
 
 static const double zero = 0.0;
-static volatile double vzero = 0.0;
+static const volatile double vzero = 0.0;
 
 double
 s_log1p(double x)
