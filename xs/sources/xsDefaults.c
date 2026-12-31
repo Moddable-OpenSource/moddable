@@ -67,7 +67,7 @@ const txDefaults ICACHE_FLASH_ATTR gxDefaults  = {
 	fxCaptureErrorStack,
 };
 
-const txBehavior* ICACHE_RAM_ATTR gxBehaviors[XS_BEHAVIOR_COUNT]  = {
+const txBehavior* const ICACHE_RAM_ATTR gxBehaviors[XS_BEHAVIOR_COUNT]  = {
 	&gxOrdinaryBehavior,
 	&gxArgumentsSloppyBehavior,
 	&gxOrdinaryBehavior,

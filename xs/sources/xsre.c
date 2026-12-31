@@ -70,7 +70,7 @@ const txConditionalCharCase gxConditionalCharCaseToLower[mxConditionalCharCaseTo
 	fxFinalSigmaToLower,
 };
 #define mxConditionalCharCaseToUpperCount 0
-const txConditionalCharCase* gxConditionalCharCaseToUpper = C_NULL;
+const txConditionalCharCase* const gxConditionalCharCaseToUpper = C_NULL;
 
 #define mxCharCaseFold0Count 200
 const txCharCase gxCharCaseFold0[mxCharCaseFold0Count] ICACHE_XS6RO_ATTR = {

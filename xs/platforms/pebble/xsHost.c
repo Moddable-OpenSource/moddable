@@ -45,12 +45,10 @@
 
 #include <stdio.h>
 
-#include <pbl/kernel/mutex.h>
-
-#include "applib/app_heap_util.h"
-#include "applib/app_logging.h"
-#include "pebble/services/evented_timer.h"
+#include <pebble/applib/app_heap_util.h>
+#include <pebble/applib/app_logging.h>
 #include "moddableAppState.h"
+#include <pebble/process_state/app_state/app_state.h>
 
 #ifndef MODDEF_XS_MODS
 	#define MODDEF_XS_MODS	0
@@ -59,7 +57,7 @@
 #ifdef mxInstrument
 	#include "modTimer.h"
 	#include "modInstrumentation.h"
-	#include "applib/moddable/moddable.h"
+	#include <pebble/applib/moddable/moddable.h>
 
 	static void espInitInstrumentation(txMachine *the);
 	static void espSampleInstrumentation(modTimer timer, void *refcon, int refconSize);
@@ -116,25 +114,22 @@ int pbl_gettimeofday(void *tvp, void *unusedTZ)
 	return 0;
 }
 
-static char gTransmitBuffer[90];		// not thread safe.... also... there is a maximum size enforced by Pebble so don't grow this without checking that...
-static char *gTransmit = gTransmitBuffer;
-
 void modLog_transmit(const char *msg)
 {
-	if (!msg) return;
+	ModdablePebbleAppState state = (ModdablePebbleAppState)app_state_get_js_memory_api_context();
+	if (!msg || !state) return;
 
 	do {
-		while (*msg && ((gTransmit - gTransmitBuffer) < (int)(sizeof(gTransmitBuffer) - 1)))
-			*gTransmit++ = *msg++;
-		int end = 10 == gTransmit[-1];
+		while (*msg && (state->transmitLength < (sizeof(state->transmitBuffer) - 1)))
+			state->transmitBuffer[state->transmitLength++] = *msg++;
+		int end = state->transmitLength && (10 == state->transmitBuffer[state->transmitLength - 1]);
 		if (end)
-			gTransmit[-1] = 0;
-		if (end || ((gTransmit - gTransmitBuffer) >= (int)(sizeof(gTransmitBuffer) - 1))) {
-			*gTransmit++ = 0;
+			state->transmitLength -= 1;
+		if (end || (state->transmitLength >= (sizeof(state->transmitBuffer) - 1))) {
+			state->transmitBuffer[state->transmitLength] = 0;
 
-//			PBL_LOG_ERR("%s", gTransmitBuffer);
-			APP_LOG(APP_LOG_LEVEL_DEBUG_VERBOSE, "%s", gTransmitBuffer);
-			gTransmit = gTransmitBuffer;
+			APP_LOG(APP_LOG_LEVEL_DEBUG_VERBOSE, "%s", state->transmitBuffer);
+			state->transmitLength = 0;
 		}
 	} while (*msg);
 }
@@ -215,16 +210,14 @@ void espSampleInstrumentation(modTimer timer, void *refcon, int refconSize)
 
 #endif
 
-static PBL_MUTEX_DEFINE(gFlashMutex);
-
 void modMachineTaskInit(xsMachine *the)
 {
-	the->promiseJobTimer = EVENTED_TIMER_INVALID_ID;
+	the->promiseJobTimer = NULL;
 }
 
 void modMachineTaskUninit(xsMachine *the)
 {
-	evented_timer_cancel(the->promiseJobTimer);
+	modAppTimerCancel(&the->promiseJobTimer);
 }
 
 void modMachineTaskWait(xsMachine *the)
@@ -241,13 +234,13 @@ void modMachineTaskWake(xsMachine *the)
 
 static void doRunPromiseJobs(void *machine)
 {
-	((txMachine *)machine)->promiseJobTimer = EVENTED_TIMER_INVALID_ID;
+	((txMachine *)machine)->promiseJobTimer = NULL;
 	fxRunPromiseJobs((txMachine *)machine);
 }
 
 void fxQueuePromiseJobs(txMachine* the)
 {
-	the->promiseJobTimer = evented_timer_register(0, false, doRunPromiseJobs, the);
+	the->promiseJobTimer = app_timer_register(0, doRunPromiseJobs, the);
 }
 
 /*
@@ -515,11 +508,6 @@ uint8_t *espFindUnusedFlashStart(void)
 }
 #endif	// MDK
 
-void nrf52_reboot(uint32_t kind)
-{
-	pebble_reset();
-}
-
 //---------- alignment for memory
 
 uint16_t espRead16be(const void *addr)
@@ -554,11 +542,8 @@ double nearbyint(double x)
 	return c_floor(x);		//@@ really not correct.
 }
 
-int errno;
-int *__errno(void) { return &errno; };
-
 #include "piuAll.h"
-#include "applib/fonts/fonts.h"
+#include <pebble/applib/graphics/fonts.h>
 
 struct PebbleFontRecord {
 	const char		*family;

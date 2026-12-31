@@ -23,7 +23,7 @@
 static void PiuViewDrawTextureAux(PiuView* self, PiuTexture* texture, PiuCoordinate x, PiuCoordinate y, PiuCoordinate sx, PiuCoordinate sy, PiuDimension sw, PiuDimension sh);
 static void PiuViewMark(xsMachine* the, void* it, xsMarkRoot markRoot);
 
-static xsHostHooks PiuViewHooks = {
+static const xsHostHooks PiuViewHooks = {
 	PiuViewDelete,
 	PiuViewMark,
 	NULL

@@ -22,7 +22,7 @@
 #include "xsHost.h"
 #include "mc.xs.h"			// for xsID_ values
 
-#include "applib/health_service.h"
+#include <pebble/applib/health_service.h>
 
 #define SECONDS_FROM_MS(ms)	((time_t)((ms) / 1000.0))
 #define MS_FROM_SECONDS(s)	((double)(s) * 1000.0)

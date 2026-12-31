@@ -369,7 +369,11 @@ static double private_mem[PRIVATE_mem], *pmem_next = private_mem;
 #define NO_STRTOD_BIGCOMP
 #endif
 
+#ifdef pebble
+#define NO_ERRNO	/* errno belongs to the kernel, and nothing here reads it */
+#else
 #include "errno.h"
+#endif
 
 #ifdef NO_ERRNO /*{*/
 #undef Set_errno

@@ -22,7 +22,7 @@
 #include "mc.defines.h"
 
 #if pebble
-	#include "process_state/app_state/app_state.h"
+	#include <pebble/process_state/app_state/app_state.h>
 #endif
 
 static void PiuFontDelete(void* it);

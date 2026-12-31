@@ -21,37 +21,40 @@
 #include "xsmc.h"
 #include "xsHost.h"
 #include "mc.xs.h"			// for xsID_ values
-#include "process_management/app_manager.h"
-#include "process_management/pebble_process_md.h"
 
-#include "applib/app_watch_info.h"
-#include "mfg/mfg_serials.h"
-#include "mfg/mfg_info.h"
-#include "applib/i18n.h"
+#include <pebble/applib/app_watch_info.h>
+#include <pebble/applib/moddable/moddable_syscalls.h>
+#include <pebble/process_management/pebble_process_info.h>
+#include <pebble/services/mfg_serials.h>
+#include <pebble/syscalls.h>
+#include <pebble/applib/i18n.h>
 
 
 void xs_appinfo_get_uuid(xsMachine *the)
 {
 	char buffer[UUID_STRING_BUFFER_LENGTH];
-	uuid_to_string(&app_manager_get_current_app_md()->uuid, buffer);
+	Uuid uuid;
+	sys_get_app_uuid(&uuid);
+	uuid_to_string(&uuid, buffer);
 	xsmcSetString(xsResult, buffer);
 }
 
 void xs_appinfo_get_name(xsMachine *the)
 {
-	const PebbleProcessMd *md = app_manager_get_current_app_md();
-	xsmcSetString(xsResult, (char *)process_metadata_get_name(md));
+	char name[PROCESS_NAME_BYTES];
+	sys_moddable_get_app_name(name, sizeof(name));
+	xsmcSetString(xsResult, name);
 }
 
 void xs_appinfo_get_isWatchface(xsMachine *the)
 {
-	xsmcSetBoolean(xsResult, app_manager_is_watchface_running());
+	xsmcSetBoolean(xsResult, sys_app_is_watchface());
 }
 
 void xs_device_serialNumber_get(xsMachine *the)
 {
   char serial[MFG_SERIAL_NUMBER_SIZE + 1];
-  mfg_info_get_serialnumber(serial, sizeof(serial));
+  sys_moddable_get_serial_number(serial, sizeof(serial));
   if (!c_isEmpty(serial))
 	  xsmcSetString(xsResult, serial);
 }

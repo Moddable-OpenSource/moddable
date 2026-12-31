@@ -42,35 +42,20 @@
 
 #include "mc.defines.h"
 #include "moddableAppState.h"
-#include "applib/moddable/moddable.h"
+#include <pebble/applib/moddable/moddable.h>
 
-#include <pbl/pp/protocol.h>
-#include <pbl/pp/session.h>
-#include <pbl/pp/endpoint.h>
-#include <pbl/pp/send.h>
-#include <pbl/task_wdt/task_wdt.h>
+#include <pebble/applib/moddable/moddable_syscalls.h>
 
 #include "xs.h"
 #include "xsHosts.h"
 #include "modTimer.h"
-#include <pbl/kernel/mutex.h>
-#include <pbl/kernel/thread.h>
 
-#include "applib/app_logging.h"
-#include <pbl/logging/logging.h>
-
-static PBL_MUTEX_DEFINE(gDebugMutex);
-#define mxDebugMutexTake() pbl_mutex_lock(&gDebugMutex, PBL_FOREVER)
-#define mxDebugMutexGive() pbl_mutex_unlock(&gDebugMutex)
-#define mxDebugMutexAllocated() (1)
+#include <pebble/applib/app_logging.h>
 
 extern void modMachineTaskInit(txMachine *the);
 extern void modMachineTaskUninit(txMachine *the);
 
 static void doDebugCommand(modTimer timer, void *refcon, int refconSize);
-
-
-#include "system/reboot_reason.h"
 
 void fxCreateMachinePlatform(txMachine* the)
 {
@@ -144,7 +129,7 @@ void modFatal(const char *reason)
 void fxConnect(txMachine* the)
 {
 	if (getModdableAppState(creationFlags) & kModdableCreationFlagDebug)
-		the->connected = C_NULL != pbl_pp_session_get_system();
+		the->connected = sys_moddable_debug_connect();
 }
 
 void fxDisconnect(txMachine* the)
@@ -152,6 +137,7 @@ void fxDisconnect(txMachine* the)
 	the->echoBuffer[0] = 0;
 	the->echoOffset = 1;
 	fxSend(the, 0);
+	sys_moddable_debug_disconnect();
 
 	the->connected = false;
 	if (the->debugNotifyTimer) {
@@ -167,54 +153,36 @@ txBoolean fxIsConnected(txMachine* the)
 
 txBoolean fxIsReadable(txMachine* the)
 {
-	return ((ModdablePebbleAppState)((ModdablePebbleAppState)the->state))->debugFragments ? 1 : 0;
+	return sys_moddable_debug_is_readable();
 }
 
 void fxReceive(txMachine* the)
 {
-	ModdablePebbleAppState state = the->state;
 	if (!the->debugConnectionVerified) {
 		uint32_t start = modMilliseconds();
 
-		while (!the->debugOffset && !state->debugFragments) {
+		while (!the->debugOffset && !sys_moddable_debug_is_readable()) {
 			if (((int)(modMilliseconds() - start)) >= 2000) {
 				fxDisconnect(the);
 				break;
 			}
-			pbl_thread_sleep(PBL_MSEC(10));
+			modDelayMilliseconds(10);
 		}
 		the->debugConnectionVerified = 1;
 	}
 
-	DebugFragment f = state->debugFragments;
-	if (C_NULL == f) {
-		pbl_task_wdt_suspend(5000);
-		pbl_thread_sleep(PBL_MSEC(10));					// 10 ms
-		return;
-	}
-
-	int space = sizeof(the->debugBuffer) - the->debugOffset;
-	if (f->remaining <= space) {
-		c_memmove(the->debugBuffer + the->debugOffset, f->bytes + f->offset, f->remaining);
-		the->debugOffset += f->remaining;
-		mxDebugMutexTake();
-		state->debugFragments = f->next;
-		pbl_free(f);
-		mxDebugMutexGive();
-	}
-	else {
-		c_memmove(the->debugBuffer + the->debugOffset, f->bytes + f->offset, space);
-		the->debugOffset += space;
-		f->offset += space;
-		f->remaining -= space;
-	}
+	int length = sys_moddable_debug_receive(the->debugBuffer + the->debugOffset, sizeof(the->debugBuffer) - the->debugOffset);
+	if (length > 0)
+		the->debugOffset += length;
+	else if ((length < 0) && the->connected)
+		fxDisconnect(the);
 }
 
 void doDebugCommand(modTimer timer, void *refcon, int refconSize)
 {
 	txMachine* the = *(txMachine **)refcon;
 
-	if (!((ModdablePebbleAppState)the->state)->debugFragments)
+	if (!fxIsReadable(the))
 		return;
 
 	fxDebugCommand(the);
@@ -225,77 +193,14 @@ void doDebugCommand(modTimer timer, void *refcon, int refconSize)
 	}
 }
 
-void xsbug_protocol_msg_callback(struct pbl_pp_session *session, const uint8_t* msg, size_t length)
-{
-	ModdablePebbleAppState state = (ModdablePebbleAppState)app_state_get_js_memory_api_context();
-	if (!state || !mxDebugMutexAllocated())
-		return;
-
-	mxDebugMutexTake();
-
-	DebugFragment fragment = pbl_malloc(sizeof(DebugFragmentRecord) + length);
-	if (C_NULL == fragment) {
-		if (state->the)
-			fxDisconnect(state->the);
-		mxDebugMutexGive();
-		return;
-	}
-
-	fragment->next = C_NULL;
-	fragment->remaining = length;
-	fragment->offset = 0;
-	c_memmove(fragment->bytes, msg, length);
-
-	if (NULL == state->debugFragments)
-		state->debugFragments = fragment;
-	else {
-		DebugFragment walker = state->debugFragments;
-		while (walker->next)
-			walker = walker->next;
-		walker->next = fragment;
-	}
-
-	mxDebugMutexGive();
-}
-
 void fxSend(txMachine* the, txBoolean flags)
 {
-	struct pbl_pp_session *session = pbl_pp_session_get_system();
-	if (!session)
+	if (!the->connected)
 		return;
 
-	int remaining = the->echoOffset;
-	uint8_t *src = (uint8_t *)the->echoBuffer;
-	do {
-		if (!the->send_buffer) {
-			the->send_buffer_remain = pbl_pp_send_buffer_max_payload(session) - 128;
-			the->send_buffer = pbl_pp_send_buffer_begin(session, PBL_PP_ENDPOINT_XSBUG, the->send_buffer_remain, PBL_PP_DEFAULT_TIMEOUT_MS);
-			if (!the->send_buffer) {
-				fxDisconnect(the);
-				return;
-			}
-		}
-
-		int use = (remaining > the->send_buffer_remain) ? the->send_buffer_remain : remaining;
-		if (false == pbl_pp_send_buffer_write(the->send_buffer, src, use)) 
-			the->send_buffer_remain = 0;
-		else  {
-			the->send_buffer_remain -= use;
-			remaining -= use;
-			src += use;
-		}
-
-		if (0 == the->send_buffer_remain) {
-			pbl_pp_send_buffer_end(the->send_buffer);
-			the->send_buffer = C_NULL;
-			continue;
-		}
-	} while (remaining);
-
-	txBoolean more = 0 != (flags & 1);
-	if (the->send_buffer && !more) {
-		pbl_pp_send_buffer_end(the->send_buffer);
-		the->send_buffer = C_NULL;
+	if (sys_moddable_debug_send(the->echoBuffer, the->echoOffset, 0 != (flags & 1)) < 0) {
+		the->connected = false;		// nothing more to send
+		fxDisconnect(the);
 	}
 }
 

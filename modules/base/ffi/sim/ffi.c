@@ -25,14 +25,14 @@
 #include "xsffi.h"
 #include "screen.h"
 
-extern txAPI gxAPI;
+extern const txAPI gxAPI;
 
 void FFI_constructor(txMachine* the)
 {
 	txScreen* screen = the->host;
 	if (!screen->buildFFI)
 		xsUnknownError("no ffi");
-	(*screen->buildFFI)(the, &gxAPI);
+	(*screen->buildFFI)(the, (txAPI *)&gxAPI);
 }
 
 void FFI_destructor(void* it)

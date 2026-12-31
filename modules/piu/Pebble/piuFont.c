@@ -25,7 +25,7 @@ static void PiuFontMark(xsMachine* the, void* it, xsMarkRoot markRoot);
 static void PiuFontListDelete(void* it);
 static void PiuFontListMark(xsMachine* the, void* it, xsMarkRoot markRoot);
 
-static xsHostHooks PiuFontHooks = {
+static const xsHostHooks PiuFontHooks = {
 	PiuFontDelete,
 	PiuFontMark,
 	NULL

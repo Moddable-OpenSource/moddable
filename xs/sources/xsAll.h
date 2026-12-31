@@ -780,7 +780,7 @@ extern void fxSend(txMachine* the, txBoolean more);
 
 /* xsDefaults.c */
 extern const txDefaults gxDefaults;
-extern const txBehavior* gxBehaviors[];
+extern const txBehavior* const gxBehaviors[];
 extern const txTypeBigInt gxTypeBigInt;
 
 /* xsAll.c */

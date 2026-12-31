@@ -22,13 +22,13 @@
 
 static void PiuTextureMark(xsMachine* the, void* it, xsMarkRoot markRoot);
 
-static xsHostHooks PiuTextureHooks = {
+static const xsHostHooks PiuTextureHooks = {
 	PiuTextureDelete,
 	PiuTextureMark,
 	NULL
 };
 
-static GColor gBitmapGray4Palette[4] = {
+static const GColor gBitmapGray4Palette[4] = {
 	{ argb:0xC0 }, { argb:0x80 }, { argb:0x40 }, { argb:0x00 },
 };
 
@@ -63,7 +63,7 @@ void PiuTextureCreate(xsMachine* the)
 			else if (cb->format == kCommodettoBitmapGray4) {
 				self->mask.row_size_bytes = (cb->w + 3) >> 2;
 				self->mask.info.format = GBitmapFormat2BitPalette;
-				self->mask.palette = gBitmapGray4Palette;
+				self->mask.palette = (GColor *)gBitmapGray4Palette;
 			}
 			else
 				xsUnknownError("invalid texture format");
