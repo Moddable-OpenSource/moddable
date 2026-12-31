@@ -41,7 +41,8 @@
 
 #include "commodettoPoco.h"
 #include "commodettoFontEngine.h"
-extern CommodettoFontEngine gCFE;
+#include "moddableAppState.h"
+#define gCFE (getModdableAppState(cfe))
 
 enum {
 	piuTextureAlpha = 1 << 0,

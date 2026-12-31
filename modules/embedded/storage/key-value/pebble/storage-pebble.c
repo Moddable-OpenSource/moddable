@@ -25,7 +25,7 @@
 
 #include <errno.h>
 
-#include <pbl/settings/settings.h>
+#include <pebble/applib/moddable/moddable_syscalls.h>
 
 #include "moddableAppState.h"
 
@@ -37,13 +37,13 @@ typedef struct xsStorageIteratorRecord xsStorageIteratorRecord;
 typedef struct xsStorageIteratorRecord *xsStorageIterator;
 
 /*
-	PebbleOS allows a settings file to be open once. Instances that open the same
-	path share one open file, counted here and listed from the app state.
+	PebbleOS allows a store to be open once. Instances that open the same
+	path share one open store, counted here and listed from the app state.
 */
 struct xsSharedStoreRecord {
 	struct xsSharedStoreRecord	*next;
 	uint32_t					count;
-	struct pbl_settings_file	file;
+	int							handle;
 	char						path[];
 };
 typedef struct xsSharedStoreRecord xsSharedStoreRecord;
@@ -74,23 +74,39 @@ static void _throwIf(xsMachine *the, int err)
 	Storage Iterator
 */
 
-static bool addOne(struct pbl_settings_file *file, struct pbl_settings_record *info, void *context)
-{
-	xsStorageIterator *head = context;
-	xsStorageIterator item = c_malloc(sizeof(xsStorageIteratorRecord) + info->key_len + 1);
-	item->next = *head;
-	pbl_settings_read_key(file, item->key, info->key_len);
-	item->key[info->key_len] = 0;
-	*head = item;
-	return true;
-}
-
 void xs_storageIterator_constructor(xsMachine *the)
 {
 	xsDirectory d = xsmcGetHostChunkValidate(xsArg(0), xs_directorystorage_destructor);
 	xsStorageIterator iterator = C_NULL;
 
-	pbl_settings_each(&d->store->file, addOne, &iterator);
+	uint8_t none;
+	int size = sys_moddable_store_get_keys(d->store->handle, &none, 0);
+	throwIf(size < 0);
+	if (size) {
+		uint8_t *keys = c_malloc(size);
+		if (!keys)
+			xsUnknownError("no memory");
+		if (sys_moddable_store_get_keys(d->store->handle, keys, size) != size) {
+			c_free(keys);
+			throwIf(-1);
+		}
+
+		for (int offset = 0; offset < size; ) {		// each key follows its length
+			uint8_t length = keys[offset++];
+			xsStorageIterator item = c_malloc(sizeof(xsStorageIteratorRecord) + length + 1);
+			if (!item) {
+				xs_storageIterator_destructor(iterator);
+				c_free(keys);
+				xsUnknownError("no memory");
+			}
+			c_memcpy(item->key, keys + offset, length);
+			item->key[length] = 0;
+			item->next = iterator;
+			iterator = item;
+			offset += length;
+		}
+		c_free(keys);
+	}
 
 	xsmcSetHostData(xsThis, iterator);
 }
@@ -166,7 +182,7 @@ void xs_directorystorage_destructor(void *data)
 	else if (walker)
 		setModdableAppState(keyValueStores, store->next);
 
-	pbl_settings_close(&store->file);
+	sys_moddable_store_close(store->handle);
 	c_free(store);
 }
 
@@ -184,18 +200,17 @@ void xs_directorystorage_close(xsMachine *the)
 
 void xs_directorystorage_open(xsMachine *the)
 {
-	char path[sizeof("/") + 64] = "/";
-	char *domain = path + sizeof("/") - 1;
+	char path[MODDABLE_STORE_NAME_MAX_LEN + 1];
 	xsDirectoryRecord d = {0};
 
 	xsmcVars(1);
 	if (!xsmcGet(xsVar(0), xsArg(0), xsID_path))
 		xsUnknownError("no path");
-	xsmcToStringBuffer(xsVar(0), domain, 64);
-	size_t length = c_strlen(domain);
+	xsmcToStringBuffer(xsVar(0), path, 64);
+	size_t length = c_strlen(path);
 	if (0 == length) xsUnknownError("invalid");
-	if ('/' == domain[length - 1])
-		domain[length - 1] = 0;
+	if ('/' == path[length - 1])
+		path[length - 1] = 0;
 
 	if (xsmcGet(xsVar(0), xsArg(0), xsID_mode)) {
 		char *modeStr = xsmcToString(xsVar(0));
@@ -229,8 +244,9 @@ void xs_directorystorage_open(xsMachine *the)
 		if (!store)
 			xsUnknownError("no memory");
 
-		int err = pbl_settings_open(&store->file, path, 8192);
-		if (err) {
+		store->handle = sys_moddable_store_open(path);
+		if (store->handle < 0) {
+			int err = store->handle;
 			c_free(store);
 			throwIf(err);
 		}
@@ -254,7 +270,7 @@ void xs_directorystorage_delete(xsMachine *the)
 	if (d->readOnly)
 		xsUnknownError("read-only");
 
-	int err = pbl_settings_delete(&d->store->file, key, c_strlen(key));
+	int err = sys_moddable_store_delete(d->store->handle, key, c_strlen(key));
 	if (-ENOENT == err) err = 0;
 	throwIf(err);
 }
@@ -267,19 +283,22 @@ void xs_directorystorage_read(xsMachine *the)
 	xsDirectory d = (xsDirectory)xsmcGetHostChunkValidate(xsThis, xs_directorystorage_destructor);
 	uint8_t format = d->format;
 
-	int size = pbl_settings_get_len(&d->store->file, key, c_strlen(key));
+	int size = sys_moddable_store_get_len(d->store->handle, key, c_strlen(key));
+	throwIf(size < 0);
 	if (0 == size)
 		return;
 
 	if (d->isPebbleNative) {
 		void *buffer = xsmcSetArrayBuffer(xsResult, NULL, size);
 		d = (xsDirectory)xsmcGetHostChunk(xsThis);
-		throwIf(pbl_settings_get(&d->store->file, key, c_strlen(key), buffer, size));
+		throwIf(sys_moddable_store_get(d->store->handle, key, c_strlen(key), buffer, size));
 		return;
 	}
 
 	uint8_t *buffer = c_malloc(size + 1);		// xsTry / xsCatch to clean 
-	throwIf(pbl_settings_get(&d->store->file, key, c_strlen(key), buffer, size));
+	if (!buffer)
+		xsUnknownError("no memory");
+	throwIf(sys_moddable_store_get(d->store->handle, key, c_strlen(key), buffer, size));
 	if (format != buffer[0]) {
 		c_free(buffer);
 		xsTypeError("mismatch");
@@ -331,7 +350,13 @@ void xs_directorystorage_write(xsMachine *the)
 		void *data;
 		xsUnsignedValue dataSize;
 		xsmcGetBufferReadable(xsArg(1), &data, &dataSize);
-		throwIf(pbl_settings_set(&d->store->file, key, c_strlen(key), data, dataSize));
+		uint8_t *copy = c_malloc(dataSize + 1);		// the kernel does not take a buffer in flash
+		if (!copy)
+			xsUnknownError("no memory");
+		c_memmove(copy, data, dataSize);
+		int err = sys_moddable_store_set(d->store->handle, key, c_strlen(key), copy, dataSize);
+		c_free(copy);
+		throwIf(err);
 		return;
 	}
 
@@ -351,7 +376,7 @@ void xs_directorystorage_write(xsMachine *the)
 			}
 			buf[0] = kIOFormatBuffer;
 			c_memmove(&buf[1], data, length);
-			err = pbl_settings_set(&d->store->file, key, c_strlen(key), buf, length + 1);
+			err = sys_moddable_store_set(d->store->handle, key, c_strlen(key), buf, length + 1);
 		} break;
 
 		case kIOFormatString: {
@@ -368,7 +393,7 @@ void xs_directorystorage_write(xsMachine *the)
 			buf[0] = kIOFormatString;
 			c_memmove(&buf[1], data, length);
 			d = (xsDirectory)xsmcGetHostChunkValidate(xsThis, xs_directorystorage_destructor);		// refresh as xsmcToString could move / close
-			err = pbl_settings_set(&d->store->file, key, c_strlen(key), buf, length + 1);
+			err = sys_moddable_store_set(d->store->handle, key, c_strlen(key), buf, length + 1);
 		} break;
 
 		default:

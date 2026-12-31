@@ -107,7 +107,7 @@ void PocoPixelDraw(Poco poco, PocoColor color, PocoCoordinate x, PocoCoordinate 
 	graphics_draw_pixel(ctx, GPoint(x, y));
 }
 
-static GColor gBitmapGray4Palette[4] = {
+static const GColor gBitmapGray4Palette[4] = {
 	{ argb:0xC0 }, { argb:0x80 }, { argb:0x40 }, { argb:0x00 },
 };
 
@@ -138,7 +138,7 @@ void PocoBitmapDraw(Poco poco, PocoBitmap bits, PocoCoordinate x, PocoCoordinate
 		src.row_size_bytes = (bits->width + 3) >> 2;
 		src.info.format = GBitmapFormat2BitPalette;
 		src.info.version = GBITMAP_VERSION_1;
-		src.palette = gBitmapGray4Palette;
+		src.palette = (GColor *)gBitmapGray4Palette;
 		src.bounds = GRect(0, 0, bits->width, bits->height);
 		gb = &src;
 		ctx->draw_state.compositing_mode = GCompOpSet;
@@ -223,7 +223,7 @@ void PocoGrayBitmapDraw(Poco poco, PocoBitmap bits, PocoColor color, uint8_t ble
 			.row_size_bytes = (bits->width + 3) >> 2,
 			.info.format = GBitmapFormat2BitPalette,
 			.info.version = GBITMAP_VERSION_1,
-			.palette = gBitmapGray4Palette,
+			.palette = (GColor *)gBitmapGray4Palette,
 			.bounds = GRect(sx, sy, sw, sh),
 		};
 
@@ -320,7 +320,7 @@ void PocoBitmapPattern(Poco poco, PocoBitmap bits, PocoCoordinate x, PocoCoordin
 		src.row_size_bytes = (bits->width + 3) >> 2;
 		src.info.format = GBitmapFormat2BitPalette;
 		src.info.version = GBITMAP_VERSION_1;
-		src.palette = gBitmapGray4Palette;
+		src.palette = (GColor *)gBitmapGray4Palette;
 		src.bounds = GRect(sx, sy, sw, sh);
 		gb = &src;
 		ctx->draw_state.compositing_mode = GCompOpAssign;

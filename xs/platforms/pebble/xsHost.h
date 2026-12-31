@@ -46,25 +46,27 @@
 #include <pebble/graphics/draw/gcontext.h>
 #include <pebble/applib/graphics/gtypes.h>
 #include <pebble/applib/pbl_std/pbl_std.h>
-#include <pbl/kernel/time.h>
+#include <pbl/kernel/types.h>
 #include <pebble/syscalls.h>
 #include <time.h>
 #include <pebble/applib/app_malloc.h>
-#include <pbl/kernel/malloc.h>
-
-
-#include <pbl/kernel/irq.h>
-#include <pbl/kernel/thread.h>
-
 
 #include "mc.defines.h"
 
 
 /*
+	The machine runs in the app, without privilege. It reads flash and the app's RAM only, so
+
+		- constants must be in flash, never in .data
+		- writable globals must be in ModdablePebbleAppStateRecord
+		- the kernel is reached through syscalls, which take pointers to the app's RAM only
+*/
+
+/*
 	link locations
  */
 
-#define ICACHE_RAM_ATTR __attribute__((section(".data.xsram")))
+#define ICACHE_RAM_ATTR
 #define ICACHE_FLASH_ATTR __attribute__((section(".flash")))
 #define ICACHE_FLASH1_ATTR __attribute__((section(".flash.1")))
 #define ICACHE_RODATA_ATTR __attribute__((section(".rodata")))
@@ -108,28 +110,28 @@ extern void ESP_putc(int c);
 
 /* RESERVED MEMORY */
 
-#define nrf52_reset()			pebble_reset()
+#define nrf52_reset()			c_exit(0)
 
 /*
     timer
 */
 
-#define modMilliseconds() ((uint32_t)(pbl_uptime_ms()))
-#define modMicroseconds() ((uint32_t)(pbl_uptime_ms() * 1000))
+#define modMilliseconds() ((uint32_t)(sys_get_ticks() * 1000 / PBL_TICK_HZ))
+#define modMicroseconds() ((uint32_t)(sys_get_ticks() * 1000000 / PBL_TICK_HZ))
 
-#define modDelayMilliseconds(ms) pbl_thread_sleep(PBL_MSEC(ms))
-#define modDelayMicroseconds(us) pbl_thread_sleep(PBL_MSEC(((us) + 500) / 1000))
+#define modDelayMilliseconds(ms) sys_psleep(ms)
+#define modDelayMicroseconds(us) sys_psleep(((us) + 500) / 1000)
 
 extern void modTimersExecute(void);
 extern int modTimersNext(void);
 
 /*
-	critical section
+	critical section: nothing here is shared with another task
 */
 
 #define modCriticalSectionDeclare
-#define modCriticalSectionBegin()	pbl_irq_lock()
-#define modCriticalSectionEnd()		pbl_irq_unlock()
+#define modCriticalSectionBegin()
+#define modCriticalSectionEnd()
 
 /*
 	date and time
@@ -183,8 +185,7 @@ typedef void (*modMessageDeliver)(void *the, void *refcon, uint8_t *message, uin
     void modMachineTaskWake(xsMachine *the);
 #endif
 
-#define MOD_TASKS (true)
-#define modTaskGetCurrent()		((uintptr_t)pbl_thread_current())
+#define MOD_TASKS (false)
 
 /* 
 	c libraries
@@ -523,8 +524,6 @@ typedef struct modOnSleepRecord *modOnSleep;
 void modAddOnSleepCallback(modOnSleepCallback callback, uint32_t refCon);
 void modRemoveOnSleepCallback(modOnSleepCallback callback, uint32_t refCon);
 void modRunOnSleepCallbacks(void);
-
-void pebble_reset(void);
 
 GFont modFindPebbleFont(const char *family, int size, int32_t *ascent, int32_t *descent, int32_t *leading);
 

@@ -45,8 +45,15 @@
 	#define MODDEF_CFE_KERN (0)
 #endif
 
-CommodettoFontEngine gCFE;
-int16_t gCFEUseCount;
+#if pebble
+	#include "moddableAppState.h"
+
+	#define gCFE (getModdableAppState(cfe))
+	#define gCFEUseCount (getModdableAppState(cfeUseCount))
+#else
+	CommodettoFontEngine gCFE;
+	int16_t gCFEUseCount;
+#endif
 
 static PocoPixel *pocoGetBitmapPixels(xsMachine *the, Poco poco, CommodettoBitmap cb, int arg);
 

@@ -35,7 +35,12 @@
 #if MODDEF_FREETYPE_FONT
 	#include "commodettoFontEngine.h"
 
-	extern CommodettoFontEngine gCFE;
+	#if pebble
+		#include "moddableAppState.h"
+		#define gCFE (getModdableAppState(cfe))
+	#else
+		extern CommodettoFontEngine gCFE;
+	#endif
 #endif
 
 #define xsConstruct0(_FUNCTION) \

@@ -23,7 +23,6 @@
 #include "mc.xs.h"      // for xsID_ values
 #include "moddableAppState.h"
 #include "pebble/services/clock.h"
-#include <pebble/process_management/app_manager.h>
 #include <pebble/applib/alarm_service.h>
 #include <pebble/applib/app_launch_button.h>
 #include <pebble/applib/app_launch_reason.h>
@@ -96,7 +95,7 @@ static const UnobstructedAreaHandlers gUnobstructedHandlers = {
 void xs_global_obstructed(xsMachine *the)
 {
 	if (xsmcTest(xsArg(0))) {
-		if (app_manager_is_watchface_running()) {
+		if (sys_app_is_watchface()) {
 			app_unobstructed_area_service_subscribe(gUnobstructedHandlers, the);
 			xsmcSetTrue(xsResult);
 		}

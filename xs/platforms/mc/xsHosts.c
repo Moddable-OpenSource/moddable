@@ -48,9 +48,7 @@
 #endif
 
 #if pebble
-	#include <pebble/applib/app_malloc.h>
-	#include <pbl/kernel/heap.h>
-	#include <pbl/kernel/malloc.h>
+	#include "moddableAppState.h"
 #endif
 
 extern void *xsPreparationAndCreation(xsCreation **creation);
@@ -65,13 +63,7 @@ extern void *xsPreparationAndCreation(xsCreation **creation);
 	machine_alloc kind: -1 static block, -2 stack, 0 slots, 1 chunks
 */
 
-#if pebble
-	static uint32_t kernelRemaining;
-	#define machine_alloc(size, kind) \
-		((((size) <= (txSize)kernelRemaining) && ((kind) <= 0)) ? (kernelRemaining -= (size), pbl_malloc(size)) : app_malloc(size))
-	#define machine_free(ptr) \
-		(pbl_heap_contains(pbl_malloc_heap(), ptr) ? pbl_free(ptr) : app_free(ptr))
-#elif defined(__ZEPHYR__) && defined(CONFIG_SHARED_MULTI_HEAP)
+#if defined(__ZEPHYR__) && defined(CONFIG_SHARED_MULTI_HEAP)
 	// vm in external memory
 	#include <zephyr/multi_heap/shared_multi_heap.h>
 
@@ -579,14 +571,6 @@ txMachine *modCloneMachine(xsCreation *creationIn, const char *name)
 	if (!name)
 		name = ((txPreparation *)preparation)->main;
 
-#if pebble
-	kernelRemaining = 32 * 1024;
-	unsigned int used, free, max_free;
-	pbl_heap_stats(pbl_malloc_heap(), &used, &free, &max_free);
-	if (max_free < kernelRemaining)
-		kernelRemaining = max_free;
-#endif
-
 	if (creation->staticSize) {
 		uint8_t *context[2];
 
@@ -612,10 +596,6 @@ txMachine *modCloneMachine(xsCreation *creationIn, const char *name)
 			return NULL;
 	}
 
-#if pebble
-	kernelRemaining = 0;
-#endif
-
 #if MODDEF_XS_MODS
 	uint8_t modStatus = 0;
 	modInstallMods(the, preparation, &modStatus);
@@ -626,7 +606,11 @@ txMachine *modCloneMachine(xsCreation *creationIn, const char *name)
 	return the;
 }
 
-static uint16_t gSetupPending = 0;
+#if pebble
+	#define gSetupPending (getModdableAppState(setupPending))
+#else
+	static uint16_t gSetupPending = 0;
+#endif
 
 #if MODDEF_MAIN_ASYNC
 static void setStepDoneFulfilled(xsMachine *the)

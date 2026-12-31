@@ -34,10 +34,7 @@
 
 #include "moddableAppState.h"
 
-#include <pebble/applib/app.h>
-#include "pebble/services/process_management/app_file.h"
-#include "pbl/fs/fs.h"
-#include "pbl/fs/pfs.h"
+#include <pebble/applib/moddable/moddable_syscalls.h>
 
 /*
 	helpers
@@ -52,8 +49,8 @@
 
 #define getPath(s) _getPath(the, &s)
 
-// PFS is mounted at the root: paths here are absolute, names in PFS have no leading slash
-#define kMaxPathLength (1 + PBL_FS_NAME_MAX)
+// paths are relative to the directory of the app's files, which the kernel adds
+#define kMaxPathLength MODDABLE_FILE_PATH_MAX_LEN
 
 enum {
 	kPathStateAny,
@@ -100,37 +97,31 @@ static char *_getPath(xsMachine *the, xsSlot *slot)
 
 typedef void (*scanEntry)(xsMachine *the, const char *name, const char *root, void *refcon);
 
-struct scanState {
-	struct pbl_fs_dir dir;
-	struct pbl_fs_dirent entry;
-};
-
-// PFS is flat: list every name and let the callback filter by root (an absolute path)
+// PFS is flat: list every file of the app and let the callback filter by root
 static void scanFiles(xsMachine *the, const char *root, scanEntry callback, void *refcon)
 {
-	struct scanState *scan = c_malloc(sizeof(*scan));		// too big for the stack
-	if (!scan)
+	char *name = c_malloc(kMaxPathLength + 1);		// too big for the stack
+	if (!name)
 		xsUnknownError("no memory");
 
-	int err = pbl_fs_opendir(&scan->dir, "/");
+	int err = sys_moddable_dir_open();
 	if (err < 0) {
-		c_free(scan);
+		c_free(name);
 		throwIf(err);
 	}
 
-	root += 1;		// names are listed without the leading slash
 	xsTry {
-		while ((0 == pbl_fs_readdir(&scan->dir, &scan->entry)) && scan->entry.name[0])
-			callback(the, scan->entry.name, root, refcon);
+		while (sys_moddable_dir_read(name, kMaxPathLength + 1) > 0)
+			callback(the, name, root, refcon);
 	}
 	xsCatch {
-		pbl_fs_closedir(&scan->dir);
-		c_free(scan);
+		sys_moddable_dir_close();
+		c_free(name);
 		xsThrow(xsException);
 	}
 
-	pbl_fs_closedir(&scan->dir);
-	c_free(scan);
+	sys_moddable_dir_close();
+	c_free(name);
 }
 
 static void pfsStatus(xsMachine *the, const char *name, const char *root, void *refcon)
@@ -140,24 +131,9 @@ static void pfsStatus(xsMachine *the, const char *name, const char *root, void *
 
 	size_t rootLen = c_strlen(root);
 	if (0 == c_strncmp(name, root, rootLen)) {
-		if (('/' == name[rootLen]) || (rootLen && ('/' == root[rootLen - 1])))
+		if (!rootLen || ('/' == name[rootLen]) || ('/' == root[rootLen - 1]))
 			xsmcSetInteger(xsVar(0), 2);		// directory
 	}
-}
-
-// returns the size of the file at path, or a negative errno
-static int getFileSize(xsMachine *the, const char *path)
-{
-	struct pbl_fs_dirent *entry = c_malloc(sizeof(*entry));		// too big for the stack
-	if (!entry)
-		xsUnknownError("no memory");
-
-	int result = pbl_fs_stat(path, entry);
-	if (0 == result)
-		result = (int)entry->size;
-	c_free(entry);
-
-	return result;
 }
 
 /*
@@ -165,7 +141,7 @@ static int getFileSize(xsMachine *the, const char *path)
 */
 
 struct xsFileRecord {
-	struct pbl_fs_file	file;
+	int					file;		// handle
 	uint8_t				writeOnly;
 };
 typedef struct xsFileRecord xsFileRecord;
@@ -175,13 +151,13 @@ void xs_filepfs_destructor(void *data)
 {
 	xsFile f = data;
 	if (f) {
-		pbl_fs_close(&f->file);
+		sys_moddable_file_close(f->file);
 		modInstrumentationAdjust(Files, -1);
 	}
 }
 
 // the host chunk can move on allocation, so get the file right before using it
-#define getFile(slot) (&((xsFile)xsmcGetHostChunkValidate(slot, xs_filepfs_destructor))->file)
+#define getFile(slot) (((xsFile)xsmcGetHostChunkValidate(slot, xs_filepfs_destructor))->file)
 
 void xs_filepfs(xsMachine *the)
 {
@@ -193,7 +169,7 @@ void xs_filepfs_close(xsMachine *the)
 	if (!xsGetHostChunkIf(xsThis)) 
 		return;
 
-	pbl_fs_close(getFile(xsThis));
+	sys_moddable_file_close(getFile(xsThis));
 	xsmcSetHostData(xsThis, NULL);
 	modInstrumentationAdjust(Files, -1);
 }
@@ -221,10 +197,8 @@ void xs_filepfs_read(xsMachine *the)
 		returnLength = 1;
 	}
 
-	struct pbl_fs_file *file = getFile(xsThis);
-	throwIf(pbl_fs_seek(file, position, PBL_FS_SEEK_SET));
-
-	int result = pbl_fs_read(file, buffer, length);
+	uint8_t none;
+	int result = sys_moddable_file_read(getFile(xsThis), position, length ? buffer : &none, length);
 	throwIf(result);
 
 	if (returnLength)
@@ -240,17 +214,16 @@ void xs_filepfs_write(xsMachine *the)
 	xsUnsignedValue length;
 	xsmcGetBufferWritable(xsArg(0), &buffer, &length);
 
-	struct pbl_fs_file *file = getFile(xsThis);
+	int file = getFile(xsThis);
 
 	// verify the write can succeed
+	uint8_t bytes[256];
 	uint32_t offset = 0, remain = length;
 	while (remain) {
-		uint8_t bytes[256];
 		uint32_t use = remain;
 		if (use > sizeof(bytes))
 			use = sizeof(bytes);
-		throwIf(pbl_fs_seek(file, position + offset, PBL_FS_SEEK_SET));
-		int result = pbl_fs_read(file, bytes, use);
+		int result = sys_moddable_file_read(file, position + offset, bytes, use);
 		throwIf(result);
 		if ((uint32_t)result != use)
 			xsUnknownError("write past end of file");
@@ -265,17 +238,23 @@ void xs_filepfs_write(xsMachine *the)
 		remain -= use;
 	}
 
-	// write
-	throwIf(pbl_fs_seek(file, position, PBL_FS_SEEK_SET));
-	int result = pbl_fs_write(file, buffer, length);
-	throwIf(result);
-	if ((xsUnsignedValue)result != length)
-		xsUnknownError("partial write");
+	// write, from RAM: the kernel does not take a buffer in flash
+	for (offset = 0; offset < length; ) {
+		uint32_t use = length - offset;
+		if (use > sizeof(bytes))
+			use = sizeof(bytes);
+		c_memcpy(bytes, (uint8_t *)buffer + offset, use);
+		int result = sys_moddable_file_write(file, position + offset, bytes, use);
+		throwIf(result);
+		if ((uint32_t)result != use)
+			xsUnknownError("partial write");
+		offset += use;
+	}
 }
 
 void xs_filepfs_status(xsMachine *the)
 {
-	int size = (int)pbl_fs_size(getFile(xsThis));
+	int size = sys_moddable_file_get_size(getFile(xsThis));
 
 	xsResult = xsArg(0);
 
@@ -321,10 +300,8 @@ void xs_directorypfs(xsMachine *the)
 
 void xs_directorypfs_bootstrap(xsMachine *the)
 {	
-	char path[1 + APP_FILE_NAME_PREFIX_LENGTH * 2 + 1];
-	path[0] = '/';
-	app_file_name_make(path + 1, sizeof(path) - 1, app_get_app_id(), "xs/", 3);
-	xsmcSetHostChunk(xsArg(0), path, c_strlen(path) + 1);
+	char path[1] = "";
+	xsmcSetHostChunk(xsArg(0), path, sizeof(path));
 }
 
 void xs_directorypfs_close(xsMachine *the)
@@ -374,12 +351,13 @@ void xs_directorypfs_openFile(xsMachine *the)
 	char *filePath = getPath(xsVar(0));
 	char fullPath[kMaxPathLength + 1];
 	buildFullPath(the, fullPath, filePath);
-	if ('/' == fullPath[c_strlen(fullPath) - 1])
+	size_t len = c_strlen(fullPath);
+	if (!len || ('/' == fullPath[len - 1]))
 		xsUnknownError("not a file");		// the directory itself, or a path that ends with a slash
 
 	xsmcGet(xsVar(0), xsArg(0), xsID_round);
 	if (xsmcTest(xsVar(0))) {
-		size = pbl_fs_pfs_optimal_size(fullPath, size);
+		size = sys_moddable_file_optimal_size(fullPath, size);
 		throwIf(size);
 	}
 
@@ -390,24 +368,26 @@ void xs_directorypfs_openFile(xsMachine *the)
 
 	// "w" and "w+" empty a file that exists. A PFS file cannot change size, so delete it and create it again, at its old size if none is given.
 	if (empty) {
-		int err = pbl_fs_open(&f.file, fullPath, PBL_FS_O_READ);
-		if (0 == err) {
-			if (!size)
-				size = (int)pbl_fs_size(&f.file);
-			pbl_fs_close(&f.file);
-			throwIf(pbl_fs_unlink(fullPath));
+		if (!size) {
+			int err = sys_moddable_file_stat(fullPath);
+			if (-ENOENT != err)
+				throwIf(err);
+			if (err > 0)
+				size = err;
 		}
-		else if (-ENOENT != err)
-			throwIf(err);		// -EBUSY: the file is open, and PebbleOS panics when asked to delete an open file
+		int err = sys_moddable_file_unlink(fullPath);
+		if (-ENOENT != err)
+			throwIf(err);		// -EBUSY: the file is open
 	}
 
-	throwIf(pbl_fs_open(&f.file, fullPath, flags));
+	f.file = sys_moddable_file_open(fullPath, flags);
+	throwIf(f.file);
 
 	// PFS files have a fixed size, set when they are created: a file that does not exist yet gets its size here
-	if (0 == pbl_fs_size(&f.file)) {
-		int err = size ? pbl_fs_truncate(&f.file, size) : -EINVAL;
+	if (0 == sys_moddable_file_get_size(f.file)) {
+		int err = size ? sys_moddable_file_set_size(f.file, size) : -EINVAL;
 		if (err < 0) {
-			pbl_fs_close(&f.file);
+			sys_moddable_file_close(f.file);
 			throwIf(err);
 		}
 	}
@@ -429,8 +409,8 @@ void xs_directorypfs_openDirectory(xsMachine *the)
 
 	// a directory's path ends with a slash, so that names in it are separated from its own
 	size_t len = c_strlen(fullPath);
-	if ('/' != fullPath[len - 1]) {
-		if (getFileSize(the, fullPath) >= 0)
+	if (len && ('/' != fullPath[len - 1])) {
+		if (sys_moddable_file_stat(fullPath) >= 0)
 			xsUnknownError("not a directory");
 		if (len >= kMaxPathLength)
 			xsUnknownError("path too long");
@@ -447,15 +427,9 @@ void xs_directorypfs_delete(xsMachine *the)
 	char fullPath[kMaxPathLength + 1];
 	buildFullPath(the, fullPath, filePath);
 
-	// PebbleOS panics when asked to delete a file that is open, so check first
-	struct pbl_fs_file file;
-	int result = pbl_fs_open(&file, fullPath, PBL_FS_O_READ);
+	int result = *fullPath ? sys_moddable_file_unlink(fullPath) : -ENOENT;		// empty: the directory itself
 	if (-EBUSY == result)
 		xsUnknownError("file is open");
-	if (0 == result)
-		pbl_fs_close(&file);
-
-	result = pbl_fs_unlink(fullPath);
 	if (-ENOENT == result) {
 		xsmcSetFalse(xsResult);
 
@@ -479,7 +453,7 @@ void xs_directorypfs_status(xsMachine *the)
 	xsmcVars(1);
 	xsResult = xsArg(2);
 
-	int size = *filePath ? getFileSize(the, fullPath) : -1;
+	int size = *filePath ? sys_moddable_file_stat(fullPath) : -1;
 	if (size >= 0) {
 		xsmcSetInteger(xsVar(0), size);
 		xsmcSet(xsResult, xsID_size, xsVar(0));
@@ -505,7 +479,7 @@ void xs_directorypfs_createDirectory(xsMachine *the)
 	char fullPath[kMaxPathLength + 1];
 	buildFullPath(the, fullPath, filePath);
 
-	if (getFileSize(the, fullPath) >= 0)
+	if (sys_moddable_file_stat(fullPath) >= 0)
 		xsUnknownError("file exists");
 
 	xsmcVars(1);
@@ -584,7 +558,7 @@ void xs_directory_iterator_pfs(xsMachine *the)
 			xsUnknownError("path too long");
 		c_strcpy(fullPath, dirPath);
 		c_strcat(fullPath, filePath);
-		if ('/' != fullPath[len - 1]) {
+		if (len && ('/' != fullPath[len - 1])) {
 			fullPath[len] = '/';
 			fullPath[len + 1] = 0;
 		}

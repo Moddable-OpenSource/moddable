@@ -28,7 +28,6 @@
 #include <pebble/applib/app_message/app_message.h>
 #include <pbl/wire/wire.h>
 #include <pebble/core/comm_session.h>
-#include "pebble/services/evented_timer.h"
 #include <pebble/syscalls.h>
 #include <pebble/applib/dict.h>
 
@@ -37,8 +36,8 @@
 typedef struct  {
 	struct PebbleMessageRecord		*firstInstance;
 	struct pbl_wire_subscriber		commSessionEvent;
-	EventedTimerID					invokeUpdateActivate;
-	EventedTimerID					readable;
+	AppTimer						*invokeUpdateActivate;
+	AppTimer						*readable;
 	DictionaryIterator				*outbox;			// begun but not sent, because a write failed
 	uint16_t						inbound;
 	uint16_t						outbound;
@@ -59,7 +58,7 @@ struct PebbleMessageRecord {
 	xsSlot				*onSuspend;
 	xsSlot				*keys;		// map from keys as strings to keys as integers
 	xsSlot				*queue;
-	EventedTimerID		initial;
+	AppTimer			*initial;
 	uint8_t				active;
 	uint8_t				writable;
 	uint8_t				closed;
@@ -83,9 +82,8 @@ static void disconnect(PebbleMessageState state)
 		return;
 	state->connected = false;
 
-	evented_timer_cancel(state->invokeUpdateActivate);
-	evented_timer_cancel(state->readable);
-	state->invokeUpdateActivate = state->readable = EVENTED_TIMER_INVALID_ID;
+	modAppTimerCancel(&state->invokeUpdateActivate);
+	modAppTimerCancel(&state->readable);
 	pbl_wire_unsubscribe(&state->commSessionEvent);
 	app_message_close();
 	state->outbox = C_NULL;
@@ -144,8 +142,7 @@ static void closeInstance(PebbleMessage pm)
 
 	pm->closed = true;
 	pm->queue = C_NULL;		// no longer marked, so unread messages are collected
-	evented_timer_cancel(pm->initial);
-	pm->initial = EVENTED_TIMER_INVALID_ID;
+	modAppTimerCancel(&pm->initial);
 	if (!openInstances(state))
 		disconnect(state);
 	releaseMessageState(state);
@@ -163,7 +160,7 @@ void xs_appmessage_destructor(void *data)
 		disconnect(state);
 		for (PebbleMessage walker = state->firstInstance, next; C_NULL != walker; walker = next) {
 			next = walker->next;
-			evented_timer_cancel(walker->initial);
+			modAppTimerCancel(&walker->initial);
 			walker->state = C_NULL;
 			if (walker->closed)
 				c_free(walker);		// open records are freed by their own destructor calls
@@ -198,7 +195,8 @@ static const xsHostHooks xsAppMessageHooks = {
 
 static void suspendWritable(PebbleMessage writer);
 static void invokeOnReadable(void *context);
-static void invokeOnWritable(void *context);
+static void initialOnWritable(void *context);
+static void invokeOnWritable(PebbleMessage pm);
 static void invokeUpdateActivate(void *context);
 static void messageReceived(DictionaryIterator *iterator, void *context);
 static void messageSent(DictionaryIterator *iterator, void *context);
@@ -250,8 +248,6 @@ void xs_appmessage(xsMachine *the)
 			c_free(pm);
 			xsUnknownError("no memory");
 		}
-		state->invokeUpdateActivate = EVENTED_TIMER_INVALID_ID;
-		state->readable = EVENTED_TIMER_INVALID_ID;
 
 		if (APP_MSG_OK != app_message_open(inbound, outbound)) {
 			c_free(pm);
@@ -291,7 +287,7 @@ void xs_appmessage(xsMachine *the)
 
 	if (C_NULL == state->firstInstance)
 		state->writable = sys_app_pp_get_comm_session() ? 1 : 0;
-	pm->initial = EVENTED_TIMER_INVALID_ID;
+	pm->initial = C_NULL;
 	if (!getModdableAppState(notFirst)) {
 		DictionaryIterator *iter;
 		if (APP_MSG_OK == outboxBegin(state, &iter)) {
@@ -302,7 +298,7 @@ void xs_appmessage(xsMachine *the)
 	else if (state->writable && getModdableAppState(pkjsReady)) {
 		pm->writable = pm->active = true;
 		if (pm->onWritable)
-			pm->initial = evented_timer_register(1, false, invokeOnWritable, pm);
+			pm->initial = app_timer_register(1, initialOnWritable, pm);
 	}
 
 	pm->next = state->firstInstance;
@@ -470,8 +466,7 @@ void invokeUpdateActivate(void *context)
 {
 	PebbleMessageState state = context;
 
-	evented_timer_cancel(state->invokeUpdateActivate);
-	state->invokeUpdateActivate = EVENTED_TIMER_INVALID_ID;
+	state->invokeUpdateActivate = C_NULL;
 
 	updateActive(state, 1);
 }
@@ -480,8 +475,7 @@ void invokeOnReadable(void *context)
 {
 	PebbleMessageState state = context;
 
-	evented_timer_cancel(state->readable);
-	state->readable = EVENTED_TIMER_INVALID_ID;
+	state->readable = C_NULL;
 
 	state->useCount++;
 	for (PebbleMessage pm = state->firstInstance; C_NULL != pm; pm = pm->next) {
@@ -502,15 +496,20 @@ void invokeOnReadable(void *context)
 	releaseMessageState(state);
 }
 
-void invokeOnWritable(void *context)
+void initialOnWritable(void *context)
 {
 	PebbleMessage pm = context;
+	pm->initial = C_NULL;
+	invokeOnWritable(pm);
+}
+
+void invokeOnWritable(PebbleMessage pm)
+{
 	if (pm->closed || (C_NULL == pm->onWritable))
 		return;
 
 	PebbleMessageState state = pm->state;
-	evented_timer_cancel(pm->initial);
-	pm->initial = EVENTED_TIMER_INVALID_ID;
+	modAppTimerCancel(&pm->initial);
 
 	if (!pm->writable || !state->writable) {
 		pm->writable = pm->active = false;
@@ -539,7 +538,7 @@ void messageReceived(DictionaryIterator *iterator, void *context)
 		setModdableAppState(pkjsReady, true);
 		setModdableAppState(notFirst, true);
 		if (sys_app_pp_get_comm_session())
-			state->invokeUpdateActivate = evented_timer_register(1, false, invokeUpdateActivate, state);		// cannot update active from here because the callback might try to write, which can fail during the receive callback
+			state->invokeUpdateActivate = app_timer_register(1, invokeUpdateActivate, state);		// cannot update active from here because the callback might try to write, which can fail during the receive callback
 	}
 
 	xsBeginHost(the);
@@ -605,8 +604,8 @@ void messageReceived(DictionaryIterator *iterator, void *context)
 		}
 	xsEndHost(the);
 
-	if (pm && !pm->closed && pm->onReadable && state->connected && (EVENTED_TIMER_INVALID_ID == state->readable))
-		state->readable = evented_timer_register(1, false, invokeOnReadable, state);		// cannot invoke onReadable from here because the callback might try to write, which can fail from this receive callback
+	if (pm && !pm->closed && pm->onReadable && state->connected && (C_NULL == state->readable))
+		state->readable = app_timer_register(1, invokeOnReadable, state);		// cannot invoke onReadable from here because the callback might try to write, which can fail from this receive callback
 	releaseMessageState(state);
 }
 

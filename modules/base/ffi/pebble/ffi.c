@@ -19,21 +19,25 @@
  */
 
 #include "xsAll.h"
-#include "xsmc.h"
+#include "xs.h"
 #include "mc.xs.h"
 
 #include "xsffi.h"
 #include "moddableAppState.h"
 
+// The app's functions and the machine run in the same unprivileged task, so
+// the app's mc.ffi.c calls the engine through the functions of gxAPI directly.
+extern const txAPI gxAPI;
+
 void FFI_constructor(xsMachine* the)
 {
-	extern const txAPI gxAPI;
-
-	txBuildFFI fxBuildFFI = getModdableAppState(fxBuildFFI);
-	if (!fxBuildFFI)
+	txBuildFFI fxBuildFFI = (txBuildFFI)getModdableAppState(fxBuildFFI);
+	if (!fxBuildFFI) {
 		xsResult = xsUndefined;
-	else
-		(fxBuildFFI)(the, (txAPI *)&gxAPI);
+		return;
+	}
+
+	(fxBuildFFI)(the, (txAPI *)&gxAPI);
 }
 
 void FFI_destructor(void* /* it */)

@@ -26,7 +26,14 @@
 
 #if MODINSTRUMENTATION
 
-static uintptr_t gInstrumentationValues[kModInstrumentationLast + 1];
+#if pebble
+	#include "moddableAppState.h"
+
+	#define gInstrumentationValues (getModdableAppState(instrumentationValues))
+	_Static_assert(kModInstrumentationLast < kModdableInstrumentationCount, "instrumentationValues too small");
+#else
+	static uintptr_t gInstrumentationValues[kModInstrumentationLast + 1];
+#endif
 
 void modInstrumentationInit(void)
 {
@@ -91,7 +98,7 @@ void xs_instrumentation_get(xsMachine *the)
 }
 
 
-static const char *gInstrumentationNames[kModInstrumentationLast + 1 + 1 + 1] = {
+static const char *const gInstrumentationNames[kModInstrumentationLast + 1 + 1 + 1] = {
 	"",
 	"Pixels Drawn",
 	"Frames Drawn",
@@ -132,7 +139,7 @@ static const char *gInstrumentationNames[kModInstrumentationLast + 1 + 1 + 1] = 
 void xs_instrumentation_map(xsMachine *the)
 {
 	char *name = xsmcToString(xsArg(0));
-	const char **walker = gInstrumentationNames;
+	const char *const *walker = gInstrumentationNames;
 	int i = 0;
 
 	while (walker[i]) {

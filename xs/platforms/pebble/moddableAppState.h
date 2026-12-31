@@ -19,18 +19,11 @@
  */
 
 #include <pebble/process_state/app_state/app_state.h>
-#include "pebble/services/evented_timer.h"
+#include <pebble/applib/app_timer.h>
 
 #include "xs.h"
 
-struct DebugFragmentRecord {
-	struct DebugFragmentRecord *next;
-	uint16_t remaining;
-	uint16_t offset;
-	uint8_t bytes[];
-};
-typedef struct DebugFragmentRecord DebugFragmentRecord;
-typedef struct DebugFragmentRecord *DebugFragment;
+#define kModdableInstrumentationCount (32)
 
 typedef struct {
 	xsMachine				*the;
@@ -49,7 +42,7 @@ typedef struct {
 
 	// timer
 	void					*timers;
-	EventedTimerID		eventedTimer;
+	AppTimer				*eventedTimer;
 
 	// pebble-compass
 	void					*compass;
@@ -72,12 +65,37 @@ typedef struct {
 	// XS FFI
 	void					*fxBuildFFI;
 
-	DebugFragment		debugFragments;
 	char					*abortReason;
+
+	// xsHosts
+	uint16_t				setupPending;
+
+	// xsAtomics
+	struct sxSharedCluster	*sharedCluster;
+
+	// modLog
+	uint8_t				transmitLength;
+	char					transmitBuffer[90];		// there is a maximum size enforced by Pebble so don't grow this without checking that...
+
+	// instrumentation
+	uintptr_t				instrumentationValues[kModdableInstrumentationCount];
+
+	// commodetto
+	struct CommodettoFontEngineRecord	*cfe;
+	int16_t				cfeUseCount;
 } ModdablePebbleAppStateRecord, *ModdablePebbleAppState;
 
 #define getModdableAppState(FIELD) (((ModdablePebbleAppState)app_state_get_js_memory_api_context())->FIELD)
 #define setModdableAppState(FIELD, VALUE) ((ModdablePebbleAppState)app_state_get_js_memory_api_context())->FIELD = VALUE
+
+// the timer must not have fired: app_timer_cancel complains about those
+static inline void modAppTimerCancel(AppTimer **timer)
+{
+	if (*timer) {
+		app_timer_cancel(*timer);
+		*timer = NULL;
+	}
+}
 
 extern void modFatal(const char *reason) XS_FUNCTION_NORETURN;
 #define MODDABLE_FATAL(reason) modFatal(reason)
