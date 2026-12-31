@@ -244,6 +244,22 @@ class Power {	// extends AXP2101 {
 		this.expander.writeUint8Mask(0x03, 0b00100000, 0xff);
 	}
 
+	isVBUSExist() {
+		return this.#axp2101.isVBUSExist();
+	}
+
+	getBatteryState() {
+		return this.#axp2101.getBatteryState();
+	}
+
+	getBatteryVoltage() {
+		return this.#axp2101.getBatteryVoltage();
+	}
+
+	getBatteryLevel() {
+		return this.#axp2101.getBatteryLevel();
+	}
+
 	getPekState() {
 		return this.#axp2101.getPekState();
 	}

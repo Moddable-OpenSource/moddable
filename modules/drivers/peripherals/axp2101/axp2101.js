@@ -265,12 +265,22 @@ class AXP2101 {
   }
 
   isCharging() {
-    return Boolean(this.readUint8(0x01) & 0b01000000);
+    return this.getBatteryState() === "charging";
   }
 
-  isBatteryExist() {
-    return Boolean(this.readUint8(0x01) & 0b00100000);
-  }
+	isBatteryExist() {
+		return Boolean(this.readUint8(0x00) & 0x08);
+	}
+
+	getBatteryState() {
+		if (this.isBatteryExist()) {
+			switch ((this.readUint8(0x01) >> 5) & 3) {
+				case 0: return "standby";
+				case 1: return "charging";
+				case 2: return "discharging";
+			}
+		}
+	}
 
   isChargeCSmaller() {
     return Boolean(this.readUint8(0x01) & 0b00000100);
@@ -316,16 +326,18 @@ class AXP2101 {
     return (65536 * 0.5 * (coin - coout)) / 3600 / 25;
   }
 
-  getBatteryVoltage() {
-    const ADCLSB = 1.1 / 1000.0;
-    // TODO: implement
-  }
+	getBatteryVoltage() {
+		if (this.isBatteryExist())
+			return (this.#io.readUint16(0x34, true) & 0x3FFF) / 1000; // VBAT in mV
+	}
 
-  getBatteryLevel() {
-    const voltage = this.getBatteryVoltage();
-    const percentage = voltage < 3.248088 ? 0 : (voltage - 3.120712) * 100;
-    return percentage <= 100 ? percentage : 100;
-  }
+	getBatteryLevel() {
+		if (!this.isBatteryExist() || !(this.readUint8(0x18) & 0x08))
+			return;
+		const percent = this.readUint8(0xA4);
+		if (percent <= 100)
+			return percent;
+	}
 
   getBatteryPower() {
     const VOLTAGE_LSB = 1.1;
