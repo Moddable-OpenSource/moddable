@@ -255,7 +255,7 @@ void fxOptimize(txMachine* the)
 	// largest instance first
 	c_qsort(colorTables, instanceCount, sizeof(txColorTable*), fxCompareColorTable);
 	
-	linker->layout = fxNewLinkerChunkClear(linker, projectionIndex * sizeof(txSlot*));
+	linker->layout = fxNewLinkerChunkClear(linker, (projectionIndex + color) * sizeof(txSlot*));
 	linker->layout[0] = the->firstHeap;
 	instanceIndex = 0;
 	projectionIndex = 1;
@@ -282,7 +282,8 @@ void fxOptimize(txMachine* the)
 			projectionCount = projectionIndex;
 		instanceIndex++;
 	}
-	linker->projectionIndex = projectionCount;
+	// pad by the largest color, so instance + color never reaches the slots that follow (keys have IDs too)
+	linker->projectionIndex = projectionCount + color;
 
 	projectionIndex = 1;
 	holes = 0;
